@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: yacare-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: yacare
+      POSTGRES_PASSWORD: yacare
+      POSTGRES_DB: yacare
+    ports:
+      - "5433:5432"
+    volumes:
+      - yacare_postgres_data:/var/lib/postgresql/data
+
+volumes:
+  yacare_postgres_data:
