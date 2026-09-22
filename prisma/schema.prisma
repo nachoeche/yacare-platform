@@ -19,6 +19,13 @@ enum CompanyUserStatus {
   INACTIVE
 }
 
+enum StockMovementType {
+  INITIAL
+  IN
+  OUT
+  ADJUSTMENT
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -42,9 +49,10 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users        CompanyUser[]
-  categories   Category[]
-  catalogItems CatalogItem[]
+  users          CompanyUser[]
+  categories     Category[]
+  catalogItems   CatalogItem[]
+  stockMovements StockMovement[]
 }
 
 model CompanyUser {
@@ -148,12 +156,30 @@ model CatalogItem {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  stockMovements StockMovement[]
 
   @@unique([companyId, sku])
   @@index([companyId])
   @@index([categoryId])
   @@index([type])
   @@index([isActive])
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  companyId     String
+  catalogItemId String
+  type          StockMovementType
+  quantity      Decimal           @db.Decimal(14, 3)
+  note          String?
+  createdAt     DateTime          @default(now())
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([catalogItemId])
+  @@index([createdAt])
 }

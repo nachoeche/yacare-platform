@@ -1,0 +1,99 @@
+import {
+  toggleCatalogItemStatus,
+  updateCatalogItem,
+} from "@/modules/catalog/actions";
+import { getActiveCompany } from "@/modules/companies/get-active-company";
+
+export async function PUT(
+  request: Request,
+  context: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  try {
+    const { company } = await getActiveCompany();
+    const { id } = await context.params;
+
+    const body = await request.json();
+
+    if (!body.name?.trim()) {
+      return Response.json(
+        { error: "El nombre es obligatorio." },
+        { status: 400 }
+      );
+    }
+
+    if (!["PRODUCT", "SERVICE"].includes(body.type)) {
+      return Response.json(
+        { error: "El tipo es inválido." },
+        { status: 400 }
+      );
+    }
+
+    const item = await updateCatalogItem({
+      companyId: company.id,
+      itemId: id,
+      categoryId: body.categoryId,
+      type: body.type,
+      name: body.name.trim(),
+      description: body.description?.trim(),
+      sku: body.sku?.trim(),
+      unit: body.unit?.trim(),
+      cost:
+        body.cost !== undefined && body.cost !== ""
+          ? Number(body.cost)
+          : undefined,
+      price:
+        body.price !== undefined && body.price !== ""
+          ? Number(body.price)
+          : undefined,
+      trackStock: Boolean(body.trackStock),
+      isActive: Boolean(body.isActive),
+    });
+
+    return Response.json(item);
+  } catch (error) {
+    console.error("Error updating catalog item:", error);
+
+    return Response.json(
+      { error: "No se pudo actualizar el ítem." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: {
+    params: Promise<{ id: string }>;
+  }
+) {
+  try {
+    const { company } = await getActiveCompany();
+    const { id } = await context.params;
+
+    const body = await request.json();
+
+    if (typeof body.isActive !== "boolean") {
+      return Response.json(
+        { error: "Estado inválido." },
+        { status: 400 }
+      );
+    }
+
+    const item = await toggleCatalogItemStatus(
+      company.id,
+      id,
+      body.isActive
+    );
+
+    return Response.json(item);
+  } catch (error) {
+    console.error("Error updating catalog item status:", error);
+
+    return Response.json(
+      { error: "No se pudo actualizar el estado." },
+      { status: 500 }
+    );
+  }
+}

@@ -53,14 +53,79 @@ type CreateCatalogItemInput = {
   cost?: number;
   price?: number;
   trackStock?: boolean;
+  initialStock?: number;
 };
 
 export async function createCatalogItem(
   input: CreateCatalogItemInput
 ) {
-  return prisma.catalogItem.create({
-    data: {
+  return prisma.$transaction(async (tx) => {
+    const trackStock =
+      input.type === "PRODUCT"
+        ? input.trackStock ?? false
+        : false;
+
+    const item = await tx.catalogItem.create({
+      data: {
+        companyId: input.companyId,
+        categoryId: input.categoryId || null,
+        type: input.type,
+        name: input.name,
+        description: input.description || null,
+        sku: input.sku || null,
+        unit: input.unit || null,
+        cost: input.cost,
+        price: input.price,
+        trackStock,
+        isActive: true,
+      },
+    });
+
+    if (
+      input.type === "PRODUCT" &&
+      trackStock &&
+      input.initialStock !== undefined &&
+      input.initialStock > 0
+    ) {
+      await tx.stockMovement.create({
+        data: {
+          companyId: input.companyId,
+          catalogItemId: item.id,
+          type: "INITIAL",
+          quantity: input.initialStock,
+          note: "Stock inicial",
+        },
+      });
+    }
+
+    return item;
+  });
+}
+
+type UpdateCatalogItemInput = {
+  companyId: string;
+  itemId: string;
+  categoryId?: string;
+  type: "PRODUCT" | "SERVICE";
+  name: string;
+  description?: string;
+  sku?: string;
+  unit?: string;
+  cost?: number;
+  price?: number;
+  trackStock?: boolean;
+  isActive?: boolean;
+};
+
+export async function updateCatalogItem(
+  input: UpdateCatalogItemInput
+) {
+  return prisma.catalogItem.update({
+    where: {
+      id: input.itemId,
       companyId: input.companyId,
+    },
+    data: {
       categoryId: input.categoryId || null,
       type: input.type,
       name: input.name,
@@ -73,7 +138,287 @@ export async function createCatalogItem(
         input.type === "SERVICE"
           ? false
           : input.trackStock ?? false,
-      isActive: true,
+      isActive: input.isActive ?? true,
     },
+  });
+}
+
+export async function toggleCatalogItemStatus(
+  companyId: string,
+  itemId: string,
+  isActive: boolean
+) {
+  return prisma.catalogItem.update({
+    where: {
+      id: itemId,
+      companyId,
+    },
+    data: {
+      isActive,
+    },
+  });
+}
+
+export async function adjustCatalogItemStock(
+  companyId: string,
+  itemId: string,
+  targetStock: number,
+  note?: string
+) {
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.catalogItem.findFirst({
+      where: {
+        id: itemId,
+        companyId,
+      },
+    });
+
+    if (!item) {
+      throw new Error("Catalog item not found");
+    }
+
+    if (item.type !== "PRODUCT" || !item.trackStock) {
+      throw new Error("Item does not track stock");
+    }
+
+    const result = await tx.stockMovement.aggregate({
+      where: {
+        companyId,
+        catalogItemId: itemId,
+      },
+      _sum: {
+        quantity: true,
+      },
+    });
+
+    const currentStock = Number(
+      result._sum.quantity ?? 0
+    );
+
+    const difference = targetStock - currentStock;
+
+    if (difference === 0) {
+      return {
+        currentStock,
+        difference: 0,
+      };
+    }
+
+    await tx.stockMovement.create({
+      data: {
+        companyId,
+        catalogItemId: itemId,
+        type: "ADJUSTMENT",
+        quantity: difference,
+        note: note?.trim() || "Ajuste manual de stock",
+      },
+    });
+
+    return {
+      currentStock: targetStock,
+      difference,
+    };
+  });
+}
+
+type ImportCatalogRowInput = {
+  name: string;
+  type: "PRODUCT" | "SERVICE";
+  category: string;
+  sku: string;
+  unit: string;
+  cost: number | null;
+  price: number | null;
+  trackStock: boolean;
+  initialStock: number | null;
+  isActive: boolean;
+  description: string;
+};
+
+function normalizeImportSlug(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export async function importCatalogItems(
+  companyId: string,
+  rows: ImportCatalogRowInput[]
+) {
+  return prisma.$transaction(async (tx) => {
+    let created = 0;
+    let updated = 0;
+
+    const categoryCache =
+      new Map<string, string>();
+
+    for (const row of rows) {
+      let categoryId: string | null = null;
+
+      /*
+       * Si viene categoría:
+       * - buscamos por slug dentro de la empresa
+       * - si no existe, la creamos
+       */
+      if (row.category.trim()) {
+        const categoryName =
+          row.category.trim();
+
+        const slug =
+          normalizeImportSlug(categoryName);
+
+        const cachedCategoryId =
+          categoryCache.get(slug);
+
+        if (cachedCategoryId) {
+          categoryId = cachedCategoryId;
+        } else {
+          let category =
+            await tx.category.findUnique({
+              where: {
+                companyId_slug: {
+                  companyId,
+                  slug,
+                },
+              },
+            });
+
+          if (!category) {
+            category =
+              await tx.category.create({
+                data: {
+                  companyId,
+                  name: categoryName,
+                  slug,
+                },
+              });
+          }
+
+          categoryId = category.id;
+
+          categoryCache.set(
+            slug,
+            category.id
+          );
+        }
+      }
+
+      const normalizedSku =
+        row.sku.trim() || null;
+
+      /*
+       * Si trae SKU buscamos si ya existe
+       * dentro de esta empresa.
+       */
+      const existingItem =
+        normalizedSku
+          ? await tx.catalogItem.findUnique({
+              where: {
+                companyId_sku: {
+                  companyId,
+                  sku: normalizedSku,
+                },
+              },
+            })
+          : null;
+
+      const trackStock =
+        row.type === "PRODUCT"
+          ? row.trackStock
+          : false;
+
+      if (existingItem) {
+        /*
+         * UPDATE
+         *
+         * IMPORTANTE:
+         * NO aplicamos initialStock en actualizaciones.
+         *
+         * De lo contrario volver a importar el mismo
+         * archivo sumaría stock nuevamente.
+         */
+        await tx.catalogItem.update({
+          where: {
+            id: existingItem.id,
+          },
+          data: {
+            categoryId,
+            type: row.type,
+            name: row.name.trim(),
+            description:
+              row.description.trim() || null,
+            unit:
+              row.unit.trim() || null,
+            cost:
+              row.cost ?? null,
+            price:
+              row.price ?? null,
+            trackStock,
+            isActive: row.isActive,
+          },
+        });
+
+        updated++;
+
+        continue;
+      }
+
+      /*
+       * CREATE
+       */
+      const item =
+        await tx.catalogItem.create({
+          data: {
+            companyId,
+            categoryId,
+            type: row.type,
+            name: row.name.trim(),
+            description:
+              row.description.trim() || null,
+            sku: normalizedSku,
+            unit:
+              row.unit.trim() || null,
+            cost:
+              row.cost ?? null,
+            price:
+              row.price ?? null,
+            trackStock,
+            isActive: row.isActive,
+          },
+        });
+
+      /*
+       * Stock inicial solamente al crear.
+       */
+      if (
+        row.type === "PRODUCT" &&
+        trackStock &&
+        row.initialStock !== null &&
+        row.initialStock > 0
+      ) {
+        await tx.stockMovement.create({
+          data: {
+            companyId,
+            catalogItemId: item.id,
+            type: "INITIAL",
+            quantity: row.initialStock,
+            note:
+              "Stock inicial - Importación de catálogo",
+          },
+        });
+      }
+
+      created++;
+    }
+
+    return {
+      total: rows.length,
+      created,
+      updated,
+    };
   });
 }

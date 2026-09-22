@@ -21,6 +21,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      body.initialStock !== undefined &&
+      body.initialStock !== "" &&
+      Number(body.initialStock) < 0
+    ) {
+      return Response.json(
+        { error: "El stock inicial no puede ser negativo." },
+        { status: 400 }
+      );
+    }
+
     const item = await createCatalogItem({
       companyId: company.id,
       categoryId: body.categoryId,
@@ -29,15 +40,24 @@ export async function POST(request: Request) {
       description: body.description?.trim(),
       sku: body.sku?.trim(),
       unit: body.unit?.trim(),
+
       cost:
         body.cost !== undefined && body.cost !== ""
           ? Number(body.cost)
           : undefined,
+
       price:
         body.price !== undefined && body.price !== ""
           ? Number(body.price)
           : undefined,
+
       trackStock: Boolean(body.trackStock),
+
+      initialStock:
+        body.initialStock !== undefined &&
+        body.initialStock !== ""
+          ? Number(body.initialStock)
+          : undefined,
     });
 
     return Response.json(item);
