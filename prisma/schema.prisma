@@ -42,7 +42,9 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users CompanyUser[]
+  users        CompanyUser[]
+  categories   Category[]
+  catalogItems CatalogItem[]
 }
 
 model CompanyUser {
@@ -108,4 +110,50 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+enum CatalogItemType {
+  PRODUCT
+  SERVICE
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String
+  companyId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   CatalogItem[]
+
+  @@unique([companyId, slug])
+  @@index([companyId])
+}
+
+model CatalogItem {
+  id          String          @id @default(cuid())
+  companyId   String
+  categoryId  String?
+  type        CatalogItemType
+  name        String
+  description String?
+  sku         String?
+  unit        String?
+  cost        Decimal?        @db.Decimal(12, 2)
+  price       Decimal?        @db.Decimal(12, 2)
+  trackStock  Boolean         @default(false)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, sku])
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([type])
+  @@index([isActive])
 }
