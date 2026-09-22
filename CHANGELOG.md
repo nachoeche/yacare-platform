@@ -1,21 +1,66 @@
 # Changelog
 
+Todas las modificaciones importantes del proyecto se documentarán en este archivo.
+
+El formato está basado en Keep a Changelog y el proyecto utiliza versionado semántico.
+
+---
+
+## [0.0.2] - 2026-09-22
+
+### Added
+
+- Se incorporó el módulo de catálogo para la gestión de productos y servicios.
+- Se agregó la administración de categorías por empresa.
+- Se incorporaron los campos de SKU, unidad, costo, precio de venta, descripción y estado del ítem.
+- Se agregó soporte para productos con control de stock.
+- Se incorporó el registro de stock inicial mediante movimientos de inventario.
+- Se agregó la funcionalidad de ajuste manual de stock con trazabilidad mediante movimientos.
+- Se incorporó el cálculo de stock actual a partir del historial de movimientos.
+- Se agregó la posibilidad de activar y desactivar productos y servicios sin eliminarlos.
+- Se incorporó la edición de productos y servicios existentes.
+- Se agregó la importación masiva de catálogo mediante archivos Excel y CSV.
+- Se incorporó una plantilla Excel descargable para facilitar la carga masiva.
+- Se agregó validación automática de archivos antes de realizar la importación.
+- Se incorporó una vista previa de los registros a importar.
+- Se agregó detección de altas y actualizaciones según SKU.
+- Se incorporó la creación automática de categorías durante la importación.
+- Se agregó soporte para actualización de productos existentes sin modificar sus movimientos históricos de stock.
+- Se incorporó un resumen final de registros creados y actualizados luego de una importación.
+
+### Changed
+
+- Se mejoró la experiencia de usuario del catálogo mediante filtros, búsqueda y estados visuales.
+- Se mejoró la visualización de costos y precios de venta.
+- Se mejoró el flujo de carga masiva mostrando previamente qué registros serán creados o actualizados.
+- Se mejoró el procesamiento de archivos para detectar automáticamente la fila de encabezados.
+
+### Notes
+
+- El stock no se almacena directamente en el producto. Se calcula a partir de los movimientos de inventario asociados.
+- El stock inicial solo se aplica durante la creación de un producto.
+- Al actualizar un producto existente mediante importación, el stock inicial del archivo no modifica el stock actual.
+- Los productos se identifican para actualización mediante su SKU dentro de cada empresa.
+
+---
+
 ## [0.0.1] - 2026-09-21
 
 ### Added
 
-- Initial Next.js project setup with TypeScript.
-- Tailwind CSS and ESLint configuration.
-- PostgreSQL local environment using Docker.
-- Prisma ORM configuration and initial migrations.
-- Multi-company data model.
-- User, Company and CompanyUser relationships.
-- Better Auth integration with email and password authentication.
-- User registration flow.
-- Automatic company creation during onboarding.
-- OWNER role assignment for the first company user.
-- Login and logout flows.
-- Protected dashboard routes.
-- Initial Yacaré visual identity.
-- Responsive login and register interfaces.
-- Initial dashboard layout with sidebar, topbar and business overview.
+- Se creó la estructura inicial de Yacaré.
+- Se configuró Next.js, TypeScript y Tailwind CSS.
+- Se incorporó PostgreSQL mediante Docker.
+- Se configuró Prisma como ORM.
+- Se agregó autenticación mediante Better Auth.
+- Se implementó registro e inicio de sesión.
+- Se incorporó la estructura multiempresa.
+- Se agregó la creación automática de una empresa durante el onboarding.
+- Se implementaron roles de usuario dentro de una empresa.
+- Se creó la estructura inicial del dashboard.
+- Se agregó sidebar y navegación principal.
+- Se incorporó la identidad visual inicial de Yacaré.
+
+### Notes
+
+- Esta versión establece la base técnica y arquitectónica sobre la cual se desarrollarán los distintos módulos de gestión.
