@@ -152,7 +152,7 @@ export function Sidebar() {
       </div>
 
       <p className="px-6 pb-5 text-[11px] text-emerald-100/40">
-        Yacaré v0.1.0
+        Yacaré v0.0.1
       </p>
     </aside>
   );
