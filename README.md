@@ -1,27 +1,40 @@
-# Yacaré
+## Funcionalidades actuales
 
-**Tu negocio, en equilibrio.**
+### Autenticación y multiempresa
 
-Yacaré es una plataforma SaaS multiempresa orientada a centralizar y simplificar la gestión de negocios, integrando stock, ventas, costos, clientes, presupuestos, recursos y operaciones en un único sistema.
+- Registro de usuarios.
+- Inicio y cierre de sesión.
+- Creación automática de empresa durante el onboarding.
+- Asociación de usuarios con empresas.
+- Roles por empresa.
+- Separación de información por empresa.
 
-## Stack
+### Catálogo
 
-- Next.js
-- TypeScript
-- React
-- Tailwind CSS
-- PostgreSQL
-- Prisma
-- Better Auth
-- Docker
+- Gestión de productos y servicios.
+- Creación y administración de categorías.
+- SKU único por empresa.
+- Unidad de medida configurable.
+- Costo y precio de venta.
+- Activación y desactivación de ítems.
+- Edición de productos y servicios.
+- Búsqueda y filtros por tipo y categoría.
 
-## Requisitos
+### Stock
 
-- Node.js
-- npm
-- Docker Desktop
+- Control de stock opcional por producto.
+- Registro de stock inicial.
+- Ajustes manuales de inventario.
+- Historial de movimientos.
+- Cálculo del stock actual a partir de los movimientos registrados.
 
-## Instalación
+### Importación masiva
 
-```bash
-npm install
+- Importación de catálogo desde Excel y CSV.
+- Plantilla Excel descargable.
+- Validación previa del archivo.
+- Vista previa antes de confirmar.
+- Detección automática de registros nuevos y existentes.
+- Actualización por SKU.
+- Creación automática de categorías.
+- Resumen de registros creados y actualizados.
