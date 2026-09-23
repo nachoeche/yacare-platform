@@ -46,3 +46,15 @@
 - Activación y desactivación.
 - Identificación fiscal, email, teléfono, dirección y ciudad.
 - Información separada por empresa.
+
+### Recursos
+
+- Gestión de personal, vehículos, equipamiento, espacios y otros recursos.
+- Costo base configurable.
+- Unidad de uso o contratación.
+- Capacidad por recurso.
+- Cantidad disponible.
+- Búsqueda.
+- Edición.
+- Estados activo/inactivo.
+- Información aislada por empresa.

@@ -16,6 +16,7 @@ import {
   Warehouse,
   BarChart3,
   Sprout,
+  Wrench,
 } from "lucide-react";
 
 const navigation = [
@@ -33,6 +34,11 @@ const navigation = [
     name: "Productos",
     href: "/dashboard/products",
     icon: Package,
+  },
+  {
+    name: "Recursos",
+    href: "/dashboard/resources",
+    icon: Wrench,
   },
   {
     name: "Menús / Packs",
