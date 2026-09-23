@@ -4,7 +4,39 @@ Todas las modificaciones importantes del proyecto se documentarán en este archi
 
 El formato está basado en Keep a Changelog y el proyecto utiliza versionado semántico.
 
+**Versión actual:** `v0.0.4`
+
 ---
+
+## [0.0.4] - 2026-09-22
+
+### Added
+
+- Se incorporó el módulo de gestión de recursos.
+- Se agregó la creación y edición de recursos por empresa.
+- Se incorporó clasificación libre por tipo de recurso.
+- Se agregó unidad de uso o costo configurable.
+- Se incorporó costo base por recurso.
+- Se agregó capacidad por unidad y unidad de capacidad.
+- Se incorporó cantidad disponible configurable.
+- Se agregó búsqueda por nombre, descripción, tipo y unidad.
+- Se incorporó activación y desactivación de recursos.
+- Se agregó confirmación previa antes de modificar el estado.
+- Se incorporaron mensajes visuales de éxito y error.
+
+### Changed
+
+- Se amplió la navegación del dashboard con acceso al módulo de Recursos.
+- Se mantuvo el aislamiento de datos por empresa.
+- Se mejoró la experiencia responsive de listados y modales.
+
+### Notes
+
+- La cantidad disponible se administra como un valor configurable en esta versión.
+- No se implementan todavía reservas ni disponibilidad por fecha.
+- La capacidad es opcional y permite expresar, por ejemplo, personas, kg o porciones cubiertas por cada unidad del recurso.
+- La gestión avanzada de disponibilidad quedará asociada a futuras funcionalidades de operaciones y reservas.
+
 
 ## [0.0.3] - 2026-09-22
 
