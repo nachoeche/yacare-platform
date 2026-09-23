@@ -1,0 +1,229 @@
+import { getActiveCompany } from "@/modules/companies/get-active-company";
+
+import {
+  toggleClientStatus,
+  updateClient,
+} from "@/modules/clients/actions";
+
+import {
+  getClientById,
+} from "@/modules/clients/queries";
+
+type RouteContext = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+export async function GET(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const client =
+      await getClientById(
+        company.id,
+        id
+      );
+
+    if (!client) {
+      return Response.json(
+        {
+          error:
+            "Cliente no encontrado.",
+        },
+        { status: 404 }
+      );
+    }
+
+    return Response.json(client);
+  } catch (error) {
+    console.error(
+      "Error getting client:",
+      error
+    );
+
+    return Response.json(
+      {
+        error:
+          "No se pudo obtener el cliente.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PUT(
+  request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const body = await request.json();
+
+    const name =
+      typeof body.name === "string"
+        ? body.name.trim()
+        : "";
+
+    if (!name) {
+      return Response.json(
+        {
+          error:
+            "El nombre del cliente es obligatorio.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const existingClient =
+      await getClientById(
+        company.id,
+        id
+      );
+
+    if (!existingClient) {
+      return Response.json(
+        {
+          error:
+            "Cliente no encontrado.",
+        },
+        { status: 404 }
+      );
+    }
+
+    const client =
+      await updateClient({
+        companyId: company.id,
+        clientId: id,
+        name,
+        legalName:
+          typeof body.legalName ===
+          "string"
+            ? body.legalName
+            : undefined,
+        taxId:
+          typeof body.taxId === "string"
+            ? body.taxId
+            : undefined,
+        email:
+          typeof body.email === "string"
+            ? body.email
+            : undefined,
+        phone:
+          typeof body.phone === "string"
+            ? body.phone
+            : undefined,
+        address:
+          typeof body.address ===
+          "string"
+            ? body.address
+            : undefined,
+        city:
+          typeof body.city === "string"
+            ? body.city
+            : undefined,
+        notes:
+          typeof body.notes === "string"
+            ? body.notes
+            : undefined,
+        isActive:
+          typeof body.isActive ===
+          "boolean"
+            ? body.isActive
+            : existingClient.isActive,
+      });
+
+    return Response.json(client);
+  } catch (error) {
+    console.error(
+      "Error updating client:",
+      error
+    );
+
+    return Response.json(
+      {
+        error:
+          "No se pudo actualizar el cliente.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const body = await request.json();
+
+    if (
+      typeof body.isActive !==
+      "boolean"
+    ) {
+      return Response.json(
+        {
+          error:
+            "El estado es inválido.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const existingClient =
+      await getClientById(
+        company.id,
+        id
+      );
+
+    if (!existingClient) {
+      return Response.json(
+        {
+          error:
+            "Cliente no encontrado.",
+        },
+        { status: 404 }
+      );
+    }
+
+    const client =
+      await toggleClientStatus(
+        company.id,
+        id,
+        body.isActive
+      );
+
+    return Response.json(client);
+  } catch (error) {
+    console.error(
+      "Error changing client status:",
+      error
+    );
+
+    return Response.json(
+      {
+        error:
+          "No se pudo cambiar el estado del cliente.",
+      },
+      { status: 500 }
+    );
+  }
+}

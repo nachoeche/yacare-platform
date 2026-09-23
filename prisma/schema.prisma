@@ -53,6 +53,7 @@ model Company {
   categories     Category[]
   catalogItems   CatalogItem[]
   stockMovements StockMovement[]
+  clients        Client[]
 }
 
 model CompanyUser {
@@ -182,4 +183,31 @@ model StockMovement {
   @@index([companyId])
   @@index([catalogItemId])
   @@index([createdAt])
+}
+
+model Client {
+  id        String   @id @default(cuid())
+  companyId String
+
+  name      String
+  legalName String?
+  taxId     String?
+
+  email     String?
+  phone     String?
+
+  address   String?
+  city      String?
+  notes     String?
+
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([name])
+  @@index([taxId])
 }
