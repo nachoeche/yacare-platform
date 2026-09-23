@@ -1,0 +1,176 @@
+import { getActiveCompany } from "@/modules/companies/get-active-company";
+
+import {
+  createResource,
+} from "@/modules/resources/actions";
+
+import {
+  getResources,
+} from "@/modules/resources/queries";
+
+export async function GET() {
+  try {
+    const { company } =
+      await getActiveCompany();
+
+    const resources =
+      await getResources(company.id);
+
+    return Response.json(resources);
+  } catch (error) {
+    console.error(
+      "Error getting resources:",
+      error
+    );
+
+    return Response.json(
+      {
+        error:
+          "No se pudieron obtener los recursos.",
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(
+  request: Request
+) {
+  try {
+    const { company } =
+      await getActiveCompany();
+
+    const body = await request.json();
+
+    const name =
+      typeof body.name === "string"
+        ? body.name.trim()
+        : "";
+
+    if (!name) {
+      return Response.json(
+        {
+          error:
+            "El nombre del recurso es obligatorio.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const cost =
+      body.cost === null ||
+      body.cost === undefined ||
+      body.cost === ""
+        ? undefined
+        : Number(body.cost);
+
+    const capacity =
+      body.capacity === null ||
+      body.capacity === undefined ||
+      body.capacity === ""
+        ? undefined
+        : Number(body.capacity);
+
+    const availableQuantity =
+      body.availableQuantity === null ||
+      body.availableQuantity === undefined ||
+      body.availableQuantity === ""
+        ? undefined
+        : Number(body.availableQuantity);
+
+    if (
+      cost !== undefined &&
+      (Number.isNaN(cost) || cost < 0)
+    ) {
+      return Response.json(
+        {
+          error:
+            "El costo debe ser un número mayor o igual a 0.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      capacity !== undefined &&
+      (Number.isNaN(capacity) ||
+        capacity < 0)
+    ) {
+      return Response.json(
+        {
+          error:
+            "La capacidad debe ser un número mayor o igual a 0.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      availableQuantity !== undefined &&
+      (Number.isNaN(
+        availableQuantity
+      ) ||
+        availableQuantity < 0)
+    ) {
+      return Response.json(
+        {
+          error:
+            "La cantidad disponible debe ser un número mayor o igual a 0.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const resource =
+      await createResource({
+        companyId: company.id,
+        name,
+
+        description:
+          typeof body.description ===
+          "string"
+            ? body.description
+            : undefined,
+
+        type:
+          typeof body.type === "string"
+            ? body.type
+            : undefined,
+
+        unit:
+          typeof body.unit === "string"
+            ? body.unit
+            : undefined,
+
+        cost,
+
+        capacity,
+
+        capacityUnit:
+          typeof body.capacityUnit ===
+          "string"
+            ? body.capacityUnit
+            : undefined,
+
+        availableQuantity,
+      });
+
+    return Response.json(
+      resource,
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error(
+      "Error creating resource:",
+      error
+    );
+
+    return Response.json(
+      {
+        error:
+          "No se pudo crear el recurso.",
+      },
+      { status: 500 }
+    );
+  }
+}

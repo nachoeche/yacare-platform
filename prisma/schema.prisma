@@ -54,6 +54,7 @@ model Company {
   catalogItems   CatalogItem[]
   stockMovements StockMovement[]
   clients        Client[]
+  resources      Resource[]
 }
 
 model CompanyUser {
@@ -210,4 +211,33 @@ model Client {
   @@index([companyId])
   @@index([name])
   @@index([taxId])
+}
+
+model Resource {
+  id        String @id @default(cuid())
+  companyId String
+
+  name        String
+  description String?
+  type        String?
+  unit        String?
+
+  cost Decimal? @db.Decimal(12, 2)
+
+  capacity     Decimal? @db.Decimal(12, 2)
+  capacityUnit String?
+
+  availableQuantity Decimal? @db.Decimal(12, 2)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@index([name])
+  @@index([type])
+  @@index([isActive])
 }
