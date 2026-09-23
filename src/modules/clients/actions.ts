@@ -1,0 +1,78 @@
+import { prisma } from "@/lib/prisma";
+
+import type {
+  CreateClientInput,
+  UpdateClientInput,
+} from "./types";
+
+export async function createClient(
+  input: CreateClientInput
+) {
+  return prisma.client.create({
+    data: {
+      companyId: input.companyId,
+      name: input.name.trim(),
+      legalName:
+        input.legalName?.trim() || null,
+      taxId:
+        input.taxId?.trim() || null,
+      email:
+        input.email?.trim() || null,
+      phone:
+        input.phone?.trim() || null,
+      address:
+        input.address?.trim() || null,
+      city:
+        input.city?.trim() || null,
+      notes:
+        input.notes?.trim() || null,
+      isActive: true,
+    },
+  });
+}
+
+export async function updateClient(
+  input: UpdateClientInput
+) {
+  return prisma.client.update({
+    where: {
+      id: input.clientId,
+      companyId: input.companyId,
+    },
+    data: {
+      name: input.name.trim(),
+      legalName:
+        input.legalName?.trim() || null,
+      taxId:
+        input.taxId?.trim() || null,
+      email:
+        input.email?.trim() || null,
+      phone:
+        input.phone?.trim() || null,
+      address:
+        input.address?.trim() || null,
+      city:
+        input.city?.trim() || null,
+      notes:
+        input.notes?.trim() || null,
+      isActive:
+        input.isActive ?? true,
+    },
+  });
+}
+
+export async function toggleClientStatus(
+  companyId: string,
+  clientId: string,
+  isActive: boolean
+) {
+  return prisma.client.update({
+    where: {
+      id: clientId,
+      companyId,
+    },
+    data: {
+      isActive,
+    },
+  });
+}
