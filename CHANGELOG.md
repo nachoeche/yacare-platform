@@ -6,6 +6,30 @@ El formato está basado en Keep a Changelog y el proyecto utiliza versionado sem
 
 ---
 
+## [0.0.3] - 2026-09-22
+
+### Added
+
+- Se incorporó el módulo de gestión de clientes.
+- Se agregó la creación de clientes asociados a la empresa activa.
+- Se incorporó la edición de información de clientes.
+- Se agregó búsqueda por nombre, razón social, identificación fiscal, email y teléfono.
+- Se incorporó la activación y desactivación de clientes sin eliminarlos.
+- Se agregó confirmación previa antes de modificar el estado de un cliente.
+- Se incorporaron mensajes visuales de éxito y error para cambios de estado.
+
+### Changed
+
+- Se amplió la navegación del dashboard con acceso al módulo de Clientes.
+- Se mantuvo el aislamiento de datos por empresa dentro del módulo.
+- Se mejoró la experiencia responsive de la pantalla y formularios de clientes.
+
+### Notes
+
+- El campo de identificación fiscal no es único por empresa en esta versión.
+- Los clientes inactivos se conservan en la base de datos y pueden volver a activarse.
+- La importación masiva de clientes queda fuera del alcance de esta versión.
+
 ## [0.0.2] - 2026-09-22
 
 ### Added

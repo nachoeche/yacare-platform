@@ -38,3 +38,11 @@
 - Actualización por SKU.
 - Creación automática de categorías.
 - Resumen de registros creados y actualizados.
+
+### Clientes
+
+- Alta y edición de clientes.
+- Búsqueda por datos principales.
+- Activación y desactivación.
+- Identificación fiscal, email, teléfono, dirección y ciudad.
+- Información separada por empresa.
