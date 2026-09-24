@@ -51,10 +51,26 @@
 
 - Gestión de personal, vehículos, equipamiento, espacios y otros recursos.
 - Costo base configurable.
+- Precio de venta configurable.
 - Unidad de uso o contratación.
 - Capacidad por recurso.
 - Cantidad disponible.
 - Búsqueda.
 - Edición.
 - Estados activo/inactivo.
+- Información aislada por empresa.
+
+### Menús / Packs
+
+- Creación y edición de packs reutilizables.
+- Combinación de productos, servicios y recursos.
+- Inclusión de otros packs dentro de un pack.
+- Cantidades configurables por componente.
+- Cálculo automático de costo estimado.
+- Cálculo automático de precio base de venta.
+- Cálculo de ganancia estimada y margen.
+- Cálculo recursivo de costos y precios en packs anidados.
+- Validación para evitar referencias circulares entre packs.
+- Activación y desactivación.
+- Búsqueda por nombre y descripción.
 - Información aislada por empresa.

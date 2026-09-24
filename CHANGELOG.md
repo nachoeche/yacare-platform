@@ -4,9 +4,50 @@ Todas las modificaciones importantes del proyecto se documentarán en este archi
 
 El formato está basado en Keep a Changelog y el proyecto utiliza versionado semántico.
 
-**Versión actual:** `v0.0.4`
+**Versión actual:** `v0.0.5`
 
 ---
+## [0.0.5] - 2026-09-24
+
+## [0.0.5] - 2026-09-24
+
+### Added
+
+- Se incorporó el módulo de gestión de Menús / Packs.
+- Se agregó la creación y edición de packs reutilizables por empresa.
+- Se incorporó la posibilidad de combinar productos y servicios del catálogo dentro de un pack.
+- Se agregó la posibilidad de incorporar recursos internos dentro de un pack.
+- Se incorporó soporte para incluir otros packs dentro de un pack.
+- Se agregó configuración de cantidades por componente.
+- Se incorporó el cálculo automático del costo estimado.
+- Se agregó el cálculo automático del precio base de venta.
+- Se incorporó el cálculo de ganancia estimada y margen sobre venta.
+- Se agregó cálculo recursivo de costos y precios para packs anidados.
+- Se incorporaron validaciones para evitar referencias circulares entre packs.
+- Se agregó validación para asegurar que los componentes utilizados pertenezcan a la empresa activa.
+- Se incorporó activación y desactivación de packs.
+- Se agregó confirmación previa antes de modificar el estado de un pack.
+- Se incorporaron mensajes visuales de éxito y error.
+- Se agregó precio de venta configurable a los recursos.
+
+### Changed
+
+- Se actualizó el modelo económico de recursos para diferenciar costo interno y precio de venta.
+- Se actualizó el constructor de packs para mostrar costo y precio de venta de forma independiente.
+- Se incorporó un resumen económico con costo estimado, precio base, ganancia estimada y margen.
+- Se ajustó la selección de cantidades para trabajar actualmente con valores enteros.
+- Se amplió la navegación del dashboard con acceso al módulo de Menús / Packs.
+- Se mantuvo el aislamiento de datos por empresa.
+
+### Notes
+
+- Los packs funcionan como configuraciones maestras reutilizables.
+- Un pack puede contener productos, servicios, recursos y otros packs.
+- Un pack no puede contenerse a sí mismo ni generar referencias circulares indirectas.
+- Los costos y precios de packs anidados se calculan de forma recursiva.
+- Los componentes sin precio de venta configurado no aportan valor al precio base del pack.
+- Los cambios realizados sobre un pack modifican su configuración maestra.
+- En futuras versiones, los presupuestos tomarán una copia independiente de la composición del pack para permitir modificaciones sin alterar el maestro.
 
 ## [0.0.4] - 2026-09-22
 
