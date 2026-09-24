@@ -24,6 +24,9 @@ export async function createResource(
 
       cost:
         input.cost ?? null,
+      
+      price:
+        input.price ?? null,
 
       capacity:
         input.capacity ?? null,
@@ -61,6 +64,8 @@ export async function updateResource(
 
       cost:
         input.cost ?? null,
+      price:
+        input.price ?? null,
 
       capacity:
         input.capacity ?? null,
