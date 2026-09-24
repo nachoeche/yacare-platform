@@ -42,8 +42,8 @@ const navigation = [
   },
   {
     name: "Menús / Packs",
-    href: "/dashboard/menus",
-    icon: ShoppingBag,
+    href: "/dashboard/packs",
+    icon: Boxes,
   },
   {
     name: "Stock",

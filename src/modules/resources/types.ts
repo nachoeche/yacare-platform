@@ -5,6 +5,7 @@ export type CreateResourceInput = {
   type?: string;
   unit?: string;
   cost?: number;
+  price?: number;
   capacity?: number;
   capacityUnit?: string;
   availableQuantity?: number;
@@ -18,6 +19,7 @@ export type UpdateResourceInput = {
   type?: string;
   unit?: string;
   cost?: number;
+  price?: number;
   capacity?: number;
   capacityUnit?: string;
   availableQuantity?: number;

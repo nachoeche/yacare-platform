@@ -40,7 +40,8 @@ export async function POST(
     const { company } =
       await getActiveCompany();
 
-    const body = await request.json();
+    const body =
+      await request.json();
 
     const name =
       typeof body.name === "string"
@@ -64,6 +65,13 @@ export async function POST(
         ? undefined
         : Number(body.cost);
 
+    const price =
+      body.price === null ||
+      body.price === undefined ||
+      body.price === ""
+        ? undefined
+        : Number(body.price);
+
     const capacity =
       body.capacity === null ||
       body.capacity === undefined ||
@@ -80,7 +88,10 @@ export async function POST(
 
     if (
       cost !== undefined &&
-      (Number.isNaN(cost) || cost < 0)
+      (
+        Number.isNaN(cost) ||
+        cost < 0
+      )
     ) {
       return Response.json(
         {
@@ -92,9 +103,27 @@ export async function POST(
     }
 
     if (
+      price !== undefined &&
+      (
+        Number.isNaN(price) ||
+        price < 0
+      )
+    ) {
+      return Response.json(
+        {
+          error:
+            "El precio debe ser un número mayor o igual a 0.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
       capacity !== undefined &&
-      (Number.isNaN(capacity) ||
-        capacity < 0)
+      (
+        Number.isNaN(capacity) ||
+        capacity < 0
+      )
     ) {
       return Response.json(
         {
@@ -107,10 +136,12 @@ export async function POST(
 
     if (
       availableQuantity !== undefined &&
-      (Number.isNaN(
-        availableQuantity
-      ) ||
-        availableQuantity < 0)
+      (
+        Number.isNaN(
+          availableQuantity
+        ) ||
+        availableQuantity < 0
+      )
     ) {
       return Response.json(
         {
@@ -124,6 +155,7 @@ export async function POST(
     const resource =
       await createResource({
         companyId: company.id,
+
         name,
 
         description:
@@ -133,16 +165,20 @@ export async function POST(
             : undefined,
 
         type:
-          typeof body.type === "string"
+          typeof body.type ===
+          "string"
             ? body.type
             : undefined,
 
         unit:
-          typeof body.unit === "string"
+          typeof body.unit ===
+          "string"
             ? body.unit
             : undefined,
 
         cost,
+
+        price,
 
         capacity,
 
