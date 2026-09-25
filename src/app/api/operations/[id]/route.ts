@@ -1,0 +1,323 @@
+import { NextResponse } from "next/server";
+
+import { getActiveCompany } from "@/modules/companies/get-active-company";
+
+import {
+  updateOperation,
+  updateOperationStatus,
+} from "@/modules/operations/actions";
+
+import {
+  calculateOperationRequirements,
+} from "@/modules/operations/calculations";
+
+import {
+  getOperationById,
+} from "@/modules/operations/queries";
+
+import type {
+  OperationStatusValue,
+  OperationTypeValue,
+  UpdateOperationInput,
+} from "@/modules/operations/types";
+
+type RouteContext = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+const OPERATION_TYPES: OperationTypeValue[] = [
+  "EVENT",
+  "SALE",
+  "ORDER",
+  "RENTAL",
+  "SERVICE",
+  "INTERNAL",
+  "OTHER",
+];
+
+const OPERATION_STATUSES: OperationStatusValue[] =
+  [
+    "DRAFT",
+    "PLANNED",
+    "IN_PREPARATION",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+  ];
+
+export async function GET(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const operation =
+      await getOperationById(
+        company.id,
+        id
+      );
+
+    if (!operation) {
+      return NextResponse.json(
+        {
+          error:
+            "La operación no existe.",
+        },
+        {
+          status: 404,
+        }
+      );
+    }
+
+    const requirements =
+      await calculateOperationRequirements(
+        company.id,
+        id
+      );
+
+    return NextResponse.json({
+      operation,
+      requirements,
+    });
+  } catch (error) {
+    console.error(
+      "GET /api/operations/[id]",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        error:
+          getErrorMessage(error),
+      },
+      {
+        status: 500,
+      }
+    );
+  }
+}
+
+export async function PUT(
+  request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const body =
+      await request.json();
+
+    if (
+      typeof body.name !==
+        "string" ||
+      !body.name.trim()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "El nombre de la operación es obligatorio.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      !isOperationType(
+        body.type
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "El tipo de operación no es válido.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const input: UpdateOperationInput =
+      {
+        clientId:
+          normalizeOptionalString(
+            body.clientId
+          ),
+
+        name:
+          body.name,
+
+        description:
+          normalizeOptionalString(
+            body.description
+          ),
+
+        type:
+          body.type,
+
+        startsAt:
+          normalizeOptionalString(
+            body.startsAt
+          ),
+
+        endsAt:
+          normalizeOptionalString(
+            body.endsAt
+          ),
+
+        location:
+          normalizeOptionalString(
+            body.location
+          ),
+
+        internalNotes:
+          normalizeOptionalString(
+            body.internalNotes
+          ),
+      };
+
+    const operation =
+      await updateOperation(
+        company.id,
+        id,
+        input
+      );
+
+    return NextResponse.json(
+      operation
+    );
+  } catch (error) {
+    console.error(
+      "PUT /api/operations/[id]",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        error:
+          getErrorMessage(error),
+      },
+      {
+        status: 400,
+      }
+    );
+  }
+}
+
+export async function PATCH(
+  request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    const body =
+      await request.json();
+
+    if (
+      !isOperationStatus(
+        body.status
+      )
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "El estado de la operación no es válido.",
+        },
+        {
+          status: 400,
+        }
+      );
+    }
+
+    const operation =
+      await updateOperationStatus(
+        company.id,
+        id,
+        body.status
+      );
+
+    return NextResponse.json(
+      operation
+    );
+  } catch (error) {
+    console.error(
+      "PATCH /api/operations/[id]",
+      error
+    );
+
+    return NextResponse.json(
+      {
+        error:
+          getErrorMessage(error),
+      },
+      {
+        status: 400,
+      }
+    );
+  }
+}
+
+function isOperationType(
+  value: unknown
+): value is OperationTypeValue {
+  return (
+    typeof value === "string" &&
+    OPERATION_TYPES.includes(
+      value as OperationTypeValue
+    )
+  );
+}
+
+function isOperationStatus(
+  value: unknown
+): value is OperationStatusValue {
+  return (
+    typeof value === "string" &&
+    OPERATION_STATUSES.includes(
+      value as OperationStatusValue
+    )
+  );
+}
+
+function normalizeOptionalString(
+  value: unknown
+): string | null {
+  if (
+    typeof value !== "string"
+  ) {
+    return null;
+  }
+
+  const normalized =
+    value.trim();
+
+  return normalized
+    ? normalized
+    : null;
+}
+
+function getErrorMessage(
+  error: unknown
+) {
+  return error instanceof Error
+    ? error.message
+    : "Ocurrió un error inesperado.";
+}
