@@ -1,0 +1,271 @@
+import type {
+  Prisma,
+} from "@/generated/prisma/client";
+
+type CreatePackSnapshotInput = {
+  companyId: string;
+  quoteId: string;
+
+  packId: string;
+
+  quantity?: number;
+
+  parentGroupId?: string | null;
+
+  position?: number;
+};
+
+export async function createPackSnapshot(
+  tx: Prisma.TransactionClient,
+  input: CreatePackSnapshotInput
+) {
+  return createPackSnapshotRecursive(
+    tx,
+    input,
+    new Set<string>()
+  );
+}
+
+async function createPackSnapshotRecursive(
+  tx: Prisma.TransactionClient,
+  input: CreatePackSnapshotInput,
+  path: Set<string>
+) {
+  const quantity =
+    input.quantity ?? 1;
+
+  if (
+    !Number.isFinite(
+      quantity
+    ) ||
+    quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad del pack debe ser mayor a cero."
+    );
+  }
+
+  if (
+    path.has(
+      input.packId
+    )
+  ) {
+    throw new Error(
+      "Se detectó una referencia circular entre packs."
+    );
+  }
+
+  const nextPath =
+    new Set(path);
+
+  nextPath.add(
+    input.packId
+  );
+
+  const pack =
+    await tx.pack.findFirst({
+      where: {
+        id: input.packId,
+        companyId:
+          input.companyId,
+      },
+
+      include: {
+        catalogItems: {
+          include: {
+            catalogItem: true,
+          },
+        },
+
+        resources: {
+          include: {
+            resource: true,
+          },
+        },
+
+        childPacks: {
+          orderBy: {
+            id: "asc",
+          },
+        },
+      },
+    });
+
+  if (!pack) {
+    throw new Error(
+      "Pack no encontrado."
+    );
+  }
+
+  const group =
+    await tx.quoteGroup.create({
+      data: {
+        quoteId:
+          input.quoteId,
+
+        sourcePackId:
+          pack.id,
+
+        parentGroupId:
+          input.parentGroupId ??
+          null,
+
+        name:
+          pack.name,
+
+        description:
+          pack.description,
+
+        quantity,
+
+        position:
+          input.position ?? 0,
+      },
+    });
+
+  let itemPosition = 0;
+
+  for (
+    const packItem of
+      pack.catalogItems
+  ) {
+    const catalogItem =
+      packItem.catalogItem;
+
+    await tx.quoteItem.create({
+      data: {
+        quoteId:
+          input.quoteId,
+
+        groupId:
+          group.id,
+
+        sourceCatalogItemId:
+          catalogItem.id,
+
+        sourceResourceId:
+          null,
+
+        type:
+          catalogItem.type ===
+          "PRODUCT"
+            ? "PRODUCT"
+            : "SERVICE",
+
+        name:
+          catalogItem.name,
+
+        description:
+          catalogItem.description,
+
+        unit:
+          catalogItem.unit,
+
+        quantity:
+          packItem.quantity,
+
+        unitCost:
+          catalogItem.cost ??
+          0,
+
+        unitPrice:
+          catalogItem.price ??
+          0,
+
+        position:
+          itemPosition,
+      },
+    });
+
+    itemPosition += 1;
+  }
+
+  for (
+    const packResource of
+      pack.resources
+  ) {
+    const resource =
+      packResource.resource;
+
+    await tx.quoteItem.create({
+      data: {
+        quoteId:
+          input.quoteId,
+
+        groupId:
+          group.id,
+
+        sourceCatalogItemId:
+          null,
+
+        sourceResourceId:
+          resource.id,
+
+        type:
+          "RESOURCE",
+
+        name:
+          resource.name,
+
+        description:
+          resource.description,
+
+        unit:
+          resource.unit,
+
+        quantity:
+          packResource.quantity,
+
+        unitCost:
+          resource.cost ??
+          0,
+
+        unitPrice:
+          resource.price ??
+          0,
+
+        position:
+          itemPosition,
+      },
+    });
+
+    itemPosition += 1;
+  }
+
+  let childPosition = 0;
+
+  for (
+    const relation of
+      pack.childPacks
+  ) {
+    await createPackSnapshotRecursive(
+      tx,
+      {
+        companyId:
+          input.companyId,
+
+        quoteId:
+          input.quoteId,
+
+        packId:
+          relation.childPackId,
+
+        quantity:
+          Number(
+            relation.quantity
+          ),
+
+        parentGroupId:
+          group.id,
+
+        position:
+          childPosition,
+      },
+      nextPath
+    );
+
+    childPosition += 1;
+  }
+
+  return group;
+}

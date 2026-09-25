@@ -1,0 +1,668 @@
+import { prisma } from "@/lib/prisma";
+
+import {
+  createPackSnapshot,
+} from "./snapshot";
+
+import type {
+  AddPackToQuoteInput,
+  AddQuoteCatalogItemInput,
+  AddQuoteResourceInput,
+  CreateQuoteInput,
+  QuoteStatusValue,
+  UpdateQuoteGroupInput,
+  UpdateQuoteInput,
+  UpdateQuoteItemInput,
+} from "./types";
+
+async function assertClientBelongsToCompany(
+  companyId: string,
+  clientId: string
+) {
+  const client =
+    await prisma.client.findFirst({
+      where: {
+        id: clientId,
+        companyId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!client) {
+    throw new Error(
+      "Cliente no encontrado."
+    );
+  }
+}
+
+async function assertQuoteBelongsToCompany(
+  companyId: string,
+  quoteId: string
+) {
+  const quote =
+    await prisma.quote.findFirst({
+      where: {
+        id: quoteId,
+        companyId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!quote) {
+    throw new Error(
+      "Presupuesto no encontrado."
+    );
+  }
+
+  return quote;
+}
+
+export async function createQuote(
+  input: CreateQuoteInput
+) {
+  await assertClientBelongsToCompany(
+    input.companyId,
+    input.clientId
+  );
+
+  const title =
+    input.title.trim();
+
+  if (!title) {
+    throw new Error(
+      "El título del presupuesto es obligatorio."
+    );
+  }
+
+  return prisma.quote.create({
+    data: {
+      companyId:
+        input.companyId,
+
+      clientId:
+        input.clientId,
+
+      title,
+
+      description:
+        input.description?.trim() ||
+        null,
+
+      validUntil:
+        input.validUntil ??
+        null,
+
+      currency:
+        input.currency?.trim() ||
+        "ARS",
+
+      finalPrice:
+        input.finalPrice ??
+        null,
+
+      internalNotes:
+        input.internalNotes?.trim() ||
+        null,
+
+      commercialNotes:
+        input.commercialNotes?.trim() ||
+        null,
+    },
+  });
+}
+
+export async function updateQuote(
+  input: UpdateQuoteInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  await assertClientBelongsToCompany(
+    input.companyId,
+    input.clientId
+  );
+
+  const title =
+    input.title.trim();
+
+  if (!title) {
+    throw new Error(
+      "El título del presupuesto es obligatorio."
+    );
+  }
+
+  return prisma.quote.update({
+    where: {
+      id: input.quoteId,
+    },
+
+    data: {
+      clientId:
+        input.clientId,
+
+      title,
+
+      description:
+        input.description?.trim() ||
+        null,
+
+      validUntil:
+        input.validUntil ??
+        null,
+
+      currency:
+        input.currency?.trim() ||
+        "ARS",
+
+      finalPrice:
+        input.finalPrice ??
+        null,
+
+      internalNotes:
+        input.internalNotes?.trim() ||
+        null,
+
+      commercialNotes:
+        input.commercialNotes?.trim() ||
+        null,
+    },
+  });
+}
+
+export async function updateQuoteStatus(
+  companyId: string,
+  quoteId: string,
+  status: QuoteStatusValue
+) {
+  await assertQuoteBelongsToCompany(
+    companyId,
+    quoteId
+  );
+
+  return prisma.quote.update({
+    where: {
+      id: quoteId,
+    },
+
+    data: {
+      status,
+    },
+  });
+}
+
+export async function addCatalogItemToQuote(
+  input: AddQuoteCatalogItemInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  if (
+    !Number.isFinite(
+      input.quantity
+    ) ||
+    input.quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad debe ser mayor a cero."
+    );
+  }
+
+  const item =
+    await prisma.catalogItem.findFirst({
+      where: {
+        id:
+          input.catalogItemId,
+
+        companyId:
+          input.companyId,
+
+        isActive: true,
+      },
+    });
+
+  if (!item) {
+    throw new Error(
+      "Producto o servicio no encontrado."
+    );
+  }
+
+  return prisma.quoteItem.create({
+    data: {
+      quoteId:
+        input.quoteId,
+
+      groupId:
+        input.groupId ??
+        null,
+
+      sourceCatalogItemId:
+        item.id,
+
+      type:
+        item.type ===
+        "PRODUCT"
+          ? "PRODUCT"
+          : "SERVICE",
+
+      name:
+        item.name,
+
+      description:
+        item.description,
+
+      unit:
+        item.unit,
+
+      quantity:
+        input.quantity,
+
+      unitCost:
+        item.cost ?? 0,
+
+      unitPrice:
+        item.price ?? 0,
+
+      position:
+        input.position ?? 0,
+    },
+  });
+}
+
+export async function addResourceToQuote(
+  input: AddQuoteResourceInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  if (
+    !Number.isFinite(
+      input.quantity
+    ) ||
+    input.quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad debe ser mayor a cero."
+    );
+  }
+
+  const resource =
+    await prisma.resource.findFirst({
+      where: {
+        id:
+          input.resourceId,
+
+        companyId:
+          input.companyId,
+
+        isActive: true,
+      },
+    });
+
+  if (!resource) {
+    throw new Error(
+      "Recurso no encontrado."
+    );
+  }
+
+  return prisma.quoteItem.create({
+    data: {
+      quoteId:
+        input.quoteId,
+
+      groupId:
+        input.groupId ??
+        null,
+
+      sourceResourceId:
+        resource.id,
+
+      type:
+        "RESOURCE",
+
+      name:
+        resource.name,
+
+      description:
+        resource.description,
+
+      unit:
+        resource.unit,
+
+      quantity:
+        input.quantity,
+
+      unitCost:
+        resource.cost ?? 0,
+
+      unitPrice:
+        resource.price ?? 0,
+
+      position:
+        input.position ?? 0,
+    },
+  });
+}
+
+export async function addPackToQuote(
+  input: AddPackToQuoteInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  const quantity =
+    input.quantity ?? 1;
+
+  if (
+    !Number.isFinite(
+      quantity
+    ) ||
+    quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad debe ser mayor a cero."
+    );
+  }
+
+  const pack =
+    await prisma.pack.findFirst({
+      where: {
+        id:
+          input.packId,
+
+        companyId:
+          input.companyId,
+
+        isActive: true,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!pack) {
+    throw new Error(
+      "Pack no encontrado o inactivo."
+    );
+  }
+
+  return prisma.$transaction(
+    async (tx) => {
+      return createPackSnapshot(
+        tx,
+        {
+          companyId:
+            input.companyId,
+
+          quoteId:
+            input.quoteId,
+
+          packId:
+            input.packId,
+
+          quantity,
+
+          position:
+            input.position ?? 0,
+        }
+      );
+    }
+  );
+}
+
+export async function updateQuoteItem(
+  input: UpdateQuoteItemInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  const existing =
+    await prisma.quoteItem.findFirst({
+      where: {
+        id:
+          input.quoteItemId,
+
+        quoteId:
+          input.quoteId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!existing) {
+    throw new Error(
+      "Ítem del presupuesto no encontrado."
+    );
+  }
+
+  if (
+    !Number.isFinite(
+      input.quantity
+    ) ||
+    input.quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad debe ser mayor a cero."
+    );
+  }
+
+  if (
+    !Number.isFinite(
+      input.unitCost
+    ) ||
+    input.unitCost < 0
+  ) {
+    throw new Error(
+      "El costo debe ser mayor o igual a cero."
+    );
+  }
+
+  if (
+    !Number.isFinite(
+      input.unitPrice
+    ) ||
+    input.unitPrice < 0
+  ) {
+    throw new Error(
+      "El precio debe ser mayor o igual a cero."
+    );
+  }
+
+  const name =
+    input.name.trim();
+
+  if (!name) {
+    throw new Error(
+      "El nombre del ítem es obligatorio."
+    );
+  }
+
+  return prisma.quoteItem.update({
+    where: {
+      id:
+        input.quoteItemId,
+    },
+
+    data: {
+      name,
+
+      description:
+        input.description?.trim() ||
+        null,
+
+      unit:
+        input.unit?.trim() ||
+        null,
+
+      quantity:
+        input.quantity,
+
+      unitCost:
+        input.unitCost,
+
+      unitPrice:
+        input.unitPrice,
+
+      position:
+        input.position,
+    },
+  });
+}
+
+export async function deleteQuoteItem(
+  companyId: string,
+  quoteId: string,
+  quoteItemId: string
+) {
+  await assertQuoteBelongsToCompany(
+    companyId,
+    quoteId
+  );
+
+  const existing =
+    await prisma.quoteItem.findFirst({
+      where: {
+        id: quoteItemId,
+        quoteId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!existing) {
+    throw new Error(
+      "Ítem del presupuesto no encontrado."
+    );
+  }
+
+  return prisma.quoteItem.delete({
+    where: {
+      id:
+        quoteItemId,
+    },
+  });
+}
+
+export async function updateQuoteGroup(
+  input: UpdateQuoteGroupInput
+) {
+  await assertQuoteBelongsToCompany(
+    input.companyId,
+    input.quoteId
+  );
+
+  const existing =
+    await prisma.quoteGroup.findFirst({
+      where: {
+        id:
+          input.quoteGroupId,
+
+        quoteId:
+          input.quoteId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!existing) {
+    throw new Error(
+      "Grupo del presupuesto no encontrado."
+    );
+  }
+
+  if (
+    !Number.isFinite(
+      input.quantity
+    ) ||
+    input.quantity <= 0
+  ) {
+    throw new Error(
+      "La cantidad debe ser mayor a cero."
+    );
+  }
+
+  return prisma.quoteGroup.update({
+    where: {
+      id:
+        input.quoteGroupId,
+    },
+
+    data: {
+      name:
+        input.name?.trim(),
+
+      description:
+        input.description ===
+        undefined
+          ? undefined
+          : input.description?.trim() ||
+            null,
+
+      quantity:
+        input.quantity,
+
+      position:
+        input.position,
+    },
+  });
+}
+
+export async function deleteQuoteGroup(
+  companyId: string,
+  quoteId: string,
+  quoteGroupId: string
+) {
+  await assertQuoteBelongsToCompany(
+    companyId,
+    quoteId
+  );
+
+  const existing =
+    await prisma.quoteGroup.findFirst({
+      where: {
+        id:
+          quoteGroupId,
+
+        quoteId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+  if (!existing) {
+    throw new Error(
+      "Grupo del presupuesto no encontrado."
+    );
+  }
+
+  return prisma.quoteGroup.delete({
+    where: {
+      id:
+        quoteGroupId,
+    },
+  });
+}
