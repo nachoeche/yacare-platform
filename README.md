@@ -1,142 +1,407 @@
 # Yacaré
 
-**Tu negocio, en equilibrio.**
+**Yacaré** es una plataforma SaaS multiempresa pensada para centralizar y simplificar la gestión de negocios.
 
-Yacaré es una plataforma web SaaS multiempresa orientada a centralizar y simplificar la gestión comercial y operativa de pequeñas y medianas empresas.
+Permite administrar clientes, productos, servicios, stock, recursos, packs, presupuestos y operaciones desde un mismo sistema, manteniendo una base flexible que pueda adaptarse a distintos rubros.
 
-El sistema busca ofrecer un núcleo flexible y reutilizable para distintos rubros, permitiendo administrar clientes, productos, servicios, recursos, stock, packs, costos y presupuestos desde una misma plataforma.
-
-La primera implementación está orientada al rubro de eventos y catering, pero la arquitectura del producto no depende de un vertical específico.
+> **Tu negocio, en equilibrio.**
 
 ---
 
 ## Estado actual
 
-Versión actual:
+**Versión actual: `v0.0.7`**
+
+El proyecto se encuentra en etapa de construcción del primer MVP funcional.
+
+Actualmente se encuentran implementados los módulos base necesarios para recorrer el flujo:
 
 ```text
-v0.0.6
+Catálogo
+↓
+Recursos
+↓
+Packs
+↓
+Presupuestos
+↓
+Operaciones
 ```
 
-Actualmente se encuentran desarrollados los siguientes módulos:
+---
+
+## Funcionalidades actuales
 
 ### Autenticación y multiempresa
 
-- Registro e inicio de sesión.
+- Inicio de sesión.
 - Gestión de sesión.
-- Creación automática de empresa durante el onboarding.
-- Roles de usuario dentro de una empresa.
-- Empresa activa.
-- Separación de datos por empresa.
+- Soporte multiempresa.
+- Selección de empresa activa.
+- Separación de información por `companyId`.
+
+---
 
 ### Catálogo
 
-- Gestión de productos y servicios.
-- Categorías por empresa.
-- SKU, unidad, costo y precio de venta.
-- Activación y desactivación.
-- Edición de productos y servicios.
-- Productos con control de stock.
+Gestión unificada de:
+
+- Productos.
+- Servicios.
+- Categorías.
+- Costos.
+- Precios.
+- Unidades.
+- Estado activo/inactivo.
+
+Los productos pueden configurarse opcionalmente para controlar stock.
+
+---
 
 ### Stock
 
-- Registro de stock inicial.
-- Ajustes manuales de stock.
+- Registro de movimientos.
+- Ingresos.
+- Egresos.
+- Ajustes.
+- Stock inicial.
 - Historial de movimientos.
-- Cálculo de stock actual a partir de movimientos.
+
+El módulo continuará evolucionando para integrarse con la ejecución de Operaciones.
+
+---
 
 ### Importación masiva
 
-- Importación de catálogo mediante Excel y CSV.
-- Plantilla Excel descargable.
-- Validación previa de archivos.
-- Vista previa de registros.
-- Detección de altas y actualizaciones mediante SKU.
-- Creación automática de categorías.
-- Resumen de registros creados y actualizados.
+Permite cargar información del catálogo mediante archivos estructurados para agilizar la configuración inicial de una empresa.
+
+---
 
 ### Clientes
 
-- Creación y edición de clientes.
-- Información comercial y de contacto.
-- Búsqueda.
-- Activación y desactivación.
-- Separación de datos por empresa.
+Gestión de clientes con información como:
+
+- Nombre.
+- Razón social.
+- CUIT / identificación fiscal.
+- Email.
+- Teléfono.
+- Dirección.
+- Ciudad.
+- Notas.
+
+Los clientes pertenecen siempre a una empresa.
+
+---
 
 ### Recursos
 
-- Gestión de personas, equipos, vehículos, espacios y otros recursos internos.
-- Clasificación libre por tipo.
-- Unidad de uso o costo.
-- Costo base.
-- Precio de venta opcional.
-- Capacidad por unidad.
+Los recursos representan elementos internos necesarios para prestar un servicio o ejecutar una operación.
+
+Ejemplos:
+
+- Personas.
+- Equipos.
+- Vehículos.
+- Espacios.
+- Herramientas.
+- Activos internos.
+
+Cada recurso puede tener:
+
+- Costo.
+- Precio opcional.
+- Unidad.
+- Capacidad.
 - Cantidad disponible.
-- Activación y desactivación.
 
-### Menús / Packs
+Un recurso puede representar costo interno sin necesariamente tener un precio comercial propio.
 
-- Creación y edición de packs reutilizables.
-- Incorporación de productos y servicios.
-- Incorporación de recursos.
-- Inclusión de otros packs.
-- Configuración de cantidades.
-- Cálculo automático de costo estimado.
-- Cálculo automático de precio base.
-- Cálculo de ganancia estimada y margen.
-- Cálculo recursivo para packs anidados.
-- Prevención de referencias circulares.
-- Activación y desactivación.
+---
 
-Los packs funcionan como configuraciones maestras reutilizables que luego pueden utilizarse como base para construir presupuestos.
+### Packs
+
+Los Packs permiten crear combinaciones reutilizables de:
+
+- Productos.
+- Servicios.
+- Recursos.
+- Otros Packs.
+
+Los Packs pueden contener Packs anidados y funcionan como plantillas reutilizables.
+
+El sistema calcula recursivamente:
+
+- Costo.
+- Precio base.
+- Ganancia.
+- Margen.
+
+Se evita la creación de referencias circulares entre Packs.
+
+---
 
 ### Presupuestos
 
-- Creación y edición de presupuestos asociados a clientes.
-- Estados de Borrador, Enviado, Aceptado, Rechazado y Cancelado.
-- Incorporación de productos y servicios individuales.
-- Incorporación de recursos.
-- Incorporación de packs completos.
-- Soporte para packs anidados.
-- Edición de cantidades.
-- Edición independiente de los componentes del presupuesto.
-- Eliminación de ítems y grupos.
-- Snapshot de los valores utilizados al momento de armar la propuesta.
-- Cálculo automático de costo estimado.
-- Cálculo automático de precio base.
-- Cálculo de ganancia estimada y margen.
-- Precio final editable.
-- Confirmación del presupuesto.
-- Vista comercial separada de la información interna.
-- Generación y descarga de presupuestos en PDF.
+Los Presupuestos representan una propuesta comercial concreta para un cliente.
 
-Los presupuestos funcionan como una instancia independiente de los elementos maestros utilizados para construirlos.
+Permiten:
 
-Esto permite modificar nombres, cantidades, costos y precios dentro de un presupuesto sin alterar los productos, servicios, recursos o packs originales.
+- Seleccionar cliente.
+- Agregar productos.
+- Agregar servicios.
+- Agregar recursos.
+- Agregar Packs.
+- Utilizar Packs anidados.
+- Modificar cantidades.
+- Modificar costos y precios dentro del presupuesto.
+- Definir un precio final comercial.
+- Gestionar estados.
+- Visualizar una versión comercial.
+- Generar PDF.
 
-A su vez, los cambios posteriores realizados sobre los maestros no modifican presupuestos ya creados.
+Estados disponibles:
 
-La vista comercial y el PDF muestran únicamente la información destinada al cliente y ocultan datos internos como costos, ganancia, margen, notas internas y recursos internos.
+```text
+DRAFT
+SENT
+ACCEPTED
+REJECTED
+CANCELLED
+```
+
+Los presupuestos utilizan un modelo de **snapshot**.
+
+Cuando un producto, recurso o Pack se incorpora a un presupuesto, sus datos son copiados.
+
+Por lo tanto:
+
+```text
+Cambiar el maestro
+≠
+Cambiar presupuestos existentes
+```
+
+El presupuesto conserva su propia versión de la información.
+
+---
+
+### Operaciones
+
+Las Operaciones representan la ejecución real de algo que la empresa debe realizar.
+
+Una Operación puede:
+
+```text
+Crearse manualmente
+        o
+Nacer desde un presupuesto aceptado
+```
+
+Esto permite cubrir distintos escenarios.
+
+Ejemplos:
+
+```text
+Catering
+→ Evento
+
+Ferretería
+→ Venta / Pedido
+
+Alquiler
+→ Reserva / Alquiler
+
+Empresa de servicios
+→ Servicio / Instalación
+
+Uso interno
+→ Mantenimiento / Trabajo interno
+```
+
+El cliente es opcional, permitiendo operaciones como ventas rápidas de mostrador o tareas internas.
+
+#### Estados operativos
+
+```text
+DRAFT
+PLANNED
+IN_PREPARATION
+IN_PROGRESS
+COMPLETED
+CANCELLED
+```
+
+El flujo principal es:
+
+```text
+Borrador
+↓
+Planificada
+↓
+En preparación
+↓
+En curso
+↓
+Completada
+```
+
+Una operación también puede cancelarse.
+
+#### Composición
+
+Una Operación puede contener:
+
+- Productos.
+- Servicios.
+- Recursos.
+- Packs.
+- Packs anidados.
+
+Al igual que los Presupuestos, las Operaciones utilizan snapshots independientes.
+
+```text
+Pack maestro
+↓
+Snapshot del Presupuesto
+↓
+Snapshot de la Operación
+```
+
+Cada nivel conserva su propia versión.
+
+Modificar posteriormente el Pack o el Presupuesto original no altera automáticamente una Operación existente.
+
+#### Necesidades operativas
+
+El sistema consolida automáticamente lo necesario para ejecutar la operación:
+
+```text
+Productos
+Servicios
+Recursos
+Costo estimado
+```
+
+Las cantidades consideran Packs y Subpacks de forma recursiva.
+
+Esto prepara la base para futuras funcionalidades como:
+
+- Reserva de stock.
+- Movimientos automáticos.
+- Asignación de recursos.
+- Detección de conflictos.
+- Costos reales.
+
+#### Vista operativa
+
+Cada Operación posee una hoja operativa que puede utilizarse internamente.
+
+Incluye:
+
+- Cliente.
+- Tipo de operación.
+- Estado.
+- Fechas.
+- Ubicación.
+- Presupuesto de origen.
+- Productos necesarios.
+- Servicios necesarios.
+- Recursos necesarios.
+- Costo estimado.
+- Notas internas.
+
+También puede:
+
+- Imprimirse.
+- Exportarse a PDF.
 
 ---
 
 ## Conceptos principales
 
-La estructura funcional de Yacaré se apoya actualmente en los siguientes conceptos:
+### Producto
 
-- **Producto:** bien vendible o consumible.
-- **Servicio:** prestación comercial simple o suficientemente atómica.
-- **Recurso:** persona, equipo, vehículo, espacio o activo interno necesario para prestar algo.
-- **Pack:** combinación reutilizable y editable de productos, servicios, recursos y otros packs.
-- **Presupuesto:** snapshot editable de una combinación para un cliente concreto.
+Bien vendible o consumible.
 
-Los packs funcionan como plantillas reutilizables, mientras que los presupuestos funcionan como instancias personalizables sin modificar los datos maestros.
+Ejemplos:
+
+```text
+Bebida
+Silla
+Tornillo
+Caja
+Materia prima
+```
+
+---
+
+### Servicio
+
+Prestación comercial suficientemente atómica.
+
+Ejemplos:
+
+```text
+Instalación
+Animación
+Transporte
+Asesoramiento
+```
+
+---
+
+### Recurso
+
+Elemento interno necesario para realizar una actividad.
+
+Ejemplos:
+
+```text
+Bartender
+Camión
+Horno
+Taladro
+Salón
+```
+
+---
+
+### Pack
+
+Combinación reutilizable de productos, servicios, recursos y otros Packs.
+
+Funciona como una plantilla.
+
+---
+
+### Presupuesto
+
+Instancia comercial editable creada para un cliente determinado.
+
+Es un snapshot independiente del maestro.
+
+---
+
+### Operación
+
+Representa la ejecución real.
+
+Puede originarse desde un presupuesto o crearse directamente.
+
+```text
+Presupuesto
+→ Qué ofrecemos y a qué precio
+
+Operación
+→ Qué tenemos que hacer para cumplirlo
+```
 
 ---
 
 ## Arquitectura
 
-El proyecto utiliza una arquitectura de monolito modular.
+El proyecto utiliza inicialmente una arquitectura de **monolito modular**.
 
 ```text
 src/
@@ -147,7 +412,19 @@ src/
 └── generated/
 ```
 
-Cada empresa mantiene sus datos aislados mediante `companyId`.
+La lógica de negocio se mantiene separada de las vistas y de los endpoints.
+
+Ejemplo:
+
+```text
+src/modules/
+├── catalog/
+├── clients/
+├── resources/
+├── packs/
+├── quotes/
+└── operations/
+```
 
 ---
 
@@ -156,33 +433,82 @@ Cada empresa mantiene sus datos aislados mediante `companyId`.
 - Next.js
 - React
 - TypeScript
-- Tailwind CSS
 - PostgreSQL
-- Prisma ORM
+- Prisma
+- Tailwind CSS
 - Better Auth
 - React PDF
+- Docker
 
 ---
 
-## Flujo actual
+## Principio multiempresa
 
-Actualmente Yacaré permite completar el siguiente recorrido:
+Toda información de negocio pertenece a una empresa.
 
 ```text
-Ingresar
-→ gestionar clientes
-→ gestionar productos y servicios
-→ gestionar recursos
-→ crear packs reutilizables
-→ crear un presupuesto
-→ agregar packs o elementos individuales
-→ personalizar cantidades, costos y precios
-→ revisar costo, precio base, ganancia y margen
-→ definir precio final
-→ confirmar presupuesto
-→ visualizar propuesta comercial
-→ generar PDF
+User
+↓
+CompanyUser
+↓
+Company
+↓
+Datos de negocio
 ```
+
+Los accesos a información se validan utilizando la empresa activa.
+
+---
+
+## Flujo actual del sistema
+
+```text
+Login
+↓
+Empresa activa
+↓
+Clientes
+↓
+Catálogo
+↓
+Recursos
+↓
+Packs
+↓
+Presupuesto
+↓
+Vista comercial
+↓
+PDF
+↓
+Aceptación
+↓
+Operación
+↓
+Vista de necesidades
+↓
+Confirmación
+↓
+Hoja operativa / PDF
+```
+
+---
+
+## Próximos pasos
+
+Las siguientes etapas del proyecto apuntan a conectar Operaciones con la ejecución real.
+
+Entre las funcionalidades previstas se encuentran:
+
+- Reserva y consumo de stock.
+- Movimientos de stock desde Operaciones.
+- Asignación de recursos.
+- Control de disponibilidad.
+- Costos reales.
+- Configuración de empresa.
+- Reportes iniciales.
+- Mejoras generales de UX.
+- Validaciones y estabilización.
 
 ---
 
@@ -191,13 +517,16 @@ Ingresar
 El proyecto utiliza versionado semántico.
 
 ```text
-v0.0.1 - Base técnica, autenticación y multiempresa
-v0.0.2 - Catálogo, Stock e Importación masiva
-v0.0.3 - Clientes
-v0.0.4 - Recursos
-v0.0.5 - Menús / Packs
-v0.0.6 - Presupuestos
+v0.0.x
 ```
+
+corresponde a versiones incrementales durante la construcción inicial.
+
+```text
+v0.1.0
+```
+
+quedará reservado para el primer MVP suficientemente estable y completo para ser utilizado en un piloto real.
 
 ---
 

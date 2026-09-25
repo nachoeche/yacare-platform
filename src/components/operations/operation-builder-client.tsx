@@ -1,0 +1,3189 @@
+"use client";
+
+import Link from "next/link";
+
+import {
+  useMemo,
+  useState,
+} from "react";
+
+import {
+  useRouter,
+} from "next/navigation";
+
+import {
+  ArrowLeft,
+  Boxes,
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Edit3,
+  FileText,
+  MapPin,
+  Package,
+  Plus,
+  Search,
+  Trash2,
+  UserRound,
+  Users,
+  Wrench,
+} from "lucide-react";
+
+type OperationStatus =
+  | "DRAFT"
+  | "PLANNED"
+  | "IN_PREPARATION"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+type OperationType =
+  | "EVENT"
+  | "SALE"
+  | "ORDER"
+  | "RENTAL"
+  | "SERVICE"
+  | "INTERNAL"
+  | "OTHER";
+
+type OperationOrigin =
+  | "MANUAL"
+  | "QUOTE";
+
+type OperationItemType =
+  | "PRODUCT"
+  | "SERVICE"
+  | "RESOURCE";
+
+type OperationGroupView = {
+  id: string;
+
+  parentGroupId:
+    | string
+    | null;
+
+  sourcePackId:
+    | string
+    | null;
+
+  sourceQuoteGroupId:
+    | string
+    | null;
+
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  quantity: number;
+
+  position: number;
+};
+
+type OperationItemView = {
+  id: string;
+
+  groupId:
+    | string
+    | null;
+
+  sourceQuoteItemId:
+    | string
+    | null;
+
+  sourceCatalogItemId:
+    | string
+    | null;
+
+  sourceResourceId:
+    | string
+    | null;
+
+  type:
+    OperationItemType;
+
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  unit:
+    | string
+    | null;
+
+  quantity: number;
+
+  unitCost: number;
+
+  position: number;
+};
+
+type OperationView = {
+  id: string;
+
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  type:
+    OperationType;
+
+  origin:
+    OperationOrigin;
+
+  status:
+    OperationStatus;
+
+  startsAt:
+    | string
+    | null;
+
+  endsAt:
+    | string
+    | null;
+
+  location:
+    | string
+    | null;
+
+  internalNotes:
+    | string
+    | null;
+
+  client: {
+    id: string;
+    name: string;
+  } | null;
+
+  quote: {
+    id: string;
+    title: string;
+  } | null;
+
+  groups:
+    OperationGroupView[];
+
+  items:
+    OperationItemView[];
+};
+
+type ClientOption = {
+  id: string;
+  name: string;
+};
+
+type CatalogItemOption = {
+  id: string;
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  type:
+    "PRODUCT"
+    | "SERVICE";
+
+  unit:
+    | string
+    | null;
+
+  cost: number;
+};
+
+type ResourceOption = {
+  id: string;
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  type:
+    string
+    | null;
+
+  unit:
+    | string
+    | null;
+
+  cost: number;
+};
+
+type PackOption = {
+  id: string;
+  name: string;
+
+  description:
+    | string
+    | null;
+};
+
+type Requirement = {
+  type:
+    OperationItemType;
+
+  sourceCatalogItemId:
+    | string
+    | null;
+
+  sourceResourceId:
+    | string
+    | null;
+
+  name: string;
+
+  description:
+    | string
+    | null;
+
+  unit:
+    | string
+    | null;
+
+  quantity: number;
+
+  estimatedCost: number;
+};
+
+type Requirements = {
+  products:
+    Requirement[];
+
+  services:
+    Requirement[];
+
+  resources:
+    Requirement[];
+
+  estimatedCost:
+    number;
+};
+
+type Props = {
+  operation:
+    OperationView;
+
+  clients:
+    ClientOption[];
+
+  catalogItems:
+    CatalogItemOption[];
+
+  resources:
+    ResourceOption[];
+
+  packs:
+    PackOption[];
+
+  requirements:
+    Requirements;
+};
+
+type AddTab =
+  | "PACKS"
+  | "CATALOG"
+  | "RESOURCES";
+
+const statusOptions: {
+  value:
+    OperationStatus;
+  label: string;
+}[] = [
+  {
+    value: "DRAFT",
+    label: "Borrador",
+  },
+  {
+    value: "PLANNED",
+    label: "Planificada",
+  },
+  {
+    value:
+      "IN_PREPARATION",
+    label:
+      "En preparación",
+  },
+  {
+    value:
+      "IN_PROGRESS",
+    label: "En curso",
+  },
+  {
+    value:
+      "COMPLETED",
+    label: "Completada",
+  },
+  {
+    value:
+      "CANCELLED",
+    label: "Cancelada",
+  },
+];
+
+const typeOptions: {
+  value:
+    OperationType;
+  label: string;
+}[] = [
+  {
+    value: "EVENT",
+    label: "Evento",
+  },
+  {
+    value: "SALE",
+    label: "Venta",
+  },
+  {
+    value: "ORDER",
+    label: "Pedido",
+  },
+  {
+    value: "RENTAL",
+    label: "Alquiler",
+  },
+  {
+    value: "SERVICE",
+    label: "Servicio",
+  },
+  {
+    value: "INTERNAL",
+    label: "Interna",
+  },
+  {
+    value: "OTHER",
+    label: "Otra",
+  },
+];
+
+const typeLabels:
+  Record<
+    OperationType,
+    string
+  > = {
+  EVENT: "Evento",
+  SALE: "Venta",
+  ORDER: "Pedido",
+  RENTAL: "Alquiler",
+  SERVICE: "Servicio",
+  INTERNAL: "Interna",
+  OTHER: "Otra",
+};
+
+export function OperationBuilderClient({
+  operation,
+  clients,
+  catalogItems,
+  resources,
+  packs,
+  requirements,
+}: Props) {
+  const router =
+    useRouter();
+
+  const [
+    activeTab,
+    setActiveTab,
+  ] =
+    useState<AddTab>(
+      "PACKS"
+    );
+
+  const [
+    search,
+    setSearch,
+  ] = useState("");
+
+  const [
+    pendingKey,
+    setPendingKey,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+  const [
+    message,
+    setMessage,
+  ] = useState<{
+    type:
+      | "success"
+      | "error";
+    text: string;
+  } | null>(null);
+
+  const [
+    editOpen,
+    setEditOpen,
+  ] = useState(false);
+
+  const [
+    selectedItem,
+    setSelectedItem,
+  ] =
+    useState<
+      OperationItemView | null
+    >(null);
+
+  const rootGroups =
+    useMemo(
+      () =>
+        operation.groups
+          .filter(
+            (group) =>
+              group.parentGroupId ===
+              null
+          )
+          .sort(
+            (a, b) =>
+              a.position -
+              b.position
+          ),
+      [
+        operation.groups,
+      ]
+    );
+
+  const rootItems =
+    useMemo(
+      () =>
+        operation.items
+          .filter(
+            (item) =>
+              item.groupId ===
+              null
+          )
+          .sort(
+            (a, b) =>
+              a.position -
+              b.position
+          ),
+      [
+        operation.items,
+      ]
+    );
+
+  const filteredPacks =
+    useMemo(() => {
+      const normalized =
+        search
+          .trim()
+          .toLowerCase();
+
+      if (!normalized) {
+        return packs;
+      }
+
+      return packs.filter(
+        (pack) =>
+          pack.name
+            .toLowerCase()
+            .includes(
+              normalized
+            ) ||
+          pack.description
+            ?.toLowerCase()
+            .includes(
+              normalized
+            )
+      );
+    }, [
+      packs,
+      search,
+    ]);
+
+  const filteredCatalog =
+    useMemo(() => {
+      const normalized =
+        search
+          .trim()
+          .toLowerCase();
+
+      if (!normalized) {
+        return catalogItems;
+      }
+
+      return catalogItems.filter(
+        (item) =>
+          item.name
+            .toLowerCase()
+            .includes(
+              normalized
+            ) ||
+          item.description
+            ?.toLowerCase()
+            .includes(
+              normalized
+            )
+      );
+    }, [
+      catalogItems,
+      search,
+    ]);
+
+  const filteredResources =
+    useMemo(() => {
+      const normalized =
+        search
+          .trim()
+          .toLowerCase();
+
+      if (!normalized) {
+        return resources;
+      }
+
+      return resources.filter(
+        (resource) =>
+          resource.name
+            .toLowerCase()
+            .includes(
+              normalized
+            ) ||
+          resource.description
+            ?.toLowerCase()
+            .includes(
+              normalized
+            ) ||
+          resource.type
+            ?.toLowerCase()
+            .includes(
+              normalized
+            )
+      );
+    }, [
+      resources,
+      search,
+    ]);
+
+  async function runMutation(
+    key: string,
+    action:
+      () =>
+        Promise<Response>,
+    successMessage:
+      string
+  ) {
+    setPendingKey(key);
+    setMessage(null);
+
+    try {
+      const response =
+        await action();
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo completar la operación."
+        );
+      }
+
+      setMessage({
+        type: "success",
+        text:
+          successMessage,
+      });
+
+      router.refresh();
+    } catch (error) {
+      setMessage({
+        type: "error",
+
+        text:
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un error inesperado.",
+      });
+    } finally {
+      setPendingKey(
+        null
+      );
+    }
+  }
+
+  async function handleStatusChange(
+    status:
+      OperationStatus
+  ) {
+    await runMutation(
+      "status",
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method:
+              "PATCH",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                status,
+              }),
+          }
+        ),
+
+      "Estado actualizado."
+    );
+  }
+
+  async function handleConfirmOperation() {
+    const confirmed =
+      window.confirm(
+        "¿Confirmar esta operación? Pasará de Borrador a Planificada."
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await handleStatusChange(
+      "PLANNED"
+    );
+  }
+
+  async function handleAddPack(
+    packId: string
+  ) {
+    await runMutation(
+      `add-pack-${packId}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/packs`,
+          {
+            method:
+              "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                packId,
+                quantity: 1,
+              }),
+          }
+        ),
+
+      "Pack agregado a la operación."
+    );
+  }
+
+  async function handleAddCatalogItem(
+    catalogItemId:
+      string
+  ) {
+    await runMutation(
+      `add-catalog-${catalogItemId}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/items`,
+          {
+            method:
+              "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                catalogItemId,
+                quantity: 1,
+              }),
+          }
+        ),
+
+      "Ítem agregado a la operación."
+    );
+  }
+
+  async function handleAddResource(
+    resourceId:
+      string
+  ) {
+    await runMutation(
+      `add-resource-${resourceId}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/items`,
+          {
+            method:
+              "POST",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                resourceId,
+                quantity: 1,
+              }),
+          }
+        ),
+
+      "Recurso agregado a la operación."
+    );
+  }
+
+  async function handleDeleteItem(
+    item:
+      OperationItemView
+  ) {
+    const confirmed =
+      window.confirm(
+        `¿Eliminar "${item.name}" de la operación?`
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await runMutation(
+      `delete-item-${item.id}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/items/${item.id}`,
+          {
+            method:
+              "DELETE",
+          }
+        ),
+
+      "Ítem eliminado."
+    );
+  }
+
+  async function handleDeleteGroup(
+    group:
+      OperationGroupView
+  ) {
+    const confirmed =
+      window.confirm(
+        `¿Eliminar "${group.name}" y todo su contenido?`
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    await runMutation(
+      `delete-group-${group.id}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/groups/${group.id}`,
+          {
+            method:
+              "DELETE",
+          }
+        ),
+
+      "Grupo eliminado."
+    );
+  }
+
+  async function handleUpdateItemQuantity(
+    item:
+      OperationItemView,
+    quantity:
+      number
+  ) {
+    if (
+      !Number.isFinite(
+        quantity
+      ) ||
+      quantity <= 0 ||
+      quantity ===
+        item.quantity
+    ) {
+      return;
+    }
+
+    await runMutation(
+      `item-${item.id}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/items/${item.id}`,
+          {
+            method:
+              "PUT",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                name:
+                  item.name,
+
+                description:
+                  item.description,
+
+                unit:
+                  item.unit,
+
+                quantity,
+
+                unitCost:
+                  item.unitCost,
+
+                position:
+                  item.position,
+              }),
+          }
+        ),
+
+      "Cantidad actualizada."
+    );
+  }
+
+  async function handleUpdateGroupQuantity(
+    group:
+      OperationGroupView,
+    quantity:
+      number
+  ) {
+    if (
+      !Number.isFinite(
+        quantity
+      ) ||
+      quantity <= 0 ||
+      quantity ===
+        group.quantity
+    ) {
+      return;
+    }
+
+    await runMutation(
+      `group-${group.id}`,
+
+      () =>
+        fetch(
+          `/api/operations/${operation.id}/groups/${group.id}`,
+          {
+            method:
+              "PUT",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                quantity,
+
+                position:
+                  group.position,
+              }),
+          }
+        ),
+
+      "Cantidad actualizada."
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+        <div>
+          <Link
+            href="/dashboard/operations"
+            className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+          >
+            <ArrowLeft className="h-4 w-4" />
+
+            Operaciones
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-semibold text-slate-950">
+              {
+                operation.name
+              }
+            </h1>
+
+            <span className="rounded-full bg-neutral-100 px-3 py-1 text-xs font-medium text-slate-700">
+              {
+                typeLabels[
+                  operation.type
+                ]
+              }
+            </span>
+
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+              {operation.origin ===
+              "QUOTE"
+                ? "Desde presupuesto"
+                : "Manual"}
+            </span>
+          </div>
+
+          {operation.description ? (
+            <p className="mt-2 max-w-3xl text-sm text-slate-500">
+              {
+                operation.description
+              }
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {operation.status ===
+          "DRAFT" ? (
+            <button
+              type="button"
+              disabled={
+                pendingKey ===
+                "status"
+              }
+              onClick={
+                handleConfirmOperation
+              }
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white transition hover:bg-emerald-900 disabled:opacity-50"
+            >
+              {pendingKey ===
+              "status"
+                ? "Confirmando..."
+                : "Confirmar operación"}
+            </button>
+          ) : null}
+
+          <Link
+            href={`/dashboard/operations/${operation.id}/operational`}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+          >
+            <FileText className="h-4 w-4" />
+
+            Vista operativa
+          </Link>
+
+          <select
+            value={
+              operation.status
+            }
+            disabled={
+              pendingKey ===
+              "status"
+            }
+            onChange={(
+              event
+            ) =>
+              handleStatusChange(
+                event.target
+                  .value as OperationStatus
+              )
+            }
+            className="h-10 rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-slate-800 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+          >
+            {statusOptions.map(
+              (option) => (
+                <option
+                  key={
+                    option.value
+                  }
+                  value={
+                    option.value
+                  }
+                >
+                  {
+                    option.label
+                  }
+                </option>
+              )
+            )}
+          </select>
+
+          <button
+            type="button"
+            onClick={() =>
+              setEditOpen(
+                true
+              )
+            }
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+          >
+            <Edit3 className="h-4 w-4" />
+
+            Editar datos
+          </button>
+        </div>
+      </header>
+
+      {message ? (
+        <div
+          className={`rounded-xl px-4 py-3 text-sm ${
+            message.type ===
+            "success"
+              ? "bg-emerald-50 text-emerald-800"
+              : "bg-red-50 text-red-700"
+          }`}
+        >
+          {message.text}
+        </div>
+      ) : null}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="space-y-6">
+          <OperationInfoCard
+            operation={
+              operation
+            }
+          />
+
+          <section className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
+            <div className="border-b border-neutral-200 px-5 py-4">
+              <h2 className="font-semibold text-slate-950">
+                Composición
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                Packs,
+                productos,
+                servicios y
+                recursos que forman
+                parte de esta
+                operación.
+              </p>
+            </div>
+
+            <div className="space-y-4 p-5">
+              {rootGroups.length ===
+                0 &&
+              rootItems.length ===
+                0 ? (
+                <div className="rounded-xl border border-dashed border-neutral-300 px-5 py-10 text-center">
+                  <Boxes className="mx-auto h-8 w-8 text-slate-400" />
+
+                  <p className="mt-3 text-sm font-medium text-slate-700">
+                    La operación
+                    todavía no tiene
+                    contenido.
+                  </p>
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    Agregá Packs,
+                    productos,
+                    servicios o
+                    recursos.
+                  </p>
+                </div>
+              ) : null}
+
+              {rootItems.map(
+                (item) => (
+                  <OperationItemRow
+                    key={
+                      item.id
+                    }
+                    item={
+                      item
+                    }
+                    pendingKey={
+                      pendingKey
+                    }
+                    onEdit={() =>
+                      setSelectedItem(
+                        item
+                      )
+                    }
+                    onDelete={() =>
+                      handleDeleteItem(
+                        item
+                      )
+                    }
+                    onQuantityChange={(
+                      quantity
+                    ) =>
+                      handleUpdateItemQuantity(
+                        item,
+                        quantity
+                      )
+                    }
+                  />
+                )
+              )}
+
+              {rootGroups.map(
+                (group) => (
+                  <OperationGroupCard
+                    key={
+                      group.id
+                    }
+                    group={
+                      group
+                    }
+                    groups={
+                      operation.groups
+                    }
+                    items={
+                      operation.items
+                    }
+                    pendingKey={
+                      pendingKey
+                    }
+                    onEditItem={
+                      setSelectedItem
+                    }
+                    onDeleteItem={
+                      handleDeleteItem
+                    }
+                    onDeleteGroup={
+                      handleDeleteGroup
+                    }
+                    onItemQuantityChange={
+                      handleUpdateItemQuantity
+                    }
+                    onGroupQuantityChange={
+                      handleUpdateGroupQuantity
+                    }
+                  />
+                )
+              )}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
+            <div className="border-b border-neutral-200 px-5 py-4">
+              <h2 className="font-semibold text-slate-950">
+                Agregar a la
+                operación
+              </h2>
+
+              <p className="mt-1 text-sm text-slate-500">
+                La información se
+                copia como snapshot
+                dentro de la
+                operación.
+              </p>
+            </div>
+
+            <div className="p-5">
+              <div className="grid grid-cols-3 gap-2 rounded-xl bg-neutral-100 p-1">
+                <TabButton
+                  active={
+                    activeTab ===
+                    "PACKS"
+                  }
+                  onClick={() =>
+                    setActiveTab(
+                      "PACKS"
+                    )
+                  }
+                >
+                  Packs
+                </TabButton>
+
+                <TabButton
+                  active={
+                    activeTab ===
+                    "CATALOG"
+                  }
+                  onClick={() =>
+                    setActiveTab(
+                      "CATALOG"
+                    )
+                  }
+                >
+                  Catálogo
+                </TabButton>
+
+                <TabButton
+                  active={
+                    activeTab ===
+                    "RESOURCES"
+                  }
+                  onClick={() =>
+                    setActiveTab(
+                      "RESOURCES"
+                    )
+                  }
+                >
+                  Recursos
+                </TabButton>
+              </div>
+
+              <div className="relative mt-4">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
+                <input
+                  value={
+                    search
+                  }
+                  onChange={(
+                    event
+                  ) =>
+                    setSearch(
+                      event.target
+                        .value
+                    )
+                  }
+                  placeholder="Buscar..."
+                  className="h-10 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+                />
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {activeTab ===
+                "PACKS"
+                  ? filteredPacks.map(
+                      (
+                        pack
+                      ) => (
+                        <AddOptionRow
+                          key={
+                            pack.id
+                          }
+                          icon={
+                            <Boxes className="h-4 w-4" />
+                          }
+                          name={
+                            pack.name
+                          }
+                          description={
+                            pack.description
+                          }
+                          pending={
+                            pendingKey ===
+                            `add-pack-${pack.id}`
+                          }
+                          onAdd={() =>
+                            handleAddPack(
+                              pack.id
+                            )
+                          }
+                        />
+                      )
+                    )
+                  : null}
+
+                {activeTab ===
+                "CATALOG"
+                  ? filteredCatalog.map(
+                      (
+                        item
+                      ) => (
+                        <AddOptionRow
+                          key={
+                            item.id
+                          }
+                          icon={
+                            item.type ===
+                            "PRODUCT" ? (
+                              <Package className="h-4 w-4" />
+                            ) : (
+                              <Wrench className="h-4 w-4" />
+                            )
+                          }
+                          name={
+                            item.name
+                          }
+                          description={
+                            item.description
+                          }
+                          meta={
+                            item.type ===
+                            "PRODUCT"
+                              ? "Producto"
+                              : "Servicio"
+                          }
+                          pending={
+                            pendingKey ===
+                            `add-catalog-${item.id}`
+                          }
+                          onAdd={() =>
+                            handleAddCatalogItem(
+                              item.id
+                            )
+                          }
+                        />
+                      )
+                    )
+                  : null}
+
+                {activeTab ===
+                "RESOURCES"
+                  ? filteredResources.map(
+                      (
+                        resource
+                      ) => (
+                        <AddOptionRow
+                          key={
+                            resource.id
+                          }
+                          icon={
+                            <Users className="h-4 w-4" />
+                          }
+                          name={
+                            resource.name
+                          }
+                          description={
+                            resource.description
+                          }
+                          meta={
+                            resource.type ??
+                            "Recurso"
+                          }
+                          pending={
+                            pendingKey ===
+                            `add-resource-${resource.id}`
+                          }
+                          onAdd={() =>
+                            handleAddResource(
+                              resource.id
+                            )
+                          }
+                        />
+                      )
+                    )
+                  : null}
+
+                {activeTab ===
+                  "PACKS" &&
+                filteredPacks.length ===
+                  0 ? (
+                  <EmptySearch />
+                ) : null}
+
+                {activeTab ===
+                  "CATALOG" &&
+                filteredCatalog.length ===
+                  0 ? (
+                  <EmptySearch />
+                ) : null}
+
+                {activeTab ===
+                  "RESOURCES" &&
+                filteredResources.length ===
+                  0 ? (
+                  <EmptySearch />
+                ) : null}
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div className="space-y-6">
+          <RequirementsCard
+            requirements={
+              requirements
+            }
+          />
+
+          {operation.quote ? (
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+                Presupuesto de
+                origen
+              </p>
+
+              <p className="mt-2 font-medium text-emerald-950">
+                {
+                  operation.quote
+                    .title
+                }
+              </p>
+
+              <Link
+                href={`/dashboard/quotes/${operation.quote.id}`}
+                className="mt-4 inline-flex text-sm font-medium text-emerald-800 hover:underline"
+              >
+                Ver presupuesto
+              </Link>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {editOpen ? (
+        <EditOperationDialog
+          operation={
+            operation
+          }
+          clients={
+            clients
+          }
+          onClose={() =>
+            setEditOpen(
+              false
+            )
+          }
+        />
+      ) : null}
+
+      {selectedItem ? (
+        <EditOperationItemDialog
+          operationId={
+            operation.id
+          }
+          item={
+            selectedItem
+          }
+          onClose={() =>
+            setSelectedItem(
+              null
+            )
+          }
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function OperationInfoCard({
+  operation,
+}: {
+  operation:
+    OperationView;
+}) {
+  return (
+    <section className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <Info
+          icon={
+            <UserRound className="h-4 w-4" />
+          }
+          label="Cliente"
+          value={
+            operation.client
+              ?.name ??
+            "Sin cliente"
+          }
+        />
+
+        <Info
+          icon={
+            <CalendarDays className="h-4 w-4" />
+          }
+          label="Inicio"
+          value={
+            formatDateTime(
+              operation.startsAt
+            )
+          }
+        />
+
+        <Info
+          icon={
+            <CalendarDays className="h-4 w-4" />
+          }
+          label="Fin"
+          value={
+            formatDateTime(
+              operation.endsAt
+            )
+          }
+        />
+
+        <Info
+          icon={
+            <MapPin className="h-4 w-4" />
+          }
+          label="Ubicación"
+          value={
+            operation.location ??
+            "Sin ubicación"
+          }
+        />
+      </div>
+
+      {operation.internalNotes ? (
+        <div className="mt-5 border-t border-neutral-200 pt-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            Notas internas
+          </p>
+
+          <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">
+            {
+              operation.internalNotes
+            }
+          </p>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function Info({
+  icon,
+  label,
+  value,
+}: {
+  icon:
+    React.ReactNode;
+
+  label:
+    string;
+
+  value:
+    string;
+}) {
+  return (
+    <div>
+      <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-slate-400">
+        {icon}
+
+        {label}
+      </div>
+
+      <p className="mt-2 text-sm font-medium text-slate-800">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function OperationGroupCard({
+  group,
+  groups,
+  items,
+  pendingKey,
+  onEditItem,
+  onDeleteItem,
+  onDeleteGroup,
+  onItemQuantityChange,
+  onGroupQuantityChange,
+}: {
+  group:
+    OperationGroupView;
+
+  groups:
+    OperationGroupView[];
+
+  items:
+    OperationItemView[];
+
+  pendingKey:
+    string | null;
+
+  onEditItem:
+    (
+      item:
+        OperationItemView
+    ) => void;
+
+  onDeleteItem:
+    (
+      item:
+        OperationItemView
+    ) => void;
+
+  onDeleteGroup:
+    (
+      group:
+        OperationGroupView
+    ) => void;
+
+  onItemQuantityChange:
+    (
+      item:
+        OperationItemView,
+      quantity:
+        number
+    ) => void;
+
+  onGroupQuantityChange:
+    (
+      group:
+        OperationGroupView,
+      quantity:
+        number
+    ) => void;
+}) {
+  const [
+    open,
+    setOpen,
+  ] =
+    useState(true);
+
+  const children =
+    groups
+      .filter(
+        (candidate) =>
+          candidate.parentGroupId ===
+          group.id
+      )
+      .sort(
+        (a, b) =>
+          a.position -
+          b.position
+      );
+
+  const groupItems =
+    items
+      .filter(
+        (item) =>
+          item.groupId ===
+          group.id
+      )
+      .sort(
+        (a, b) =>
+          a.position -
+          b.position
+      );
+
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-neutral-50">
+      <div className="flex items-center gap-3 p-4">
+        <button
+          type="button"
+          onClick={() =>
+            setOpen(
+              (value) =>
+                !value
+            )
+          }
+          className="text-slate-400 hover:text-slate-700"
+        >
+          {open ? (
+            <ChevronDown className="h-4 w-4" />
+          ) : (
+            <ChevronRight className="h-4 w-4" />
+          )}
+        </button>
+
+        <Boxes className="h-4 w-4 text-emerald-700" />
+
+        <div className="min-w-0 flex-1">
+          <p className="font-medium text-slate-900">
+            {group.name}
+          </p>
+
+          {group.description ? (
+            <p className="truncate text-xs text-slate-500">
+              {
+                group.description
+              }
+            </p>
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <QuantityInput
+            value={
+              group.quantity
+            }
+            disabled={
+              pendingKey ===
+              `group-${group.id}`
+            }
+            onChange={(
+              quantity
+            ) =>
+              onGroupQuantityChange(
+                group,
+                quantity
+              )
+            }
+          />
+
+          <button
+            type="button"
+            disabled={
+              pendingKey ===
+              `delete-group-${group.id}`
+            }
+            onClick={() =>
+              onDeleteGroup(
+                group
+              )
+            }
+            className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {open ? (
+        <div className="space-y-3 border-t border-neutral-200 p-3">
+          {groupItems.map(
+            (item) => (
+              <OperationItemRow
+                key={
+                  item.id
+                }
+                item={
+                  item
+                }
+                pendingKey={
+                  pendingKey
+                }
+                onEdit={() =>
+                  onEditItem(
+                    item
+                  )
+                }
+                onDelete={() =>
+                  onDeleteItem(
+                    item
+                  )
+                }
+                onQuantityChange={(
+                  quantity
+                ) =>
+                  onItemQuantityChange(
+                    item,
+                    quantity
+                  )
+                }
+              />
+            )
+          )}
+
+          {children.map(
+            (child) => (
+              <div
+                key={
+                  child.id
+                }
+                className="ml-4"
+              >
+                <OperationGroupCard
+                  group={
+                    child
+                  }
+                  groups={
+                    groups
+                  }
+                  items={
+                    items
+                  }
+                  pendingKey={
+                    pendingKey
+                  }
+                  onEditItem={
+                    onEditItem
+                  }
+                  onDeleteItem={
+                    onDeleteItem
+                  }
+                  onDeleteGroup={
+                    onDeleteGroup
+                  }
+                  onItemQuantityChange={
+                    onItemQuantityChange
+                  }
+                  onGroupQuantityChange={
+                    onGroupQuantityChange
+                  }
+                />
+              </div>
+            )
+          )}
+
+          {groupItems.length ===
+            0 &&
+          children.length ===
+            0 ? (
+            <p className="px-3 py-2 text-xs text-slate-400">
+              Grupo vacío.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function OperationItemRow({
+  item,
+  pendingKey,
+  onEdit,
+  onDelete,
+  onQuantityChange,
+}: {
+  item:
+    OperationItemView;
+
+  pendingKey:
+    string | null;
+
+  onEdit:
+    () => void;
+
+  onDelete:
+    () => void;
+
+  onQuantityChange:
+    (
+      quantity:
+        number
+    ) => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-slate-600">
+        {item.type ===
+        "PRODUCT" ? (
+          <Package className="h-4 w-4" />
+        ) : item.type ===
+          "SERVICE" ? (
+          <Wrench className="h-4 w-4" />
+        ) : (
+          <Users className="h-4 w-4" />
+        )}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium text-slate-900">
+          {item.name}
+        </p>
+
+        <p className="text-xs text-slate-500">
+          {item.type ===
+          "PRODUCT"
+            ? "Producto"
+            : item.type ===
+                "SERVICE"
+              ? "Servicio"
+              : "Recurso"}
+
+          {item.unit
+            ? ` · ${item.unit}`
+            : ""}
+        </p>
+      </div>
+
+      <QuantityInput
+        value={
+          item.quantity
+        }
+        disabled={
+          pendingKey ===
+          `item-${item.id}`
+        }
+        onChange={
+          onQuantityChange
+        }
+      />
+
+      <button
+        type="button"
+        onClick={
+          onEdit
+        }
+        className="rounded-lg p-2 text-slate-400 transition hover:bg-neutral-100 hover:text-slate-700"
+      >
+        <Edit3 className="h-4 w-4" />
+      </button>
+
+      <button
+        type="button"
+        disabled={
+          pendingKey ===
+          `delete-item-${item.id}`
+        }
+        onClick={
+          onDelete
+        }
+        className="rounded-lg p-2 text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+      >
+        <Trash2 className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function QuantityInput({
+  value,
+  disabled,
+  onChange,
+}: {
+  value:
+    number;
+
+  disabled?:
+    boolean;
+
+  onChange:
+    (
+      quantity:
+        number
+    ) => void;
+}) {
+  const [
+    localValue,
+    setLocalValue,
+  ] =
+    useState(
+      String(value)
+    );
+
+  return (
+    <input
+      type="number"
+      min="0.001"
+      step="0.001"
+      disabled={
+        disabled
+      }
+      value={
+        localValue
+      }
+      onChange={(
+        event
+      ) =>
+        setLocalValue(
+          event.target
+            .value
+        )
+      }
+      onBlur={() => {
+        const parsed =
+          Number(
+            localValue
+          );
+
+        if (
+          Number.isFinite(
+            parsed
+          ) &&
+          parsed > 0
+        ) {
+          onChange(
+            parsed
+          );
+        } else {
+          setLocalValue(
+            String(
+              value
+            )
+          );
+        }
+      }}
+      className="h-9 w-20 rounded-lg border border-neutral-300 bg-white px-2 text-right text-sm font-medium text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 disabled:bg-neutral-50 disabled:text-slate-900 disabled:opacity-100"
+    />
+  );
+}
+
+function RequirementsCard({
+  requirements,
+}: {
+  requirements:
+    Requirements;
+}) {
+  return (
+    <section className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
+      <div className="border-b border-neutral-200 px-5 py-4">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-5 w-5 text-emerald-700" />
+
+          <h2 className="font-semibold text-slate-950">
+            Necesidades
+          </h2>
+        </div>
+
+        <p className="mt-1 text-sm text-slate-500">
+          Consolidado real
+          necesario para ejecutar
+          la operación.
+        </p>
+      </div>
+
+      <div className="space-y-5 p-5">
+        <RequirementSection
+          title="Productos"
+          items={
+            requirements.products
+          }
+          emptyText="Sin productos"
+        />
+
+        <RequirementSection
+          title="Servicios"
+          items={
+            requirements.services
+          }
+          emptyText="Sin servicios"
+        />
+
+        <RequirementSection
+          title="Recursos"
+          items={
+            requirements.resources
+          }
+          emptyText="Sin recursos"
+        />
+
+        <div className="border-t border-neutral-200 pt-4">
+          <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+            Costo estimado
+          </p>
+
+          <p className="mt-1 text-xl font-semibold text-slate-950">
+            {formatMoney(
+              requirements.estimatedCost
+            )}
+          </p>
+
+          <p className="mt-1 text-xs text-slate-500">
+            Basado en los costos
+            registrados al momento
+            de incorporar los
+            ítems.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RequirementSection({
+  title,
+  items,
+  emptyText,
+}: {
+  title:
+    string;
+
+  items:
+    Requirement[];
+
+  emptyText:
+    string;
+}) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        {title}
+      </p>
+
+      {items.length ===
+      0 ? (
+        <p className="text-sm text-slate-400">
+          {emptyText}
+        </p>
+      ) : (
+        <div className="space-y-2">
+          {items.map(
+            (
+              item,
+              index
+            ) => (
+              <div
+                key={`${item.type}-${item.sourceCatalogItemId ?? item.sourceResourceId ?? item.name}-${index}`}
+                className="flex items-center justify-between gap-4 text-sm"
+              >
+                <span className="min-w-0 truncate text-slate-700">
+                  {
+                    item.name
+                  }
+                </span>
+
+                <span className="shrink-0 font-medium text-slate-950">
+                  {formatQuantity(
+                    item.quantity
+                  )}
+
+                  {item.unit
+                    ? ` ${item.unit}`
+                    : ""}
+                </span>
+              </div>
+            )
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AddOptionRow({
+  icon,
+  name,
+  description,
+  meta,
+  pending,
+  onAdd,
+}: {
+  icon:
+    React.ReactNode;
+
+  name:
+    string;
+
+  description?:
+    string | null;
+
+  meta?:
+    string;
+
+  pending:
+    boolean;
+
+  onAdd:
+    () => void;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-neutral-200 px-3 py-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-neutral-100 text-slate-600">
+        {icon}
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <p className="truncate text-sm font-medium text-slate-900">
+            {name}
+          </p>
+
+          {meta ? (
+            <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] text-slate-500">
+              {meta}
+            </span>
+          ) : null}
+        </div>
+
+        {description ? (
+          <p className="truncate text-xs text-slate-500">
+            {description}
+          </p>
+        ) : null}
+      </div>
+
+      <button
+        type="button"
+        disabled={
+          pending
+        }
+        onClick={
+          onAdd
+        }
+        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-800 px-3 text-xs font-medium text-white transition hover:bg-emerald-900 disabled:opacity-50"
+      >
+        <Plus className="h-3.5 w-3.5" />
+
+        {pending
+          ? "Agregando..."
+          : "Agregar"}
+      </button>
+    </div>
+  );
+}
+
+function TabButton({
+  active,
+  onClick,
+  children,
+}: {
+  active:
+    boolean;
+
+  onClick:
+    () => void;
+
+  children:
+    React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={
+        onClick
+      }
+      className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+        active
+          ? "bg-white text-slate-950 shadow-sm"
+          : "text-slate-500 hover:text-slate-800"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function EmptySearch() {
+  return (
+    <div className="rounded-xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-slate-400">
+      No se encontraron
+      resultados.
+    </div>
+  );
+}
+
+function EditOperationDialog({
+  operation,
+  clients,
+  onClose,
+}: {
+  operation:
+    OperationView;
+
+  clients:
+    ClientOption[];
+
+  onClose:
+    () => void;
+}) {
+  const router =
+    useRouter();
+
+  const [
+    pending,
+    setPending,
+  ] =
+    useState(false);
+
+  const [
+    error,
+    setError,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+  const [
+    name,
+    setName,
+  ] =
+    useState(
+      operation.name
+    );
+
+  const [
+    description,
+    setDescription,
+  ] =
+    useState(
+      operation.description ??
+        ""
+    );
+
+  const [
+    clientId,
+    setClientId,
+  ] =
+    useState(
+      operation.client
+        ?.id ??
+        ""
+    );
+
+  const [
+    type,
+    setType,
+  ] =
+    useState<
+      OperationType
+    >(
+      operation.type
+    );
+
+  const [
+    startsAt,
+    setStartsAt,
+  ] =
+    useState(
+      toDateTimeLocal(
+        operation.startsAt
+      )
+    );
+
+  const [
+    endsAt,
+    setEndsAt,
+  ] =
+    useState(
+      toDateTimeLocal(
+        operation.endsAt
+      )
+    );
+
+  const [
+    location,
+    setLocation,
+  ] =
+    useState(
+      operation.location ??
+        ""
+    );
+
+  const [
+    internalNotes,
+    setInternalNotes,
+  ] =
+    useState(
+      operation.internalNotes ??
+        ""
+    );
+
+  async function handleSave() {
+    if (
+      !name.trim()
+    ) {
+      setError(
+        "El nombre es obligatorio."
+      );
+
+      return;
+    }
+
+    setPending(true);
+    setError(null);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method:
+              "PUT",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                name,
+
+                description:
+                  description ||
+                  null,
+
+                clientId:
+                  clientId ||
+                  null,
+
+                type,
+
+                startsAt:
+                  startsAt ||
+                  null,
+
+                endsAt:
+                  endsAt ||
+                  null,
+
+                location:
+                  location ||
+                  null,
+
+                internalNotes:
+                  internalNotes ||
+                  null,
+              }),
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo actualizar la operación."
+        );
+      }
+
+      router.refresh();
+      onClose();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado."
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Editar operación"
+      onClose={
+        onClose
+      }
+    >
+      <div className="space-y-4">
+        <Field
+          label="Nombre"
+          required
+        >
+          <input
+            value={
+              name
+            }
+            onChange={(
+              event
+            ) =>
+              setName(
+                event.target
+                  .value
+              )
+            }
+            className={
+              inputClass
+            }
+          />
+        </Field>
+
+        <Field label="Descripción">
+          <textarea
+            rows={3}
+            value={
+              description
+            }
+            onChange={(
+              event
+            ) =>
+              setDescription(
+                event.target
+                  .value
+              )
+            }
+            className={
+              textareaClass
+            }
+          />
+        </Field>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Tipo">
+            <select
+              value={
+                type
+              }
+              onChange={(
+                event
+              ) =>
+                setType(
+                  event.target
+                    .value as OperationType
+                )
+              }
+              className={
+                inputClass
+              }
+            >
+              {typeOptions.map(
+                (
+                  option
+                ) => (
+                  <option
+                    key={
+                      option.value
+                    }
+                    value={
+                      option.value
+                    }
+                  >
+                    {
+                      option.label
+                    }
+                  </option>
+                )
+              )}
+            </select>
+          </Field>
+
+          <Field label="Cliente">
+            <select
+              value={
+                clientId
+              }
+              onChange={(
+                event
+              ) =>
+                setClientId(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            >
+              <option value="">
+                Sin cliente
+              </option>
+
+              {clients.map(
+                (
+                  client
+                ) => (
+                  <option
+                    key={
+                      client.id
+                    }
+                    value={
+                      client.id
+                    }
+                  >
+                    {
+                      client.name
+                    }
+                  </option>
+                )
+              )}
+            </select>
+          </Field>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Inicio">
+            <input
+              type="datetime-local"
+              value={
+                startsAt
+              }
+              onChange={(
+                event
+              ) =>
+                setStartsAt(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            />
+          </Field>
+
+          <Field label="Fin">
+            <input
+              type="datetime-local"
+              value={
+                endsAt
+              }
+              onChange={(
+                event
+              ) =>
+                setEndsAt(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            />
+          </Field>
+        </div>
+
+        <Field label="Ubicación">
+          <input
+            value={
+              location
+            }
+            onChange={(
+              event
+            ) =>
+              setLocation(
+                event.target
+                  .value
+              )
+            }
+            className={
+              inputClass
+            }
+          />
+        </Field>
+
+        <Field label="Notas internas">
+          <textarea
+            rows={3}
+            value={
+              internalNotes
+            }
+            onChange={(
+              event
+            ) =>
+              setInternalNotes(
+                event.target
+                  .value
+              )
+            }
+            className={
+              textareaClass
+            }
+          />
+        </Field>
+
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex justify-end gap-3 border-t border-neutral-200 pt-4">
+          <button
+            type="button"
+            disabled={
+              pending
+            }
+            onClick={
+              onClose
+            }
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              pending
+            }
+            onClick={
+              handleSave
+            }
+            className="h-10 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {pending
+              ? "Guardando..."
+              : "Guardar cambios"}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function EditOperationItemDialog({
+  operationId,
+  item,
+  onClose,
+}: {
+  operationId:
+    string;
+
+  item:
+    OperationItemView;
+
+  onClose:
+    () => void;
+}) {
+  const router =
+    useRouter();
+
+  const [
+    pending,
+    setPending,
+  ] =
+    useState(false);
+
+  const [
+    error,
+    setError,
+  ] =
+    useState<
+      string | null
+    >(null);
+
+  const [
+    name,
+    setName,
+  ] =
+    useState(
+      item.name
+    );
+
+  const [
+    description,
+    setDescription,
+  ] =
+    useState(
+      item.description ??
+        ""
+    );
+
+  const [
+    unit,
+    setUnit,
+  ] =
+    useState(
+      item.unit ??
+        ""
+    );
+
+  const [
+    quantity,
+    setQuantity,
+  ] =
+    useState(
+      String(
+        item.quantity
+      )
+    );
+
+  const [
+    unitCost,
+    setUnitCost,
+  ] =
+    useState(
+      String(
+        item.unitCost
+      )
+    );
+
+  async function handleSave() {
+    const parsedQuantity =
+      Number(
+        quantity
+      );
+
+    const parsedCost =
+      Number(
+        unitCost
+      );
+
+    if (
+      !name.trim()
+    ) {
+      setError(
+        "El nombre es obligatorio."
+      );
+
+      return;
+    }
+
+    if (
+      !Number.isFinite(
+        parsedQuantity
+      ) ||
+      parsedQuantity <= 0
+    ) {
+      setError(
+        "La cantidad debe ser mayor a cero."
+      );
+
+      return;
+    }
+
+    if (
+      !Number.isFinite(
+        parsedCost
+      ) ||
+      parsedCost < 0
+    ) {
+      setError(
+        "El costo no puede ser negativo."
+      );
+
+      return;
+    }
+
+    setPending(true);
+    setError(null);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operationId}/items/${item.id}`,
+          {
+            method:
+              "PUT",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                name,
+
+                description:
+                  description ||
+                  null,
+
+                unit:
+                  unit ||
+                  null,
+
+                quantity:
+                  parsedQuantity,
+
+                unitCost:
+                  parsedCost,
+
+                position:
+                  item.position,
+              }),
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo actualizar el ítem."
+        );
+      }
+
+      router.refresh();
+      onClose();
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado."
+      );
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Modal
+      title="Editar ítem"
+      onClose={
+        onClose
+      }
+    >
+      <div className="space-y-4">
+        <Field
+          label="Nombre"
+          required
+        >
+          <input
+            value={
+              name
+            }
+            onChange={(
+              event
+            ) =>
+              setName(
+                event.target
+                  .value
+              )
+            }
+            className={
+              inputClass
+            }
+          />
+        </Field>
+
+        <Field label="Descripción">
+          <textarea
+            rows={3}
+            value={
+              description
+            }
+            onChange={(
+              event
+            ) =>
+              setDescription(
+                event.target
+                  .value
+              )
+            }
+            className={
+              textareaClass
+            }
+          />
+        </Field>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          <Field label="Unidad">
+            <input
+              value={
+                unit
+              }
+              onChange={(
+                event
+              ) =>
+                setUnit(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            />
+          </Field>
+
+          <Field label="Cantidad">
+            <input
+              type="number"
+              min="0.001"
+              step="0.001"
+              value={
+                quantity
+              }
+              onChange={(
+                event
+              ) =>
+                setQuantity(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            />
+          </Field>
+
+          <Field label="Costo unitario">
+            <input
+              type="number"
+              min="0"
+              step="0.01"
+              value={
+                unitCost
+              }
+              onChange={(
+                event
+              ) =>
+                setUnitCost(
+                  event.target
+                    .value
+                )
+              }
+              className={
+                inputClass
+              }
+            />
+          </Field>
+        </div>
+
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        <div className="flex justify-end gap-3 border-t border-neutral-200 pt-4">
+          <button
+            type="button"
+            disabled={
+              pending
+            }
+            onClick={
+              onClose
+            }
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              pending
+            }
+            onClick={
+              handleSave
+            }
+            className="h-10 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {pending
+              ? "Guardando..."
+              : "Guardar cambios"}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function Modal({
+  title,
+  onClose,
+  children,
+}: {
+  title:
+    string;
+
+  onClose:
+    () => void;
+
+  children:
+    React.ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+        <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-5">
+          <h2 className="text-lg font-semibold text-slate-950">
+            {title}
+          </h2>
+
+          <button
+            type="button"
+            onClick={
+              onClose
+            }
+            className="text-sm text-slate-500 hover:text-slate-900"
+          >
+            Cerrar
+          </button>
+        </div>
+
+        <div className="p-6">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  required = false,
+  children,
+}: {
+  label:
+    string;
+
+  required?:
+    boolean;
+
+  children:
+    React.ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label}
+
+        {required ? (
+          <span className="text-red-500">
+            {" "}
+            *
+          </span>
+        ) : null}
+      </span>
+
+      {children}
+    </label>
+  );
+}
+
+function formatDateTime(
+  value:
+    | string
+    | null
+) {
+  if (!value) {
+    return "Sin definir";
+  }
+
+  const date =
+    new Date(value);
+
+  if (
+    Number.isNaN(
+      date.getTime()
+    )
+  ) {
+    return "Sin definir";
+  }
+
+  return new Intl.DateTimeFormat(
+    "es-AR",
+    {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }
+  ).format(date);
+}
+
+function toDateTimeLocal(
+  value:
+    | string
+    | null
+) {
+  if (!value) {
+    return "";
+  }
+
+  const date =
+    new Date(value);
+
+  if (
+    Number.isNaN(
+      date.getTime()
+    )
+  ) {
+    return "";
+  }
+
+  const pad = (
+    number:
+      number
+  ) =>
+    String(number).padStart(
+      2,
+      "0"
+    );
+
+  return `${date.getFullYear()}-${pad(
+    date.getMonth() + 1
+  )}-${pad(
+    date.getDate()
+  )}T${pad(
+    date.getHours()
+  )}:${pad(
+    date.getMinutes()
+  )}`;
+}
+
+function formatQuantity(
+  value:
+    number
+) {
+  return new Intl.NumberFormat(
+    "es-AR",
+    {
+      maximumFractionDigits:
+        3,
+    }
+  ).format(value);
+}
+
+function formatMoney(
+  value:
+    number
+) {
+  return new Intl.NumberFormat(
+    "es-AR",
+    {
+      style: "currency",
+      currency: "ARS",
+      maximumFractionDigits:
+        2,
+    }
+  ).format(value);
+}
+
+const inputClass =
+  "h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
+
+const textareaClass =
+  "w-full resize-none rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";

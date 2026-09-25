@@ -40,6 +40,36 @@ enum QuoteItemType {
   RESOURCE
 }
 
+enum OperationStatus {
+  DRAFT
+  PLANNED
+  IN_PREPARATION
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum OperationType {
+  EVENT
+  SALE
+  ORDER
+  RENTAL
+  SERVICE
+  INTERNAL
+  OTHER
+}
+
+enum OperationOrigin {
+  MANUAL
+  QUOTE
+}
+
+enum OperationItemType {
+  PRODUCT
+  SERVICE
+  RESOURCE
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -71,6 +101,7 @@ model Company {
   resources      Resource[]
   packs          Pack[]
   quotes         Quote[]
+  operations     Operation[]
 }
 
 model CompanyUser {
@@ -179,6 +210,7 @@ model CatalogItem {
   stockMovements StockMovement[]
   packItems      PackCatalogItem[]
   quoteItems     QuoteItem[]
+  operationItems OperationItem[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -198,7 +230,6 @@ model StockMovement {
 
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
-  quotes      Quote[]
 
   @@index([companyId])
   @@index([catalogItemId])
@@ -225,8 +256,9 @@ model Client {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  quotes  Quote[]
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quotes     Quote[]
+  operations Operation[]
 
   @@index([companyId])
   @@index([name])
@@ -255,9 +287,10 @@ model Resource {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  packResources PackResource[]
-  quoteItems    QuoteItem[]
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  packResources  PackResource[]
+  quoteItems     QuoteItem[]
+  operationItems OperationItem[]
 
   @@index([companyId])
   @@index([name])
@@ -283,8 +316,9 @@ model Pack {
   resources    PackResource[]
   quoteGroups  QuoteGroup[]
 
-  childPacks  PackPack[] @relation("PackChildren")
-  parentPacks PackPack[] @relation("PackParents")
+  childPacks      PackPack[]       @relation("PackChildren")
+  parentPacks     PackPack[]       @relation("PackParents")
+  operationGroups OperationGroup[]
 
   @@index([companyId])
   @@index([name])
@@ -364,10 +398,9 @@ model Quote {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   client  Client  @relation(fields: [clientId], references: [id], onDelete: Restrict)
 
-  groups          QuoteGroup[]
-  items           QuoteItem[]
-  stockMovement   StockMovement? @relation(fields: [stockMovementId], references: [id])
-  stockMovementId String?
+  groups     QuoteGroup[]
+  items      QuoteItem[]
+  operations Operation[]
 
   @@index([companyId])
   @@index([clientId])
@@ -400,7 +433,8 @@ model QuoteGroup {
   parentGroup QuoteGroup?  @relation("QuoteGroupHierarchy", fields: [parentGroupId], references: [id], onDelete: Cascade)
   childGroups QuoteGroup[] @relation("QuoteGroupHierarchy")
 
-  items QuoteItem[]
+  items           QuoteItem[]
+  operationGroups OperationGroup[]
 
   @@index([quoteId])
   @@index([sourcePackId])
@@ -440,8 +474,127 @@ model QuoteItem {
 
   sourceResource Resource? @relation(fields: [sourceResourceId], references: [id], onDelete: SetNull)
 
+  operationItems OperationItem[]
+
   @@index([quoteId])
   @@index([groupId])
+  @@index([sourceCatalogItemId])
+  @@index([sourceResourceId])
+  @@index([type])
+  @@index([position])
+}
+
+model Operation {
+  id        String  @id @default(cuid())
+  companyId String
+  quoteId   String?
+  clientId  String?
+
+  name        String
+  description String?
+
+  type   OperationType
+  origin OperationOrigin @default(MANUAL)
+  status OperationStatus @default(DRAFT)
+
+  startsAt DateTime?
+  endsAt   DateTime?
+
+  location      String?
+  internalNotes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quote   Quote?  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  client  Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  groups OperationGroup[]
+  items  OperationItem[]
+
+  @@index([companyId])
+  @@index([quoteId])
+  @@index([clientId])
+  @@index([type])
+  @@index([origin])
+  @@index([status])
+  @@index([startsAt])
+  @@index([createdAt])
+}
+
+model OperationGroup {
+  id          String @id @default(cuid())
+  operationId String
+
+  sourceQuoteGroupId String?
+  sourcePackId       String?
+
+  parentGroupId String?
+
+  name        String
+  description String?
+
+  quantity Decimal @default(1) @db.Decimal(12, 3)
+  position Int     @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  sourceQuoteGroup QuoteGroup? @relation(fields: [sourceQuoteGroupId], references: [id], onDelete: SetNull)
+  sourcePack       Pack?       @relation(fields: [sourcePackId], references: [id], onDelete: SetNull)
+
+  parentGroup OperationGroup?  @relation("OperationGroupHierarchy", fields: [parentGroupId], references: [id], onDelete: Cascade)
+  childGroups OperationGroup[] @relation("OperationGroupHierarchy")
+
+  items OperationItem[]
+
+  @@index([operationId])
+  @@index([sourceQuoteGroupId])
+  @@index([sourcePackId])
+  @@index([parentGroupId])
+  @@index([position])
+}
+
+model OperationItem {
+  id          String  @id @default(cuid())
+  operationId String
+  groupId     String?
+
+  sourceQuoteItemId   String?
+  sourceCatalogItemId String?
+  sourceResourceId    String?
+
+  type OperationItemType
+
+  name        String
+  description String?
+  unit        String?
+
+  quantity Decimal @db.Decimal(12, 3)
+
+  unitCost Decimal @default(0) @db.Decimal(12, 2)
+
+  position Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+
+  group OperationGroup? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  sourceQuoteItem QuoteItem? @relation(fields: [sourceQuoteItemId], references: [id], onDelete: SetNull)
+
+  sourceCatalogItem CatalogItem? @relation(fields: [sourceCatalogItemId], references: [id], onDelete: SetNull)
+
+  sourceResource Resource? @relation(fields: [sourceResourceId], references: [id], onDelete: SetNull)
+
+  @@index([operationId])
+  @@index([groupId])
+  @@index([sourceQuoteItemId])
   @@index([sourceCatalogItemId])
   @@index([sourceResourceId])
   @@index([type])

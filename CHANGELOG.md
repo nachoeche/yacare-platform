@@ -8,6 +8,75 @@ El formato está basado en Keep a Changelog y el proyecto utiliza versionado sem
 
 ---
 
+## [0.0.7] - 2026-09-25
+
+### Added
+
+- Se incorporó el módulo de Operaciones.
+- Se agregó la posibilidad de crear Operaciones manualmente.
+- Se agregó la posibilidad de generar Operaciones a partir de Presupuestos aceptados.
+- Se incorporó soporte para Operaciones sin cliente asociado.
+- Se agregaron los tipos de Operación:
+  - EVENT
+  - SALE
+  - ORDER
+  - RENTAL
+  - SERVICE
+  - INTERNAL
+  - OTHER
+- Se incorporaron los estados operativos:
+  - DRAFT
+  - PLANNED
+  - IN_PREPARATION
+  - IN_PROGRESS
+  - COMPLETED
+  - CANCELLED
+- Se agregó soporte para fecha y hora de inicio y fin.
+- Se agregó ubicación y notas internas para las Operaciones.
+- Se incorporó la composición de Operaciones mediante productos, servicios, recursos y Packs.
+- Se agregó soporte para Packs anidados dentro de Operaciones.
+- Se implementó el snapshot independiente de información al crear una Operación.
+- Se agregó trazabilidad hacia el Presupuesto, Pack, ítem de catálogo o recurso de origen.
+- Se incorporó edición de cantidades y datos de los ítems dentro de la Operación.
+- Se agregó eliminación de ítems y grupos de Operación.
+- Se agregó el cálculo consolidado de necesidades operativas.
+- Se agregó consolidación automática de:
+  - Productos.
+  - Servicios.
+  - Recursos.
+  - Costo estimado.
+- Se incorporó el botón de confirmación de Operaciones.
+- Al confirmar una Operación en estado DRAFT, pasa a estado PLANNED.
+- Se agregó una Vista Operativa independiente del builder.
+- Se agregó soporte para impresión de la Hoja de Operación.
+- Se agregó exportación de Operaciones a PDF.
+- Se agregó acceso al Presupuesto de origen desde una Operación generada a partir de un Presupuesto.
+- Se agregó el módulo Operaciones a la navegación principal.
+
+### Changed
+
+- Se extendió el flujo principal de Yacaré para continuar desde Presupuestos hacia la ejecución operativa.
+- Los Packs agregados a una Operación son copiados como snapshots independientes.
+- Los Presupuestos convertidos en Operaciones generan un nuevo snapshot de su composición.
+- Los cambios posteriores realizados sobre Packs o Presupuestos originales no modifican Operaciones existentes.
+- El cliente dejó de ser un requisito obligatorio dentro del dominio operativo.
+- La gestión operativa prioriza cantidades, necesidades y costos internos por sobre información comercial.
+- La información de Recursos forma parte del consolidado operativo.
+- La Vista Operativa muestra información interna que no forma parte de la Vista Comercial de un Presupuesto.
+
+### Notes
+
+- Una Operación puede existir sin Presupuesto.
+- Una Operación puede existir sin Cliente.
+- Los Presupuestos deben encontrarse en estado ACCEPTED para generar una Operación a partir de ellos.
+- Un mismo Presupuesto puede dar origen a más de una Operación.
+- La confirmación de una Operación no la vuelve inmutable en esta versión.
+- La reserva automática de stock todavía no forma parte del módulo.
+- Los movimientos de stock asociados a Operaciones se incorporarán en una versión posterior.
+- La asignación concreta de personas o recursos todavía no forma parte del alcance.
+- Los costos actuales de una Operación representan costos estimados provenientes del snapshot.
+- La Vista Operativa y el PDF están orientados al uso interno de la empresa.
+
 ## [0.0.6] - 2026-09-24
 
 ### Added
