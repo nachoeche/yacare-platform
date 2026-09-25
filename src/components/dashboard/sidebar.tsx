@@ -5,13 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Boxes,
-  CalendarDays,
+  ClipboardCheck,
   FileText,
   HelpCircle,
   Home,
   Package,
   Settings,
-  ShoppingBag,
   Users,
   Warehouse,
   BarChart3,
@@ -58,7 +57,7 @@ const navigation = [
   {
     name: "Operaciones",
     href: "/dashboard/operations",
-    icon: CalendarDays,
+    icon: ClipboardCheck,
   },
   {
     name: "Reportes",
