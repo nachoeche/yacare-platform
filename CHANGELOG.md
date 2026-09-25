@@ -4,10 +4,52 @@ Todas las modificaciones importantes del proyecto se documentarán en este archi
 
 El formato está basado en Keep a Changelog y el proyecto utiliza versionado semántico.
 
-**Versión actual:** `v0.0.5`
+**Versión actual:** `v0.0.6`
 
 ---
-## [0.0.5] - 2026-09-24
+
+## [0.0.6] - 2026-09-24
+
+### Added
+
+- Se incorporó el módulo de gestión de Presupuestos.
+- Se agregó la creación y edición de presupuestos asociados a clientes.
+- Se incorporaron estados para seguimiento comercial: Borrador, Enviado, Aceptado, Rechazado y Cancelado.
+- Se agregó la posibilidad de incorporar productos, servicios y recursos individuales dentro de un presupuesto.
+- Se incorporó la posibilidad de agregar packs completos.
+- Se agregó soporte para packs anidados dentro de presupuestos.
+- Se incorporó una estructura de snapshot para conservar los valores utilizados al momento de crear la propuesta.
+- Se agregó edición independiente de nombre, descripción, unidad, cantidad, costo y precio de los ítems del presupuesto.
+- Se incorporó edición de cantidades de packs y componentes.
+- Se agregó eliminación de ítems y grupos completos.
+- Se incorporó el cálculo automático de costo estimado, precio base, ganancia y margen.
+- Se agregó un precio final editable para definir el valor comercial de la propuesta.
+- Se incorporó una acción de confirmación del presupuesto.
+- Se agregó una vista comercial independiente de la vista interna de gestión.
+- Se incorporó generación y descarga de presupuestos en formato PDF.
+- Se agregó navegación entre el constructor del presupuesto, la vista comercial y el PDF.
+- Se amplió la navegación del dashboard con acceso al módulo de Presupuestos.
+
+### Changed
+
+- Los packs agregados a un presupuesto ahora se copian como una instancia independiente de su configuración maestra.
+- Los cambios posteriores realizados sobre productos, servicios, recursos o packs maestros no modifican presupuestos ya creados.
+- El precio final se inicializa con el precio base y puede modificarse manualmente antes de confirmar la propuesta.
+- La vista comercial oculta información interna como costos, ganancia, margen, notas internas y recursos internos.
+- La confirmación del presupuesto se mantiene independiente de su estado comercial.
+- Se mantuvo el aislamiento de datos por empresa en todas las operaciones del módulo.
+
+### Notes
+
+- Los presupuestos funcionan como snapshots editables de una combinación de productos, servicios, recursos y packs.
+- Las referencias a los elementos maestros se conservan para trazabilidad, pero los cálculos utilizan los valores almacenados dentro del presupuesto.
+- El precio base se calcula a partir de los precios de venta de los componentes.
+- El precio final representa el valor comercial definitivo que se mostrará al cliente.
+- Los recursos pueden representar únicamente costos internos y no necesitan tener precio de venta.
+- La vista comercial y el PDF no exponen información económica interna.
+- Esta versión completa el flujo inicial de creación, armado, cálculo, presentación comercial y generación de PDF de un presupuesto.
+
+---
 
 ## [0.0.5] - 2026-09-24
 
@@ -49,6 +91,8 @@ El formato está basado en Keep a Changelog y el proyecto utiliza versionado sem
 - Los cambios realizados sobre un pack modifican su configuración maestra.
 - En futuras versiones, los presupuestos tomarán una copia independiente de la composición del pack para permitir modificaciones sin alterar el maestro.
 
+---
+
 ## [0.0.4] - 2026-09-22
 
 ### Added
@@ -78,6 +122,7 @@ El formato está basado en Keep a Changelog y el proyecto utiliza versionado sem
 - La capacidad es opcional y permite expresar, por ejemplo, personas, kg o porciones cubiertas por cada unidad del recurso.
 - La gestión avanzada de disponibilidad quedará asociada a futuras funcionalidades de operaciones y reservas.
 
+---
 
 ## [0.0.3] - 2026-09-22
 
@@ -102,6 +147,8 @@ El formato está basado en Keep a Changelog y el proyecto utiliza versionado sem
 - El campo de identificación fiscal no es único por empresa en esta versión.
 - Los clientes inactivos se conservan en la base de datos y pueden volver a activarse.
 - La importación masiva de clientes queda fuera del alcance de esta versión.
+
+---
 
 ## [0.0.2] - 2026-09-22
 
