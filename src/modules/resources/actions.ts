@@ -1,4 +1,10 @@
-import { prisma } from "@/lib/prisma";
+import {
+  Prisma,
+} from "@/generated/prisma/client";
+
+import {
+  prisma,
+} from "@/lib/prisma";
 
 import type {
   CreateResourceInput,
@@ -10,32 +16,53 @@ export async function createResource(
 ) {
   return prisma.resource.create({
     data: {
-      companyId: input.companyId,
-      name: input.name.trim(),
+      companyId:
+        input.companyId,
+
+      name:
+        input.name.trim(),
 
       description:
-        input.description?.trim() || null,
+        input.description?.trim() ||
+        null,
 
       type:
-        input.type?.trim() || null,
+        input.type?.trim() ||
+        null,
 
       unit:
-        input.unit?.trim() || null,
+        input.unit?.trim() ||
+        null,
 
       cost:
-        input.cost ?? null,
-      
+        input.cost ??
+        null,
+
       price:
-        input.price ?? null,
+        input.price ??
+        null,
 
       capacity:
-        input.capacity ?? null,
+        input.capacity ??
+        null,
 
       capacityUnit:
-        input.capacityUnit?.trim() || null,
+        input.capacityUnit?.trim() ||
+        null,
 
-      availableQuantity:
-        input.availableQuantity ?? null,
+      totalQuantity:
+        input.totalQuantity !==
+          undefined &&
+        input.totalQuantity !==
+          null
+          ? new Prisma.Decimal(
+              input.totalQuantity
+            )
+          : new Prisma.Decimal(1),
+
+      releasePolicy:
+        input.releasePolicy ??
+        "AUTO",
 
       isActive: true,
     },
@@ -45,40 +72,73 @@ export async function createResource(
 export async function updateResource(
   input: UpdateResourceInput
 ) {
+  const data: Prisma.ResourceUpdateInput = {
+    name:
+      input.name.trim(),
+
+    description:
+      input.description?.trim() ||
+      null,
+
+    type:
+      input.type?.trim() ||
+      null,
+
+    unit:
+      input.unit?.trim() ||
+      null,
+
+    cost:
+      input.cost ??
+      null,
+
+    price:
+      input.price ??
+      null,
+
+    capacity:
+      input.capacity ??
+      null,
+
+    capacityUnit:
+      input.capacityUnit?.trim() ||
+      null,
+
+    isActive:
+      input.isActive ??
+      true,
+  };
+
+  if (
+    input.totalQuantity !==
+      undefined &&
+    input.totalQuantity !==
+      null
+  ) {
+    data.totalQuantity =
+      new Prisma.Decimal(
+        input.totalQuantity
+      );
+  }
+
+  if (
+    input.releasePolicy !==
+    undefined
+  ) {
+    data.releasePolicy =
+      input.releasePolicy;
+  }
+
   return prisma.resource.update({
     where: {
-      id: input.resourceId,
-      companyId: input.companyId,
+      id:
+        input.resourceId,
+
+      companyId:
+        input.companyId,
     },
-    data: {
-      name: input.name.trim(),
 
-      description:
-        input.description?.trim() || null,
-
-      type:
-        input.type?.trim() || null,
-
-      unit:
-        input.unit?.trim() || null,
-
-      cost:
-        input.cost ?? null,
-      price:
-        input.price ?? null,
-
-      capacity:
-        input.capacity ?? null,
-
-      capacityUnit:
-        input.capacityUnit?.trim() || null,
-
-      availableQuantity:
-        input.availableQuantity ?? null,
-
-      isActive:
-        input.isActive ?? true,
-    },
+    data,
   });
 }
 
@@ -89,9 +149,12 @@ export async function toggleResourceStatus(
 ) {
   return prisma.resource.update({
     where: {
-      id: resourceId,
+      id:
+        resourceId,
+
       companyId,
     },
+
     data: {
       isActive,
     },
