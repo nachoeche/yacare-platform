@@ -11,6 +11,11 @@ import {
   createPackOperationSnapshot,
 } from "./snapshot";
 
+import {
+  applyOperationReservationPlan,
+  buildOperationReservationPlan,
+} from "./reservations";
+
 import type {
   AddOperationCatalogItemInput,
   AddOperationResourceInput,
@@ -185,9 +190,12 @@ export async function createOperationFromQuote(
 
       await createOperationFromQuoteSnapshot({
         tx,
+
         companyId,
+
         quoteId:
           quote.id,
+
         operationId:
           operation.id,
       });
@@ -272,21 +280,149 @@ export async function updateOperationStatus(
   operationId: string,
   status: OperationStatusValue
 ) {
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
+  const operation =
+    await prisma.operation.findFirst({
+      where: {
+        id:
+          operationId,
+
+        companyId,
+      },
+
+      select: {
+        id: true,
+        status: true,
+        confirmedAt: true,
+      },
+    });
+
+  if (!operation) {
+    throw new Error(
+      "La operación no existe o no pertenece a la empresa activa."
+    );
+  }
+
+  const nextStatus =
+    status as OperationStatus;
+
+  if (
+    !operation.confirmedAt &&
+    nextStatus !==
+      OperationStatus.DRAFT &&
+    nextStatus !==
+      OperationStatus.CANCELLED
+  ) {
+    throw new Error(
+      "La operación debe confirmarse antes de avanzar a un estado operativo."
+    );
+  }
+
+  if (
+    operation.confirmedAt &&
+    nextStatus ===
+      OperationStatus.DRAFT
+  ) {
+    throw new Error(
+      "Una operación confirmada no puede volver al estado borrador."
+    );
+  }
 
   return prisma.operation.update({
     where: {
-      id: operationId,
+      id:
+        operationId,
     },
 
     data: {
       status:
-        status as OperationStatus,
+        nextStatus,
     },
   });
+}
+
+export async function confirmOperation(
+  companyId: string,
+  operationId: string
+) {
+  const operation =
+    await prisma.operation.findFirst({
+      where: {
+        id:
+          operationId,
+
+        companyId,
+      },
+
+      select: {
+        id: true,
+        status: true,
+        confirmedAt: true,
+      },
+    });
+
+  if (!operation) {
+    throw new Error(
+      "La operación no existe o no pertenece a la empresa activa."
+    );
+  }
+
+  if (
+    operation.confirmedAt
+  ) {
+    throw new Error(
+      "La operación ya fue confirmada."
+    );
+  }
+
+  if (
+    operation.status !==
+    OperationStatus.DRAFT
+  ) {
+    throw new Error(
+      "Sólo se pueden confirmar operaciones en estado borrador."
+    );
+  }
+
+  const reservationPlan =
+    await buildOperationReservationPlan(
+      companyId,
+      operationId
+    );
+
+  const confirmedAt =
+    new Date();
+
+  return prisma.$transaction(
+    async (tx) => {
+      const reservations =
+        await applyOperationReservationPlan(
+          tx,
+          reservationPlan
+        );
+
+      const confirmedOperation =
+        await tx.operation.update({
+          where: {
+            id:
+              operationId,
+          },
+
+          data: {
+            status:
+              OperationStatus.PLANNED,
+
+            confirmedAt,
+          },
+        });
+
+      return {
+        operation:
+          confirmedOperation,
+
+        reservations,
+      };
+    }
+  );
 }
 
 export async function addCatalogItemToOperation(
@@ -468,6 +604,7 @@ export async function addPackToOperation(
         tx,
 
         companyId,
+
         operationId,
 
         packId:
@@ -531,7 +668,8 @@ export async function updateOperationItem(
 
   return prisma.operationItem.update({
     where: {
-      id: itemId,
+      id:
+        itemId,
     },
 
     data: {
@@ -588,7 +726,8 @@ export async function deleteOperationItem(
 
   return prisma.operationItem.delete({
     where: {
-      id: itemId,
+      id:
+        itemId,
     },
   });
 }
@@ -626,7 +765,8 @@ export async function updateOperationGroup(
 
   return prisma.operationGroup.update({
     where: {
-      id: groupId,
+      id:
+        groupId,
     },
 
     data: {
@@ -667,7 +807,8 @@ export async function deleteOperationGroup(
 
   return prisma.operationGroup.delete({
     where: {
-      id: groupId,
+      id:
+        groupId,
     },
   });
 }
@@ -766,11 +907,13 @@ async function getNextItemPosition(
       },
 
       orderBy: {
-        position: "desc",
+        position:
+          "desc",
       },
 
       select: {
-        position: true,
+        position:
+          true,
       },
     });
 
@@ -794,7 +937,9 @@ function validatePositiveQuantity(
   value: number
 ) {
   if (
-    !Number.isFinite(value) ||
+    !Number.isFinite(
+      value
+    ) ||
     value <= 0
   ) {
     throw new Error(
