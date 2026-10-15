@@ -4,9 +4,11 @@ import {
   FormEvent,
   useState,
 } from "react";
+
 import {
   X,
 } from "lucide-react";
+
 import {
   useRouter,
 } from "next/navigation";
@@ -15,6 +17,10 @@ type Props = {
   open: boolean;
   onClose: () => void;
 };
+
+type ResourceReleasePolicy =
+  | "AUTO"
+  | "MANUAL";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-neutral-300 bg-white px-3.5 text-sm text-neutral-900 placeholder:text-neutral-400 caret-emerald-700 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10";
@@ -28,23 +34,35 @@ export function CreateResourceDialog({
 }: Props) {
   const router = useRouter();
 
-  const [name, setName] =
-    useState("");
+  const [
+    name,
+    setName,
+  ] = useState("");
 
-  const [description, setDescription] =
-    useState("");
+  const [
+    description,
+    setDescription,
+  ] = useState("");
 
-  const [type, setType] =
-    useState("");
+  const [
+    type,
+    setType,
+  ] = useState("");
 
-  const [unit, setUnit] =
-    useState("");
+  const [
+    unit,
+    setUnit,
+  ] = useState("");
 
-  const [cost, setCost] =
-    useState("");
+  const [
+    cost,
+    setCost,
+  ] = useState("");
 
-  const [capacity, setCapacity] =
-    useState("");
+  const [
+    capacity,
+    setCapacity,
+  ] = useState("");
 
   const [
     capacityUnit,
@@ -52,15 +70,27 @@ export function CreateResourceDialog({
   ] = useState("");
 
   const [
-    availableQuantity,
-    setAvailableQuantity,
+    totalQuantity,
+    setTotalQuantity,
+  ] = useState("1");
+
+  const [
+    releasePolicy,
+    setReleasePolicy,
+  ] =
+    useState<ResourceReleasePolicy>(
+      "AUTO"
+    );
+
+  const [
+    error,
+    setError,
   ] = useState("");
 
-  const [error, setError] =
-    useState("");
-
-  const [saving, setSaving] =
-    useState(false);
+  const [
+    saving,
+    setSaving,
+  ] = useState(false);
 
   if (!open) {
     return null;
@@ -74,7 +104,8 @@ export function CreateResourceDialog({
     setCost("");
     setCapacity("");
     setCapacityUnit("");
-    setAvailableQuantity("");
+    setTotalQuantity("1");
+    setReleasePolicy("AUTO");
     setError("");
   }
 
@@ -113,10 +144,10 @@ export function CreateResourceDialog({
         ? undefined
         : Number(capacity);
 
-    const parsedAvailableQuantity =
-      availableQuantity.trim() === ""
+    const parsedTotalQuantity =
+      totalQuantity.trim() === ""
         ? undefined
-        : Number(availableQuantity);
+        : Number(totalQuantity);
 
     if (
       parsedCost !== undefined &&
@@ -135,7 +166,9 @@ export function CreateResourceDialog({
     if (
       parsedCapacity !== undefined &&
       (
-        Number.isNaN(parsedCapacity) ||
+        Number.isNaN(
+          parsedCapacity
+        ) ||
         parsedCapacity < 0
       )
     ) {
@@ -147,16 +180,16 @@ export function CreateResourceDialog({
     }
 
     if (
-      parsedAvailableQuantity !== undefined &&
+      parsedTotalQuantity !== undefined &&
       (
         Number.isNaN(
-          parsedAvailableQuantity
+          parsedTotalQuantity
         ) ||
-        parsedAvailableQuantity < 0
+        parsedTotalQuantity < 0
       )
     ) {
       setError(
-        "La cantidad disponible debe ser un número mayor o igual a 0."
+        "La cantidad total debe ser un número mayor o igual a 0."
       );
 
       return;
@@ -166,41 +199,47 @@ export function CreateResourceDialog({
     setError("");
 
     try {
-      const response = await fetch(
-        "/api/resources",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type":
-              "application/json",
-          },
-          body: JSON.stringify({
-            name:
-              normalizedName,
+      const response =
+        await fetch(
+          "/api/resources",
+          {
+            method: "POST",
 
-            description:
-              description.trim(),
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
 
-            type:
-              type.trim(),
+            body:
+              JSON.stringify({
+                name:
+                  normalizedName,
 
-            unit:
-              unit.trim(),
+                description:
+                  description.trim(),
 
-            cost:
-              parsedCost,
+                type:
+                  type.trim(),
 
-            capacity:
-              parsedCapacity,
+                unit:
+                  unit.trim(),
 
-            capacityUnit:
-              capacityUnit.trim(),
+                cost:
+                  parsedCost,
 
-            availableQuantity:
-              parsedAvailableQuantity,
-          }),
-        }
-      );
+                capacity:
+                  parsedCapacity,
+
+                capacityUnit:
+                  capacityUnit.trim(),
+
+                totalQuantity:
+                  parsedTotalQuantity,
+
+                releasePolicy,
+              }),
+          }
+        );
 
       const data =
         await response.json();
@@ -243,8 +282,12 @@ export function CreateResourceDialog({
 
           <button
             type="button"
-            onClick={handleClose}
-            disabled={saving}
+            onClick={
+              handleClose
+            }
+            disabled={
+              saving
+            }
             className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X size={19} />
@@ -252,7 +295,9 @@ export function CreateResourceDialog({
         </div>
 
         <form
-          onSubmit={handleSubmit}
+          onSubmit={
+            handleSubmit
+          }
           className="p-6"
         >
           <div className="grid gap-5 md:grid-cols-2">
@@ -262,14 +307,20 @@ export function CreateResourceDialog({
               </label>
 
               <input
-                value={name}
-                onChange={(event) =>
+                value={
+                  name
+                }
+                onChange={(
+                  event
+                ) =>
                   setName(
                     event.target.value
                   )
                 }
                 placeholder="Ej. Mozo"
-                className={inputClass}
+                className={
+                  inputClass
+                }
                 autoFocus
               />
             </div>
@@ -280,14 +331,20 @@ export function CreateResourceDialog({
               </label>
 
               <input
-                value={type}
-                onChange={(event) =>
+                value={
+                  type
+                }
+                onChange={(
+                  event
+                ) =>
                   setType(
                     event.target.value
                   )
                 }
                 placeholder="Ej. Personal"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
             </div>
 
@@ -297,14 +354,20 @@ export function CreateResourceDialog({
               </label>
 
               <input
-                value={unit}
-                onChange={(event) =>
+                value={
+                  unit
+                }
+                onChange={(
+                  event
+                ) =>
                   setUnit(
                     event.target.value
                   )
                 }
                 placeholder="Ej. jornada"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
             </div>
 
@@ -317,37 +380,88 @@ export function CreateResourceDialog({
                 type="number"
                 min="0"
                 step="0.01"
-                value={cost}
-                onChange={(event) =>
+                value={
+                  cost
+                }
+                onChange={(
+                  event
+                ) =>
                   setCost(
                     event.target.value
                   )
                 }
                 placeholder="Ej. 25000"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-neutral-700">
-                Cantidad disponible
+                Cantidad total
               </label>
 
               <input
                 type="number"
                 min="0"
-                step="0.01"
+                step="0.001"
                 value={
-                  availableQuantity
+                  totalQuantity
                 }
-                onChange={(event) =>
-                  setAvailableQuantity(
+                onChange={(
+                  event
+                ) =>
+                  setTotalQuantity(
                     event.target.value
                   )
                 }
                 placeholder="Ej. 10"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
+
+              <p className="mt-1.5 text-xs leading-5 text-neutral-400">
+                Cantidad física o capacidad base disponible
+                antes de considerar reservas.
+              </p>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                Política de liberación
+              </label>
+
+              <select
+                value={
+                  releasePolicy
+                }
+                onChange={(
+                  event
+                ) =>
+                  setReleasePolicy(
+                    event.target
+                      .value as ResourceReleasePolicy
+                  )
+                }
+                className={
+                  inputClass
+                }
+              >
+                <option value="AUTO">
+                  Automática
+                </option>
+
+                <option value="MANUAL">
+                  Manual
+                </option>
+              </select>
+
+              <p className="mt-1.5 text-xs leading-5 text-neutral-400">
+                Automática: vuelve a estar disponible al finalizar
+                su uso. Manual: requiere habilitación posterior.
+              </p>
             </div>
 
             <div>
@@ -359,14 +473,20 @@ export function CreateResourceDialog({
                 type="number"
                 min="0"
                 step="0.01"
-                value={capacity}
-                onChange={(event) =>
+                value={
+                  capacity
+                }
+                onChange={(
+                  event
+                ) =>
                   setCapacity(
                     event.target.value
                   )
                 }
                 placeholder="Ej. 20"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
             </div>
 
@@ -376,14 +496,20 @@ export function CreateResourceDialog({
               </label>
 
               <input
-                value={capacityUnit}
-                onChange={(event) =>
+                value={
+                  capacityUnit
+                }
+                onChange={(
+                  event
+                ) =>
                   setCapacityUnit(
                     event.target.value
                   )
                 }
                 placeholder="Ej. personas"
-                className={inputClass}
+                className={
+                  inputClass
+                }
               />
             </div>
 
@@ -393,14 +519,20 @@ export function CreateResourceDialog({
               </label>
 
               <textarea
-                value={description}
-                onChange={(event) =>
+                value={
+                  description
+                }
+                onChange={(
+                  event
+                ) =>
                   setDescription(
                     event.target.value
                   )
                 }
                 placeholder="Información adicional sobre el recurso..."
-                className={textareaClass}
+                className={
+                  textareaClass
+                }
               />
             </div>
           </div>
@@ -414,8 +546,12 @@ export function CreateResourceDialog({
           <div className="mt-7 flex flex-col-reverse gap-3 border-t border-neutral-100 pt-5 sm:flex-row sm:justify-end">
             <button
               type="button"
-              onClick={handleClose}
-              disabled={saving}
+              onClick={
+                handleClose
+              }
+              disabled={
+                saving
+              }
               className="h-10 w-full rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               Cancelar
@@ -423,7 +559,9 @@ export function CreateResourceDialog({
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={
+                saving
+              }
               className="h-10 w-full rounded-xl bg-emerald-700 px-5 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               {saving

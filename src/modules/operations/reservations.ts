@@ -1,0 +1,853 @@
+import {
+  Prisma,
+} from "@/generated/prisma/client";
+
+import {
+  prisma,
+} from "@/lib/prisma";
+
+import {
+  calculateOperationRequirements,
+} from "./calculations";
+
+export type ProductReservationPlanItem = {
+  catalogItemId: string;
+  quantity: number;
+};
+
+export type ResourceReservationPlanItem = {
+  resourceId: string;
+  quantity: number;
+
+  startsAt: Date;
+  endsAt: Date;
+
+  releasePolicy:
+    | "AUTO"
+    | "MANUAL";
+};
+
+export type OperationReservationPlan = {
+  companyId: string;
+  operationId: string;
+
+  products:
+    ProductReservationPlanItem[];
+
+  resources:
+    ResourceReservationPlanItem[];
+};
+
+export type OperationReservationSyncResult = {
+  productReservations: number;
+  resourceReservations: number;
+};
+
+/**
+ * Construye el plan de reservas que debería tener
+ * una operación según sus necesidades actuales.
+ *
+ * Esta función NO modifica la base de datos.
+ */
+export async function buildOperationReservationPlan(
+  companyId: string,
+  operationId: string
+): Promise<OperationReservationPlan> {
+  const operation =
+    await prisma.operation.findFirst({
+      where: {
+        id:
+          operationId,
+
+        companyId,
+      },
+
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true,
+      },
+    });
+
+  if (!operation) {
+    throw new Error(
+      "La operación no existe."
+    );
+  }
+
+  const requirements =
+    await calculateOperationRequirements(
+      companyId,
+      operationId
+    );
+
+  /*
+   * PRODUCTOS
+   *
+   * Para poder reservar un producto necesitamos
+   * conservar la referencia al CatalogItem maestro.
+   */
+  const productRequirementsWithMissingSource =
+    requirements.products.filter(
+      (requirement) =>
+        !requirement.sourceCatalogItemId
+    );
+
+  if (
+    productRequirementsWithMissingSource.length >
+    0
+  ) {
+    throw new Error(
+      "Hay productos de la operación que ya no tienen un producto de catálogo asociado."
+    );
+  }
+
+  const productIds =
+    Array.from(
+      new Set(
+        requirements.products.map(
+          (requirement) =>
+            requirement.sourceCatalogItemId as string
+        )
+      )
+    );
+
+  const catalogItems =
+    productIds.length > 0
+      ? await prisma.catalogItem.findMany({
+          where: {
+            companyId,
+
+            id: {
+              in:
+                productIds,
+            },
+
+            type:
+              "PRODUCT",
+          },
+
+          select: {
+            id: true,
+            trackStock: true,
+          },
+        })
+      : [];
+
+  const catalogItemMap =
+    new Map(
+      catalogItems.map(
+        (item) => [
+          item.id,
+          item,
+        ]
+      )
+    );
+
+  const missingCatalogItems =
+    productIds.filter(
+      (catalogItemId) =>
+        !catalogItemMap.has(
+          catalogItemId
+        )
+    );
+
+  if (
+    missingCatalogItems.length >
+    0
+  ) {
+    throw new Error(
+      "Hay productos de la operación que ya no existen o no pertenecen a esta empresa."
+    );
+  }
+
+  const products:
+    ProductReservationPlanItem[] =
+      requirements.products
+        .filter(
+          (requirement) => {
+            const catalogItemId =
+              requirement.sourceCatalogItemId;
+
+            if (
+              !catalogItemId
+            ) {
+              return false;
+            }
+
+            return (
+              catalogItemMap.get(
+                catalogItemId
+              )?.trackStock ===
+              true
+            );
+          }
+        )
+        .map(
+          (requirement) => ({
+            catalogItemId:
+              requirement.sourceCatalogItemId as string,
+
+            quantity:
+              requirement.quantity,
+          })
+        );
+
+  /*
+   * RECURSOS
+   *
+   * Todo recurso necesita una referencia al
+   * Resource maestro.
+   */
+  const resourceRequirementsWithMissingSource =
+    requirements.resources.filter(
+      (requirement) =>
+        !requirement.sourceResourceId
+    );
+
+  if (
+    resourceRequirementsWithMissingSource.length >
+    0
+  ) {
+    throw new Error(
+      "Hay recursos de la operación que ya no tienen un recurso maestro asociado."
+    );
+  }
+
+  /*
+   * Si hay recursos, la operación debe tener
+   * una ventana temporal.
+   */
+  if (
+    requirements.resources.length >
+      0 &&
+    (
+      !operation.startsAt ||
+      !operation.endsAt
+    )
+  ) {
+    throw new Error(
+      "La operación debe tener fecha y hora de inicio y fin para reservar recursos."
+    );
+  }
+
+  if (
+    operation.startsAt &&
+    operation.endsAt &&
+    operation.endsAt <=
+      operation.startsAt
+  ) {
+    throw new Error(
+      "La fecha de fin de la operación debe ser posterior a la fecha de inicio."
+    );
+  }
+
+  const resourceIds =
+    Array.from(
+      new Set(
+        requirements.resources.map(
+          (requirement) =>
+            requirement.sourceResourceId as string
+        )
+      )
+    );
+
+  const resourcesMaster =
+    resourceIds.length > 0
+      ? await prisma.resource.findMany({
+          where: {
+            companyId,
+
+            id: {
+              in:
+                resourceIds,
+            },
+          },
+
+          select: {
+            id: true,
+            releasePolicy: true,
+          },
+        })
+      : [];
+
+  const resourceMap =
+    new Map(
+      resourcesMaster.map(
+        (resource) => [
+          resource.id,
+          resource,
+        ]
+      )
+    );
+
+  const missingResources =
+    resourceIds.filter(
+      (resourceId) =>
+        !resourceMap.has(
+          resourceId
+        )
+    );
+
+  if (
+    missingResources.length >
+    0
+  ) {
+    throw new Error(
+      "Hay recursos de la operación que ya no existen o no pertenecen a esta empresa."
+    );
+  }
+
+  const resources:
+    ResourceReservationPlanItem[] =
+      requirements.resources.map(
+        (requirement) => {
+          const resourceId =
+            requirement.sourceResourceId as string;
+
+          const resource =
+            resourceMap.get(
+              resourceId
+            );
+
+          if (!resource) {
+            throw new Error(
+              "No se pudo obtener uno de los recursos de la operación."
+            );
+          }
+
+          if (
+            !operation.startsAt ||
+            !operation.endsAt
+          ) {
+            throw new Error(
+              "La operación debe tener fecha y hora de inicio y fin para reservar recursos."
+            );
+          }
+
+          return {
+            resourceId,
+
+            quantity:
+              requirement.quantity,
+
+            startsAt:
+              operation.startsAt,
+
+            endsAt:
+              operation.endsAt,
+
+            releasePolicy:
+              resource.releasePolicy,
+          };
+        }
+      );
+
+  return {
+    companyId,
+    operationId,
+
+    products,
+    resources,
+  };
+}
+
+/**
+ * Aplica un plan de reservas utilizando una
+ * transacción Prisma ya existente.
+ *
+ * La función es idempotente:
+ * ejecutar nuevamente el mismo plan actualiza
+ * las reservas existentes en vez de duplicarlas.
+ */
+export async function applyOperationReservationPlan(
+  tx: Prisma.TransactionClient,
+  plan: OperationReservationPlan
+): Promise<OperationReservationSyncResult> {
+  const desiredProductIds =
+    plan.products.map(
+      (item) =>
+        item.catalogItemId
+    );
+
+  const desiredResourceIds =
+    plan.resources.map(
+      (item) =>
+        item.resourceId
+    );
+
+  /*
+   * Eliminar reservas activas que ya no formen
+   * parte de la operación.
+   *
+   * No tocamos reservas históricas:
+   * CONSUMED / RELEASED / CANCELLED.
+   */
+  await tx.productReservation.deleteMany({
+    where: {
+      companyId:
+        plan.companyId,
+
+      operationId:
+        plan.operationId,
+
+      status:
+        "RESERVED",
+
+      ...(desiredProductIds.length >
+      0
+        ? {
+            catalogItemId: {
+              notIn:
+                desiredProductIds,
+            },
+          }
+        : {}),
+    },
+  });
+
+  await tx.resourceReservation.deleteMany({
+    where: {
+      companyId:
+        plan.companyId,
+
+      operationId:
+        plan.operationId,
+
+      status:
+        "RESERVED",
+
+      ...(desiredResourceIds.length >
+      0
+        ? {
+            resourceId: {
+              notIn:
+                desiredResourceIds,
+            },
+          }
+        : {}),
+    },
+  });
+
+  /*
+   * Productos.
+   *
+   * La cantidad reservada representa la necesidad
+   * completa de la operación, incluso si hoy existe
+   * un faltante físico.
+   */
+  for (
+    const item
+    of plan.products
+  ) {
+    const existingReservation =
+      await tx.productReservation.findUnique({
+        where: {
+          operationId_catalogItemId: {
+            operationId:
+              plan.operationId,
+
+            catalogItemId:
+              item.catalogItemId,
+          },
+        },
+
+        select: {
+          id: true,
+          status: true,
+        },
+      });
+
+    if (
+      existingReservation &&
+      existingReservation.status !==
+        "RESERVED"
+    ) {
+      throw new Error(
+        "No se puede volver a reservar un producto cuya reserva ya fue cerrada."
+      );
+    }
+
+    if (existingReservation) {
+      await tx.productReservation.update({
+        where: {
+          id:
+            existingReservation.id,
+        },
+
+        data: {
+          quantity:
+            new Prisma.Decimal(
+              item.quantity
+            ),
+        },
+      });
+
+      continue;
+    }
+
+    await tx.productReservation.create({
+      data: {
+        companyId:
+          plan.companyId,
+
+        operationId:
+          plan.operationId,
+
+        catalogItemId:
+          item.catalogItemId,
+
+        quantity:
+          new Prisma.Decimal(
+            item.quantity
+          ),
+
+        status:
+          "RESERVED",
+      },
+    });
+  }
+
+  /*
+   * Recursos.
+   *
+   * La política AUTO / MANUAL se copia a la
+   * reserva como snapshot.
+   */
+  for (
+    const item
+    of plan.resources
+  ) {
+    const existingReservation =
+      await tx.resourceReservation.findUnique({
+        where: {
+          operationId_resourceId: {
+            operationId:
+              plan.operationId,
+
+            resourceId:
+              item.resourceId,
+          },
+        },
+
+        select: {
+          id: true,
+          status: true,
+        },
+      });
+
+    if (
+      existingReservation &&
+      existingReservation.status !==
+        "RESERVED"
+    ) {
+      throw new Error(
+        "No se puede volver a reservar un recurso cuya reserva ya fue cerrada."
+      );
+    }
+
+    if (existingReservation) {
+      await tx.resourceReservation.update({
+        where: {
+          id:
+            existingReservation.id,
+        },
+
+        data: {
+          quantity:
+            new Prisma.Decimal(
+              item.quantity
+            ),
+
+          startsAt:
+            item.startsAt,
+
+          endsAt:
+            item.endsAt,
+
+          releasePolicy:
+            item.releasePolicy,
+        },
+      });
+
+      continue;
+    }
+
+    await tx.resourceReservation.create({
+      data: {
+        companyId:
+          plan.companyId,
+
+        operationId:
+          plan.operationId,
+
+        resourceId:
+          item.resourceId,
+
+        quantity:
+          new Prisma.Decimal(
+            item.quantity
+          ),
+
+        startsAt:
+          item.startsAt,
+
+        endsAt:
+          item.endsAt,
+
+        releasePolicy:
+          item.releasePolicy,
+
+        status:
+          "RESERVED",
+      },
+    });
+  }
+
+  return {
+    productReservations:
+      plan.products.length,
+
+    resourceReservations:
+      plan.resources.length,
+  };
+}
+
+/**
+ * Sincroniza las reservas de una operación.
+ *
+ * Wrapper útil para llamadas independientes.
+ *
+ * Más adelante el flujo de confirmación utilizará
+ * buildOperationReservationPlan()
+ * +
+ * applyOperationReservationPlan()
+ *
+ * dentro de la misma transacción que cambia
+ * DRAFT → PLANNED.
+ */
+export async function syncOperationReservations(
+  companyId: string,
+  operationId: string
+): Promise<OperationReservationSyncResult> {
+  const plan =
+    await buildOperationReservationPlan(
+      companyId,
+      operationId
+    );
+
+  return prisma.$transaction(
+    async (tx) =>
+      applyOperationReservationPlan(
+        tx,
+        plan
+      )
+  );
+}
+
+export type OperationReservationLifecycleResult = {
+  consumedProducts: number;
+  releasedResources: number;
+  pendingReleaseResources: number;
+  cancelledProducts: number;
+  cancelledResources: number;
+};
+
+/**
+ * Cierra las reservas de una operación completada.
+ *
+ * Productos:
+ * RESERVED -> CONSUMED + StockMovement OUT.
+ *
+ * Recursos:
+ * AUTO   -> RELEASED.
+ * MANUAL -> PENDING_RELEASE.
+ *
+ * Los movimientos OUT se guardan como cantidades
+ * negativas. Esto mantiene la convención actual del
+ * módulo de catálogo, donde el stock físico es la suma
+ * algebraica de StockMovement.quantity.
+ */
+export async function completeOperationReservations(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  operationId: string,
+  operationName: string,
+  completedAt: Date = new Date()
+): Promise<OperationReservationLifecycleResult> {
+  const productReservations =
+    await tx.productReservation.findMany({
+      where: {
+        companyId,
+        operationId,
+        status: "RESERVED",
+      },
+
+      select: {
+        id: true,
+        catalogItemId: true,
+        quantity: true,
+      },
+    });
+
+  for (
+    const reservation
+    of productReservations
+  ) {
+    await tx.stockMovement.create({
+      data: {
+        companyId,
+
+        catalogItemId:
+          reservation.catalogItemId,
+
+        type:
+          "OUT",
+
+        quantity:
+          reservation.quantity.negated(),
+
+        note:
+          `Consumo automático - Operación: ${operationName}`,
+      },
+    });
+
+    await tx.productReservation.update({
+      where: {
+        id:
+          reservation.id,
+      },
+
+      data: {
+        status:
+          "CONSUMED",
+
+        consumedAt:
+          completedAt,
+
+        releasedAt:
+          null,
+      },
+    });
+  }
+
+  const autoResources =
+    await tx.resourceReservation.updateMany({
+      where: {
+        companyId,
+        operationId,
+        status:
+          "RESERVED",
+        releasePolicy:
+          "AUTO",
+      },
+
+      data: {
+        status:
+          "RELEASED",
+
+        releasedAt:
+          completedAt,
+      },
+    });
+
+  const manualResources =
+    await tx.resourceReservation.updateMany({
+      where: {
+        companyId,
+        operationId,
+        status:
+          "RESERVED",
+        releasePolicy:
+          "MANUAL",
+      },
+
+      data: {
+        status:
+          "PENDING_RELEASE",
+
+        releasedAt:
+          null,
+      },
+    });
+
+  return {
+    consumedProducts:
+      productReservations.length,
+
+    releasedResources:
+      autoResources.count,
+
+    pendingReleaseResources:
+      manualResources.count,
+
+    cancelledProducts: 0,
+    cancelledResources: 0,
+  };
+}
+
+/**
+ * Cancela las reservas todavía activas de una operación.
+ *
+ * Una reserva ya consumida o liberada es histórica y no
+ * se modifica desde este flujo.
+ */
+export async function cancelOperationReservations(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  operationId: string,
+  cancelledAt: Date = new Date()
+): Promise<OperationReservationLifecycleResult> {
+  const products =
+    await tx.productReservation.updateMany({
+      where: {
+        companyId,
+        operationId,
+        status:
+          "RESERVED",
+      },
+
+      data: {
+        status:
+          "CANCELLED",
+
+        releasedAt:
+          cancelledAt,
+      },
+    });
+
+  const resources =
+    await tx.resourceReservation.updateMany({
+      where: {
+        companyId,
+        operationId,
+        status: {
+          in: [
+            "RESERVED",
+            "PENDING_RELEASE",
+          ],
+        },
+      },
+
+      data: {
+        status:
+          "CANCELLED",
+
+        releasedAt:
+          cancelledAt,
+      },
+    });
+
+  return {
+    consumedProducts: 0,
+    releasedResources: 0,
+    pendingReleaseResources: 0,
+
+    cancelledProducts:
+      products.count,
+
+    cancelledResources:
+      resources.count,
+  };
+}
+

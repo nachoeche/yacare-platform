@@ -1,4 +1,6 @@
-import { getActiveCompany } from "@/modules/companies/get-active-company";
+import {
+  getActiveCompany,
+} from "@/modules/companies/get-active-company";
 
 import {
   createResource,
@@ -79,12 +81,19 @@ export async function POST(
         ? undefined
         : Number(body.capacity);
 
-    const availableQuantity =
-      body.availableQuantity === null ||
-      body.availableQuantity === undefined ||
-      body.availableQuantity === ""
+    const totalQuantity =
+      body.totalQuantity === null ||
+      body.totalQuantity === undefined ||
+      body.totalQuantity === ""
         ? undefined
-        : Number(body.availableQuantity);
+        : Number(body.totalQuantity);
+
+    const releasePolicy =
+      body.releasePolicy === undefined ||
+      body.releasePolicy === null ||
+      body.releasePolicy === ""
+        ? "AUTO"
+        : body.releasePolicy;
 
     if (
       cost !== undefined &&
@@ -135,18 +144,31 @@ export async function POST(
     }
 
     if (
-      availableQuantity !== undefined &&
+      totalQuantity !== undefined &&
       (
         Number.isNaN(
-          availableQuantity
+          totalQuantity
         ) ||
-        availableQuantity < 0
+        totalQuantity < 0
       )
     ) {
       return Response.json(
         {
           error:
-            "La cantidad disponible debe ser un número mayor o igual a 0.",
+            "La cantidad total debe ser un número mayor o igual a 0.",
+        },
+        { status: 400 }
+      );
+    }
+
+    if (
+      releasePolicy !== "AUTO" &&
+      releasePolicy !== "MANUAL"
+    ) {
+      return Response.json(
+        {
+          error:
+            "La política de liberación no es válida.",
         },
         { status: 400 }
       );
@@ -154,7 +176,8 @@ export async function POST(
 
     const resource =
       await createResource({
-        companyId: company.id,
+        companyId:
+          company.id,
 
         name,
 
@@ -188,7 +211,9 @@ export async function POST(
             ? body.capacityUnit
             : undefined,
 
-        availableQuantity,
+        totalQuantity,
+
+        releasePolicy,
       });
 
     return Response.json(

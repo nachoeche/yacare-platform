@@ -1,4 +1,6 @@
-import { getActiveCompany } from "@/modules/companies/get-active-company";
+import {
+  getActiveCompany,
+} from "@/modules/companies/get-active-company";
 
 import {
   toggleResourceStatus,
@@ -38,11 +40,15 @@ export async function GET(
           error:
             "Recurso no encontrado.",
         },
-        { status: 404 }
+        {
+          status: 404,
+        }
       );
     }
 
-    return Response.json(resource);
+    return Response.json(
+      resource
+    );
   } catch (error) {
     console.error(
       "Error getting resource:",
@@ -54,7 +60,9 @@ export async function GET(
         error:
           "No se pudo obtener el recurso.",
       },
-      { status: 500 }
+      {
+        status: 500,
+      }
     );
   }
 }
@@ -85,12 +93,15 @@ export async function PUT(
           error:
             "Recurso no encontrado.",
         },
-        { status: 404 }
+        {
+          status: 404,
+        }
       );
     }
 
     const name =
-      typeof body.name === "string"
+      typeof body.name ===
+      "string"
         ? body.name.trim()
         : "";
 
@@ -100,7 +111,9 @@ export async function PUT(
           error:
             "El nombre del recurso es obligatorio.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
@@ -123,14 +136,31 @@ export async function PUT(
       body.capacity === undefined ||
       body.capacity === ""
         ? undefined
-        : Number(body.capacity);
+        : Number(
+            body.capacity
+          );
 
-    const availableQuantity =
-      body.availableQuantity === null ||
-      body.availableQuantity === undefined ||
-      body.availableQuantity === ""
+    const totalQuantity =
+      body.totalQuantity ===
+        null ||
+      body.totalQuantity ===
+        undefined ||
+      body.totalQuantity ===
+        ""
         ? undefined
-        : Number(body.availableQuantity);
+        : Number(
+            body.totalQuantity
+          );
+
+    const releasePolicy =
+      body.releasePolicy ===
+        undefined ||
+      body.releasePolicy ===
+        null ||
+      body.releasePolicy ===
+        ""
+        ? existingResource.releasePolicy
+        : body.releasePolicy;
 
     if (
       cost !== undefined &&
@@ -144,7 +174,9 @@ export async function PUT(
           error:
             "El costo debe ser un número mayor o igual a 0.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
@@ -160,14 +192,18 @@ export async function PUT(
           error:
             "El precio debe ser un número mayor o igual a 0.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
     if (
       capacity !== undefined &&
       (
-        Number.isNaN(capacity) ||
+        Number.isNaN(
+          capacity
+        ) ||
         capacity < 0
       )
     ) {
@@ -176,25 +212,47 @@ export async function PUT(
           error:
             "La capacidad debe ser un número mayor o igual a 0.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
     if (
-      availableQuantity !== undefined &&
+      totalQuantity !==
+        undefined &&
       (
         Number.isNaN(
-          availableQuantity
+          totalQuantity
         ) ||
-        availableQuantity < 0
+        totalQuantity < 0
       )
     ) {
       return Response.json(
         {
           error:
-            "La cantidad disponible debe ser un número mayor o igual a 0.",
+            "La cantidad total debe ser un número mayor o igual a 0.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
+      );
+    }
+
+    if (
+      releasePolicy !==
+        "AUTO" &&
+      releasePolicy !==
+        "MANUAL"
+    ) {
+      return Response.json(
+        {
+          error:
+            "La política de liberación no es válida.",
+        },
+        {
+          status: 400,
+        }
       );
     }
 
@@ -238,7 +296,9 @@ export async function PUT(
             ? body.capacityUnit
             : undefined,
 
-        availableQuantity,
+        totalQuantity,
+
+        releasePolicy,
 
         isActive:
           typeof body.isActive ===
@@ -247,7 +307,9 @@ export async function PUT(
             : existingResource.isActive,
       });
 
-    return Response.json(resource);
+    return Response.json(
+      resource
+    );
   } catch (error) {
     console.error(
       "Error updating resource:",
@@ -259,7 +321,9 @@ export async function PUT(
         error:
           "No se pudo actualizar el recurso.",
       },
-      { status: 500 }
+      {
+        status: 500,
+      }
     );
   }
 }
@@ -287,7 +351,9 @@ export async function PATCH(
           error:
             "El estado es inválido.",
         },
-        { status: 400 }
+        {
+          status: 400,
+        }
       );
     }
 
@@ -303,7 +369,9 @@ export async function PATCH(
           error:
             "Recurso no encontrado.",
         },
-        { status: 404 }
+        {
+          status: 404,
+        }
       );
     }
 
@@ -314,7 +382,9 @@ export async function PATCH(
         body.isActive
       );
 
-    return Response.json(resource);
+    return Response.json(
+      resource
+    );
   } catch (error) {
     console.error(
       "Error changing resource status:",
@@ -326,7 +396,9 @@ export async function PATCH(
         error:
           "No se pudo cambiar el estado del recurso.",
       },
-      { status: 500 }
+      {
+        status: 500,
+      }
     );
   }
 }
