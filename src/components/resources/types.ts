@@ -6,11 +6,13 @@ export type ResourceView = {
   unit: string | null;
 
   cost: string | null;
+  price: string | null;
 
   capacity: string | null;
   capacityUnit: string | null;
 
-  availableQuantity: string | null;
+  totalQuantity: string;
+  releasePolicy: "AUTO" | "MANUAL";
 
   isActive: boolean;
 

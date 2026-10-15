@@ -40,8 +40,10 @@ export function ResourcesPageClient({
 }: Props) {
   const router = useRouter();
 
-  const [search, setSearch] =
-    useState("");
+  const [
+    search,
+    setSearch,
+  ] = useState("");
 
   const [
     createDialogOpen,
@@ -96,6 +98,9 @@ export function ResourcesPageClient({
             resource.type,
             resource.unit,
             resource.capacityUnit,
+            releasePolicyLabel(
+              resource.releasePolicy
+            ),
           ].some((value) =>
             value
               ?.toLowerCase()
@@ -104,7 +109,10 @@ export function ResourcesPageClient({
               )
           )
       );
-    }, [resources, search]);
+    }, [
+      resources,
+      search,
+    ]);
 
   async function handleToggleStatus(
     resource: ResourceView
@@ -121,10 +129,12 @@ export function ResourcesPageClient({
           `/api/resources/${resource.id}`,
           {
             method: "PATCH",
+
             headers: {
               "Content-Type":
                 "application/json",
             },
+
             body: JSON.stringify({
               isActive:
                 !resource.isActive,
@@ -138,6 +148,7 @@ export function ResourcesPageClient({
       if (!response.ok) {
         setStatusMessage({
           type: "error",
+
           text:
             data.error ??
             "No se pudo cambiar el estado del recurso.",
@@ -148,6 +159,7 @@ export function ResourcesPageClient({
 
       setStatusMessage({
         type: "success",
+
         text: resource.isActive
           ? "Recurso desactivado correctamente."
           : "Recurso activado correctamente.",
@@ -161,6 +173,7 @@ export function ResourcesPageClient({
     } catch {
       setStatusMessage({
         type: "error",
+
         text:
           "Ocurrió un error inesperado al cambiar el estado del recurso.",
       });
@@ -180,8 +193,7 @@ export function ResourcesPageClient({
           </h1>
 
           <p className="mt-1 text-neutral-500">
-            Gestioná los recursos
-            disponibles de{" "}
+            Gestioná los recursos de{" "}
             {companyName}.
           </p>
         </div>
@@ -194,6 +206,7 @@ export function ResourcesPageClient({
           className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800 sm:w-auto"
         >
           <Plus size={18} />
+
           Nuevo recurso
         </button>
       </div>
@@ -263,7 +276,7 @@ export function ResourcesPageClient({
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1100px]">
+              <table className="w-full min-w-[1250px]">
                 <thead className="bg-neutral-50">
                   <tr className="text-left text-xs font-medium uppercase tracking-wide text-neutral-400">
                     <th className="px-5 py-3">
@@ -283,7 +296,11 @@ export function ResourcesPageClient({
                     </th>
 
                     <th className="px-5 py-3">
-                      Disponibles
+                      Cantidad total
+                    </th>
+
+                    <th className="px-5 py-3">
+                      Liberación
                     </th>
 
                     <th className="px-5 py-3">
@@ -357,10 +374,25 @@ export function ResourcesPageClient({
                           )}
                         </td>
 
-                        <td className="px-5 py-4 text-sm text-neutral-600">
+                        <td className="px-5 py-4 text-sm font-medium text-slate-800">
                           {formatQuantity(
-                            resource.availableQuantity
+                            resource.totalQuantity
                           )}
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                              resource.releasePolicy ===
+                              "AUTO"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : "bg-amber-50 text-amber-700"
+                            }`}
+                          >
+                            {releasePolicyLabel(
+                              resource.releasePolicy
+                            )}
+                          </span>
                         </td>
 
                         <td className="px-5 py-4">
@@ -595,7 +627,17 @@ function formatQuantity(
   return new Intl.NumberFormat(
     "es-AR",
     {
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 3,
     }
   ).format(number);
+}
+
+function releasePolicyLabel(
+  policy:
+    | "AUTO"
+    | "MANUAL"
+) {
+  return policy === "AUTO"
+    ? "Automática"
+    : "Manual";
 }

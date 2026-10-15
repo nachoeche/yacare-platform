@@ -265,6 +265,79 @@ type Requirements = {
     number;
 };
 
+type ProductAvailability = {
+  type: "PRODUCT";
+  sourceCatalogItemId:
+    | string
+    | null;
+  name: string;
+  unit:
+    | string
+    | null;
+  required: number;
+  trackStock: boolean;
+  physicalStock:
+    | number
+    | null;
+  reserved:
+    | number
+    | null;
+  available:
+    | number
+    | null;
+  missing:
+    | number
+    | null;
+  state:
+    | "AVAILABLE"
+    | "SHORTAGE"
+    | "NOT_TRACKED"
+    | "SOURCE_MISSING";
+};
+
+type ResourceAvailability = {
+  type: "RESOURCE";
+  sourceResourceId:
+    | string
+    | null;
+  name: string;
+  unit:
+    | string
+    | null;
+  required: number;
+  totalQuantity:
+    | number
+    | null;
+  reserved:
+    | number
+    | null;
+  available:
+    | number
+    | null;
+  missing:
+    | number
+    | null;
+  releasePolicy:
+    | "AUTO"
+    | "MANUAL"
+    | null;
+  state:
+    | "AVAILABLE"
+    | "SHORTAGE"
+    | "SCHEDULE_REQUIRED"
+    | "SOURCE_MISSING";
+};
+
+type OperationAvailability = {
+  products:
+    ProductAvailability[];
+  resources:
+    ResourceAvailability[];
+  hasShortages: boolean;
+  requiresResourceSchedule: boolean;
+  hasMissingSources: boolean;
+};
+
 type Props = {
   operation:
     OperationView;
@@ -429,6 +502,30 @@ export function OperationBuilderClient({
     useState<
       OperationItemView | null
     >(null);
+
+  const [
+    confirmOpen,
+    setConfirmOpen,
+  ] = useState(false);
+
+  const [
+    confirmationAvailability,
+    setConfirmationAvailability,
+  ] = useState<
+    OperationAvailability | null
+  >(null);
+
+  const [
+    confirmationLoading,
+    setConfirmationLoading,
+  ] = useState(false);
+
+  const [
+    confirmationError,
+    setConfirmationError,
+  ] = useState<
+    string | null
+  >(null);
 
   const rootGroups =
     useMemo(
@@ -612,6 +709,41 @@ export function OperationBuilderClient({
     status:
       OperationStatus
   ) {
+    if (
+      status ===
+      operation.status
+    ) {
+      return;
+    }
+
+    if (
+      status ===
+      "COMPLETED"
+    ) {
+      const confirmed =
+        window.confirm(
+          "¿Marcar la operación como completada? Esto consumirá los productos reservados, generará los movimientos de stock correspondientes y liberará los recursos según su política de liberación."
+        );
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    if (
+      status ===
+      "CANCELLED"
+    ) {
+      const confirmed =
+        window.confirm(
+          "¿Cancelar la operación? Esto cancelará las reservas activas de productos y recursos. Esta acción no se puede revertir desde el flujo normal."
+        );
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
     await runMutation(
       "status",
 
@@ -634,23 +766,112 @@ export function OperationBuilderClient({
           }
         ),
 
-      "Estado actualizado."
+      status ===
+      "COMPLETED"
+        ? "Operación completada. Stock y reservas actualizados."
+        : status ===
+            "CANCELLED"
+          ? "Operación cancelada y reservas liberadas."
+          : "Estado actualizado."
     );
   }
 
   async function handleConfirmOperation() {
-    const confirmed =
-      window.confirm(
-        "¿Confirmar esta operación? Pasará de Borrador a Planificada."
+    setConfirmOpen(true);
+    setConfirmationLoading(true);
+    setConfirmationError(null);
+    setConfirmationAvailability(null);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo calcular la disponibilidad de la operación."
+        );
+      }
+
+      setConfirmationAvailability(
+        data.availability as OperationAvailability
       );
-
-    if (!confirmed) {
-      return;
+    } catch (error) {
+      setConfirmationError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado al calcular la disponibilidad."
+      );
+    } finally {
+      setConfirmationLoading(false);
     }
+  }
 
-    await handleStatusChange(
-      "PLANNED"
+  async function handleConfirmOperationSubmit() {
+    setPendingKey(
+      "confirm"
     );
+    setMessage(null);
+    setConfirmationError(null);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method: "PATCH",
+
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+
+            body:
+              JSON.stringify({
+                action:
+                  "CONFIRM",
+              }),
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo confirmar la operación."
+        );
+      }
+
+      setMessage({
+        type: "success",
+        text:
+          "Operación confirmada y reservas generadas correctamente.",
+      });
+
+      setConfirmOpen(false);
+      setConfirmationAvailability(null);
+
+      router.refresh();
+    } catch (error) {
+      setConfirmationError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado al confirmar la operación."
+      );
+    } finally {
+      setPendingKey(null);
+    }
   }
 
   async function handleAddPack(
@@ -959,7 +1180,7 @@ export function OperationBuilderClient({
               type="button"
               disabled={
                 pendingKey ===
-                "status"
+                "confirm"
               }
               onClick={
                 handleConfirmOperation
@@ -967,7 +1188,7 @@ export function OperationBuilderClient({
               className="inline-flex h-10 items-center justify-center rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white transition hover:bg-emerald-900 disabled:opacity-50"
             >
               {pendingKey ===
-              "status"
+              "confirm"
                 ? "Confirmando..."
                 : "Confirmar operación"}
             </button>
@@ -988,7 +1209,9 @@ export function OperationBuilderClient({
             }
             disabled={
               pendingKey ===
-              "status"
+                "status" ||
+              pendingKey ===
+                "confirm"
             }
             onChange={(
               event
@@ -1419,6 +1642,39 @@ export function OperationBuilderClient({
         </div>
       </div>
 
+      {confirmOpen ? (
+        <ConfirmOperationDialog
+          availability={
+            confirmationAvailability
+          }
+          loading={
+            confirmationLoading
+          }
+          error={
+            confirmationError
+          }
+          pending={
+            pendingKey ===
+            "confirm"
+          }
+          onClose={() => {
+            if (
+              pendingKey ===
+              "confirm"
+            ) {
+              return;
+            }
+
+            setConfirmOpen(false);
+            setConfirmationAvailability(null);
+            setConfirmationError(null);
+          }}
+          onConfirm={
+            handleConfirmOperationSubmit
+          }
+        />
+      ) : null}
+
       {editOpen ? (
         <EditOperationDialog
           operation={
@@ -1450,6 +1706,433 @@ export function OperationBuilderClient({
           }
         />
       ) : null}
+    </div>
+  );
+}
+
+function ConfirmOperationDialog({
+  availability,
+  loading,
+  error,
+  pending,
+  onClose,
+  onConfirm,
+}: {
+  availability:
+    OperationAvailability | null;
+  loading: boolean;
+  error:
+    string | null;
+  pending: boolean;
+  onClose:
+    () => void;
+  onConfirm:
+    () => void;
+}) {
+  const confirmationBlocked =
+    Boolean(
+      availability?.requiresResourceSchedule ||
+        availability?.hasMissingSources
+    );
+
+  return (
+    <Modal
+      title="Confirmar operación"
+      onClose={
+        onClose
+      }
+    >
+      <div className="space-y-5">
+        <div>
+          <p className="text-sm text-slate-700">
+            Revisá la disponibilidad antes de confirmar.
+            Al confirmar, la operación pasará a
+            <strong> Planificada</strong> y se generarán
+            las reservas correspondientes.
+          </p>
+
+          <p className="mt-2 text-xs text-slate-500">
+            Los faltantes no impiden confirmar la operación:
+            quedarán visibles como necesidades pendientes de resolver.
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-6 text-center text-sm text-slate-500">
+            Calculando disponibilidad...
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {!loading &&
+        availability ? (
+          <>
+            <AvailabilitySection
+              title="Productos"
+              emptyText="No hay productos con necesidades operativas."
+            >
+              {availability.products.map(
+                (item, index) => (
+                  <ProductAvailabilityRow
+                    key={`${item.sourceCatalogItemId ?? item.name}-${index}`}
+                    item={
+                      item
+                    }
+                  />
+                )
+              )}
+            </AvailabilitySection>
+
+            <AvailabilitySection
+              title="Recursos"
+              emptyText="No hay recursos con necesidades operativas."
+            >
+              {availability.resources.map(
+                (item, index) => (
+                  <ResourceAvailabilityRow
+                    key={`${item.sourceResourceId ?? item.name}-${index}`}
+                    item={
+                      item
+                    }
+                  />
+                )
+              )}
+            </AvailabilitySection>
+
+            {availability.hasShortages ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Hay faltantes de productos o recursos.
+                Podés confirmar igualmente; esas cantidades
+                quedarán comprometidas y deberán resolverse antes
+                de ejecutar la operación.
+              </div>
+            ) : null}
+
+            {availability.requiresResourceSchedule ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                La operación utiliza recursos y necesita fecha y hora
+                de inicio y fin antes de poder confirmarse.
+              </div>
+            ) : null}
+
+            {availability.hasMissingSources ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                Hay elementos que perdieron su referencia al catálogo
+                o al maestro de recursos. Corregilos antes de confirmar.
+              </div>
+            ) : null}
+          </>
+        ) : null}
+
+        <div className="flex justify-end gap-3 border-t border-neutral-200 pt-4">
+          <button
+            type="button"
+            disabled={
+              pending
+            }
+            onClick={
+              onClose
+            }
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700 disabled:opacity-50"
+          >
+            Volver
+          </button>
+
+          <button
+            type="button"
+            disabled={
+              pending ||
+              loading ||
+              !availability ||
+              confirmationBlocked
+            }
+            onClick={
+              onConfirm
+            }
+            className="h-10 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white transition hover:bg-emerald-900 disabled:opacity-50"
+          >
+            {pending
+              ? "Confirmando..."
+              : availability?.hasShortages
+                ? "Confirmar con faltantes"
+                : "Confirmar operación"}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function AvailabilitySection({
+  title,
+  emptyText,
+  children,
+}: {
+  title: string;
+  emptyText: string;
+  children:
+    React.ReactNode;
+}) {
+  const hasChildren =
+    Array.isArray(children)
+      ? children.length > 0
+      : Boolean(children);
+
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+        {title}
+      </p>
+
+      {hasChildren ? (
+        <div className="space-y-2">
+          {children}
+        </div>
+      ) : (
+        <p className="text-sm text-slate-400">
+          {emptyText}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function ProductAvailabilityRow({
+  item,
+}: {
+  item:
+    ProductAvailability;
+}) {
+  if (
+    item.state ===
+    "NOT_TRACKED"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={
+          item.name
+        }
+        badge="Sin control de stock"
+        badgeClass="bg-neutral-100 text-slate-600"
+      />
+    );
+  }
+
+  if (
+    item.state ===
+    "SOURCE_MISSING"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={
+          item.name
+        }
+        badge="Referencia faltante"
+        badgeClass="bg-red-50 text-red-700"
+      />
+    );
+  }
+
+  return (
+    <AvailabilityBaseRow
+      name={
+        item.name
+      }
+      badge={
+        item.state ===
+        "SHORTAGE"
+          ? `Faltan ${formatQuantity(item.missing ?? 0)}`
+          : "Disponible"
+      }
+      badgeClass={
+        item.state ===
+        "SHORTAGE"
+          ? "bg-amber-50 text-amber-800"
+          : "bg-emerald-50 text-emerald-800"
+      }
+    >
+      <AvailabilityMetrics
+        metrics={[
+          ["Necesario", item.required],
+          ["Físico", item.physicalStock],
+          ["Reservado", item.reserved],
+          ["Disponible", item.available],
+        ]}
+        unit={
+          item.unit
+        }
+      />
+    </AvailabilityBaseRow>
+  );
+}
+
+function ResourceAvailabilityRow({
+  item,
+}: {
+  item:
+    ResourceAvailability;
+}) {
+  if (
+    item.state ===
+    "SOURCE_MISSING"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={
+          item.name
+        }
+        badge="Referencia faltante"
+        badgeClass="bg-red-50 text-red-700"
+      />
+    );
+  }
+
+  if (
+    item.state ===
+    "SCHEDULE_REQUIRED"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={
+          item.name
+        }
+        badge="Falta definir horario"
+        badgeClass="bg-red-50 text-red-700"
+      >
+        <AvailabilityMetrics
+          metrics={[
+            ["Necesario", item.required],
+            ["Total", item.totalQuantity],
+          ]}
+          unit={
+            item.unit
+          }
+        />
+      </AvailabilityBaseRow>
+    );
+  }
+
+  return (
+    <AvailabilityBaseRow
+      name={
+        item.name
+      }
+      badge={
+        item.state ===
+        "SHORTAGE"
+          ? `Faltan ${formatQuantity(item.missing ?? 0)}`
+          : "Disponible"
+      }
+      badgeClass={
+        item.state ===
+        "SHORTAGE"
+          ? "bg-amber-50 text-amber-800"
+          : "bg-emerald-50 text-emerald-800"
+      }
+    >
+      <AvailabilityMetrics
+        metrics={[
+          ["Necesario", item.required],
+          ["Total", item.totalQuantity],
+          ["Reservado", item.reserved],
+          ["Disponible", item.available],
+        ]}
+        unit={
+          item.unit
+        }
+      />
+
+      {item.releasePolicy ? (
+        <p className="mt-2 text-[11px] text-slate-400">
+          Liberación: {
+            item.releasePolicy ===
+            "AUTO"
+              ? "automática"
+              : "manual"
+          }
+        </p>
+      ) : null}
+    </AvailabilityBaseRow>
+  );
+}
+
+function AvailabilityBaseRow({
+  name,
+  badge,
+  badgeClass,
+  children,
+}: {
+  name: string;
+  badge: string;
+  badgeClass: string;
+  children?:
+    React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-neutral-200 bg-white p-3">
+      <div className="flex items-start justify-between gap-3">
+        <p className="min-w-0 truncate text-sm font-medium text-slate-900">
+          {name}
+        </p>
+
+        <span className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${badgeClass}`}>
+          {badge}
+        </span>
+      </div>
+
+      {children ? (
+        <div className="mt-3">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AvailabilityMetrics({
+  metrics,
+  unit,
+}: {
+  metrics:
+    [
+      string,
+      number | null,
+    ][];
+  unit:
+    string | null;
+}) {
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      {metrics.map(
+        ([label, value]) => (
+          <div
+            key={
+              label
+            }
+            className="rounded-lg bg-neutral-50 px-2.5 py-2"
+          >
+            <p className="text-[10px] font-medium uppercase tracking-wide text-slate-400">
+              {label}
+            </p>
+
+            <p className="mt-1 text-xs font-semibold text-slate-800">
+              {value === null
+                ? "—"
+                : formatQuantity(value)}
+
+              {value !== null &&
+              unit
+                ? ` ${unit}`
+                : ""}
+            </p>
+          </div>
+        )
+      )}
     </div>
   );
 }

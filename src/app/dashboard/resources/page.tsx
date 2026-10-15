@@ -20,14 +20,24 @@ export default async function ResourcesPage() {
   const serializedResources =
     resources.map((resource) => ({
       id: resource.id,
+
       name: resource.name,
+
       description:
         resource.description,
-      type: resource.type,
-      unit: resource.unit,
+
+      type:
+        resource.type,
+
+      unit:
+        resource.unit,
 
       cost:
         resource.cost?.toString() ??
+        null,
+
+      price:
+        resource.price?.toString() ??
         null,
 
       capacity:
@@ -37,9 +47,11 @@ export default async function ResourcesPage() {
       capacityUnit:
         resource.capacityUnit,
 
-      availableQuantity:
-        resource.availableQuantity?.toString() ??
-        null,
+      totalQuantity:
+        resource.totalQuantity.toString(),
+
+      releasePolicy:
+        resource.releasePolicy,
 
       isActive:
         resource.isActive,

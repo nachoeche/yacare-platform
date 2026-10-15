@@ -70,6 +70,25 @@ enum OperationItemType {
   RESOURCE
 }
 
+enum ResourceReleasePolicy {
+  AUTO
+  MANUAL
+}
+
+enum ProductReservationStatus {
+  RESERVED
+  CONSUMED
+  RELEASED
+  CANCELLED
+}
+
+enum ResourceReservationStatus {
+  RESERVED
+  PENDING_RELEASE
+  RELEASED
+  CANCELLED
+}
+
 model User {
   id        String   @id @default(cuid())
   email     String   @unique
@@ -93,15 +112,17 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  users          CompanyUser[]
-  categories     Category[]
-  catalogItems   CatalogItem[]
-  stockMovements StockMovement[]
-  clients        Client[]
-  resources      Resource[]
-  packs          Pack[]
-  quotes         Quote[]
-  operations     Operation[]
+  users                CompanyUser[]
+  categories           Category[]
+  catalogItems         CatalogItem[]
+  stockMovements       StockMovement[]
+  clients              Client[]
+  resources            Resource[]
+  packs                Pack[]
+  quotes               Quote[]
+  operations           Operation[]
+  productReservations  ProductReservation[]
+  resourceReservations ResourceReservation[]
 }
 
 model CompanyUser {
@@ -205,12 +226,13 @@ model CatalogItem {
   createdAt   DateTime        @default(now())
   updatedAt   DateTime        @updatedAt
 
-  company        Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  category       Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  stockMovements StockMovement[]
-  packItems      PackCatalogItem[]
-  quoteItems     QuoteItem[]
-  operationItems OperationItem[]
+  company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category            Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  stockMovements      StockMovement[]
+  packItems           PackCatalogItem[]
+  quoteItems          QuoteItem[]
+  operationItems      OperationItem[]
+  productReservations ProductReservation[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -280,22 +302,26 @@ model Resource {
   capacity     Decimal? @db.Decimal(12, 2)
   capacityUnit String?
 
-  availableQuantity Decimal? @db.Decimal(12, 2)
+  totalQuantity Decimal @default(1) @db.Decimal(12, 3)
+
+  releasePolicy ResourceReleasePolicy @default(AUTO)
 
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  company        Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  packResources  PackResource[]
-  quoteItems     QuoteItem[]
-  operationItems OperationItem[]
+  company              Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  packResources        PackResource[]
+  quoteItems           QuoteItem[]
+  operationItems       OperationItem[]
+  resourceReservations ResourceReservation[]
 
   @@index([companyId])
   @@index([name])
   @@index([type])
   @@index([isActive])
+  @@index([releasePolicy])
 }
 
 model Pack {
@@ -503,6 +529,8 @@ model Operation {
   location      String?
   internalNotes String?
 
+  confirmedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -513,6 +541,9 @@ model Operation {
   groups OperationGroup[]
   items  OperationItem[]
 
+  productReservations  ProductReservation[]
+  resourceReservations ResourceReservation[]
+
   @@index([companyId])
   @@index([quoteId])
   @@index([clientId])
@@ -520,6 +551,7 @@ model Operation {
   @@index([origin])
   @@index([status])
   @@index([startsAt])
+  @@index([confirmedAt])
   @@index([createdAt])
 }
 
@@ -599,4 +631,66 @@ model OperationItem {
   @@index([sourceResourceId])
   @@index([type])
   @@index([position])
+}
+
+model ProductReservation {
+  id            String @id @default(cuid())
+  companyId     String
+  operationId   String
+  catalogItemId String
+
+  quantity Decimal @db.Decimal(14, 3)
+
+  status ProductReservationStatus @default(RESERVED)
+
+  reservedAt DateTime  @default(now())
+  consumedAt DateTime?
+  releasedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation   Operation   @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@unique([operationId, catalogItemId])
+  @@index([companyId])
+  @@index([catalogItemId])
+  @@index([status])
+  @@index([reservedAt])
+}
+
+model ResourceReservation {
+  id          String @id @default(cuid())
+  companyId   String
+  operationId String
+  resourceId  String
+
+  quantity Decimal @db.Decimal(14, 3)
+
+  startsAt DateTime
+  endsAt   DateTime
+
+  releasePolicy ResourceReleasePolicy
+
+  status ResourceReservationStatus @default(RESERVED)
+
+  reservedAt DateTime  @default(now())
+  releasedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  resource  Resource  @relation(fields: [resourceId], references: [id], onDelete: Restrict)
+
+  @@unique([operationId, resourceId])
+  @@index([companyId])
+  @@index([resourceId])
+  @@index([status])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([resourceId, startsAt, endsAt])
 }

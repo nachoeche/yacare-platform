@@ -1,11 +1,20 @@
-import { NextResponse } from "next/server";
-
-import { getActiveCompany } from "@/modules/companies/get-active-company";
+import {
+  NextResponse,
+} from "next/server";
 
 import {
+  getActiveCompany,
+} from "@/modules/companies/get-active-company";
+
+import {
+  confirmOperation,
   updateOperation,
   updateOperationStatus,
 } from "@/modules/operations/actions";
+
+import {
+  calculateOperationAvailability,
+} from "@/modules/operations/availability";
 
 import {
   calculateOperationRequirements,
@@ -27,18 +36,19 @@ type RouteContext = {
   }>;
 };
 
-const OPERATION_TYPES: OperationTypeValue[] = [
-  "EVENT",
-  "SALE",
-  "ORDER",
-  "RENTAL",
-  "SERVICE",
-  "INTERNAL",
-  "OTHER",
-];
+const OPERATION_TYPES:
+  OperationTypeValue[] = [
+    "EVENT",
+    "SALE",
+    "ORDER",
+    "RENTAL",
+    "SERVICE",
+    "INTERNAL",
+    "OTHER",
+  ];
 
-const OPERATION_STATUSES: OperationStatusValue[] =
-  [
+const OPERATION_STATUSES:
+  OperationStatusValue[] = [
     "DRAFT",
     "PLANNED",
     "IN_PREPARATION",
@@ -76,15 +86,26 @@ export async function GET(
       );
     }
 
-    const requirements =
-      await calculateOperationRequirements(
-        company.id,
-        id
-      );
+    const [
+      requirements,
+      availability,
+    ] =
+      await Promise.all([
+        calculateOperationRequirements(
+          company.id,
+          id
+        ),
+
+        calculateOperationAvailability(
+          company.id,
+          id
+        ),
+      ]);
 
     return NextResponse.json({
       operation,
       requirements,
+      availability,
     });
   } catch (error) {
     console.error(
@@ -95,7 +116,9 @@ export async function GET(
     return NextResponse.json(
       {
         error:
-          getErrorMessage(error),
+          getErrorMessage(
+            error
+          ),
       },
       {
         status: 500,
@@ -150,44 +173,45 @@ export async function PUT(
       );
     }
 
-    const input: UpdateOperationInput =
-      {
-        clientId:
-          normalizeOptionalString(
-            body.clientId
-          ),
+    const input:
+      UpdateOperationInput =
+        {
+          clientId:
+            normalizeOptionalString(
+              body.clientId
+            ),
 
-        name:
-          body.name,
+          name:
+            body.name,
 
-        description:
-          normalizeOptionalString(
-            body.description
-          ),
+          description:
+            normalizeOptionalString(
+              body.description
+            ),
 
-        type:
-          body.type,
+          type:
+            body.type,
 
-        startsAt:
-          normalizeOptionalString(
-            body.startsAt
-          ),
+          startsAt:
+            normalizeOptionalString(
+              body.startsAt
+            ),
 
-        endsAt:
-          normalizeOptionalString(
-            body.endsAt
-          ),
+          endsAt:
+            normalizeOptionalString(
+              body.endsAt
+            ),
 
-        location:
-          normalizeOptionalString(
-            body.location
-          ),
+          location:
+            normalizeOptionalString(
+              body.location
+            ),
 
-        internalNotes:
-          normalizeOptionalString(
-            body.internalNotes
-          ),
-      };
+          internalNotes:
+            normalizeOptionalString(
+              body.internalNotes
+            ),
+        };
 
     const operation =
       await updateOperation(
@@ -208,7 +232,9 @@ export async function PUT(
     return NextResponse.json(
       {
         error:
-          getErrorMessage(error),
+          getErrorMessage(
+            error
+          ),
       },
       {
         status: 400,
@@ -230,6 +256,21 @@ export async function PATCH(
 
     const body =
       await request.json();
+
+    if (
+      body.action ===
+      "CONFIRM"
+    ) {
+      const result =
+        await confirmOperation(
+          company.id,
+          id
+        );
+
+      return NextResponse.json(
+        result
+      );
+    }
 
     if (
       !isOperationStatus(
@@ -266,7 +307,9 @@ export async function PATCH(
     return NextResponse.json(
       {
         error:
-          getErrorMessage(error),
+          getErrorMessage(
+            error
+          ),
       },
       {
         status: 400,
@@ -279,7 +322,8 @@ function isOperationType(
   value: unknown
 ): value is OperationTypeValue {
   return (
-    typeof value === "string" &&
+    typeof value ===
+      "string" &&
     OPERATION_TYPES.includes(
       value as OperationTypeValue
     )
@@ -290,7 +334,8 @@ function isOperationStatus(
   value: unknown
 ): value is OperationStatusValue {
   return (
-    typeof value === "string" &&
+    typeof value ===
+      "string" &&
     OPERATION_STATUSES.includes(
       value as OperationStatusValue
     )
@@ -301,7 +346,8 @@ function normalizeOptionalString(
   value: unknown
 ): string | null {
   if (
-    typeof value !== "string"
+    typeof value !==
+    "string"
   ) {
     return null;
   }
