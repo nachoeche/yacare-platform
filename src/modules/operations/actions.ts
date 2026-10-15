@@ -15,6 +15,7 @@ import {
   buildOperationReservationPlan,
   cancelOperationReservations,
   completeOperationReservations,
+  releaseManualResourceReservation,
 } from "./reservations";
 
 import type {
@@ -391,6 +392,56 @@ export async function updateOperationStatus(
         nextStatus,
     },
   });
+}
+
+export async function releaseOperationResource(
+  companyId: string,
+  operationId: string,
+  reservationId: string
+) {
+  const operation =
+    await prisma.operation.findFirst({
+      where: {
+        id: operationId,
+        companyId,
+      },
+      select: {
+        id: true,
+        status: true,
+      },
+    });
+
+  if (!operation) {
+    throw new Error(
+      "La operación no existe o no pertenece a la empresa activa."
+    );
+  }
+
+  if (
+    operation.status !==
+    OperationStatus.COMPLETED
+  ) {
+    throw new Error(
+      "Los recursos pendientes de liberación manual sólo pueden liberarse cuando la operación está completada."
+    );
+  }
+
+  if (!reservationId.trim()) {
+    throw new Error(
+      "La reserva del recurso es obligatoria."
+    );
+  }
+
+  return prisma.$transaction(
+    async (tx) =>
+      releaseManualResourceReservation(
+        tx,
+        companyId,
+        operationId,
+        reservationId,
+        new Date()
+      )
+  );
 }
 
 export async function confirmOperation(

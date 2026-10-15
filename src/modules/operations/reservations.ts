@@ -851,3 +851,97 @@ export async function cancelOperationReservations(
   };
 }
 
+export type PendingManualResourceReservation = {
+  id: string;
+  resourceId: string;
+  resourceName: string;
+  quantity: number;
+  unit: string | null;
+  startsAt: Date;
+  endsAt: Date;
+};
+
+export async function getPendingManualResourceReservations(
+  companyId: string,
+  operationId: string
+): Promise<PendingManualResourceReservation[]> {
+  const reservations =
+    await prisma.resourceReservation.findMany({
+      where: {
+        companyId,
+        operationId,
+        status: "PENDING_RELEASE",
+        releasePolicy: "MANUAL",
+      },
+      include: {
+        resource: {
+          select: {
+            name: true,
+            unit: true,
+          },
+        },
+      },
+      orderBy: [
+        { endsAt: "asc" },
+        { resource: { name: "asc" } },
+      ],
+    });
+
+  return reservations.map(
+    (reservation) => ({
+      id: reservation.id,
+      resourceId: reservation.resourceId,
+      resourceName: reservation.resource.name,
+      quantity: Number(reservation.quantity),
+      unit: reservation.resource.unit,
+      startsAt: reservation.startsAt,
+      endsAt: reservation.endsAt,
+    })
+  );
+}
+
+export async function releaseManualResourceReservation(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  operationId: string,
+  reservationId: string,
+  releasedAt: Date = new Date()
+) {
+  const reservation =
+    await tx.resourceReservation.findFirst({
+      where: {
+        id: reservationId,
+        companyId,
+        operationId,
+        status: "PENDING_RELEASE",
+        releasePolicy: "MANUAL",
+      },
+      select: {
+        id: true,
+        resourceId: true,
+      },
+    });
+
+  if (!reservation) {
+    throw new Error(
+      "La reserva no existe, no pertenece a esta operación o ya fue liberada."
+    );
+  }
+
+  return tx.resourceReservation.update({
+    where: {
+      id: reservation.id,
+    },
+    data: {
+      status: "RELEASED",
+      releasedAt,
+    },
+    select: {
+      id: true,
+      resourceId: true,
+      status: true,
+      releasedAt: true,
+    },
+  });
+}
+
