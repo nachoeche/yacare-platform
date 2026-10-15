@@ -377,32 +377,9 @@ export async function calculateOperationAvailability(
         movement.quantity
       );
 
-    let effect =
-      0;
-
-    switch (
-      movement.type
-    ) {
-      case "INITIAL":
-      case "IN":
-        effect =
-          quantity;
-        break;
-
-      case "OUT":
-        effect =
-          -quantity;
-        break;
-
-      case "ADJUSTMENT":
-        effect =
-          quantity;
-        break;
-    }
-
     physicalStockMap.set(
       movement.catalogItemId,
-      current + effect
+      current + quantity
     );
   }
 

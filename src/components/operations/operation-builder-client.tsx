@@ -709,6 +709,41 @@ export function OperationBuilderClient({
     status:
       OperationStatus
   ) {
+    if (
+      status ===
+      operation.status
+    ) {
+      return;
+    }
+
+    if (
+      status ===
+      "COMPLETED"
+    ) {
+      const confirmed =
+        window.confirm(
+          "¿Marcar la operación como completada? Esto consumirá los productos reservados, generará los movimientos de stock correspondientes y liberará los recursos según su política de liberación."
+        );
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
+    if (
+      status ===
+      "CANCELLED"
+    ) {
+      const confirmed =
+        window.confirm(
+          "¿Cancelar la operación? Esto cancelará las reservas activas de productos y recursos. Esta acción no se puede revertir desde el flujo normal."
+        );
+
+      if (!confirmed) {
+        return;
+      }
+    }
+
     await runMutation(
       "status",
 
@@ -731,7 +766,13 @@ export function OperationBuilderClient({
           }
         ),
 
-      "Estado actualizado."
+      status ===
+      "COMPLETED"
+        ? "Operación completada. Stock y reservas actualizados."
+        : status ===
+            "CANCELLED"
+          ? "Operación cancelada y reservas liberadas."
+          : "Estado actualizado."
     );
   }
 
