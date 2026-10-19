@@ -237,15 +237,35 @@ export function PacksPageClient({
             </div>
 
             <h2 className="mt-4 font-semibold text-slate-900">
-              No encontramos packs
+              {search.trim()
+                ? "No encontramos packs"
+                : "Todavía no hay packs"}
             </h2>
 
             <p className="mt-1 max-w-md text-sm leading-6 text-neutral-500">
-              Creá combinaciones de
-              productos, servicios y
-              recursos para reutilizarlas
-              después en presupuestos.
+              {search.trim()
+                ? "Probá con otro nombre o descripción."
+                : "Creá el primer pack para reutilizar combinaciones de productos, servicios y recursos en presupuestos y operaciones."}
             </p>
+
+            {search.trim() ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50"
+              >
+                Limpiar búsqueda
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCreateDialogOpen(true)}
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+              >
+                <Plus size={16} />
+                Nuevo pack
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -331,7 +351,9 @@ export function PacksPageClient({
                                 {
                                   pack.catalogItemsCount
                                 }{" "}
-                                catálogo
+                                {pack.catalogItemsCount === 1
+                                  ? "producto/servicio"
+                                  : "productos/servicios"}
                               </span>
                             )}
 
@@ -341,7 +363,9 @@ export function PacksPageClient({
                                 {
                                   pack.resourcesCount
                                 }{" "}
-                                recursos
+                                {pack.resourcesCount === 1
+                                  ? "recurso"
+                                  : "recursos"}
                               </span>
                             )}
 
@@ -351,7 +375,9 @@ export function PacksPageClient({
                                 {
                                   pack.childPacksCount
                                 }{" "}
-                                packs
+                                {pack.childPacksCount === 1
+                                  ? "pack"
+                                  : "packs"}
                               </span>
                             )}
 
@@ -376,7 +402,9 @@ export function PacksPageClient({
                             {getPackItemCount(
                               pack
                             )}{" "}
-                            componentes
+                            {getPackItemCount(pack) === 1
+                              ? "componente"
+                              : "componentes"}
                           </p>
                         </td>
 
