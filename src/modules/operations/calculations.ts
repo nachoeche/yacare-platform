@@ -1,3 +1,4 @@
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export type OperationRequirement = {
@@ -39,10 +40,13 @@ export type OperationRequirementsSummary = {
 
 export async function calculateOperationRequirements(
   companyId: string,
-  operationId: string
+  operationId: string,
+  tx?: Prisma.TransactionClient
 ): Promise<OperationRequirementsSummary> {
+  const db = tx ?? prisma;
+
   const operation =
-    await prisma.operation.findFirst({
+    await db.operation.findFirst({
       where: {
         id: operationId,
         companyId,

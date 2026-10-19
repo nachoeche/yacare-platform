@@ -8,6 +8,7 @@ import {
 
 import {
   confirmOperation,
+  releaseOperationResource,
   updateOperation,
   updateOperationStatus,
 } from "@/modules/operations/actions";
@@ -19,6 +20,10 @@ import {
 import {
   calculateOperationRequirements,
 } from "@/modules/operations/calculations";
+
+import {
+  getPendingManualResourceReservations,
+} from "@/modules/operations/reservations";
 
 import {
   getOperationById,
@@ -89,6 +94,7 @@ export async function GET(
     const [
       requirements,
       availability,
+      pendingResourceReleases,
     ] =
       await Promise.all([
         calculateOperationRequirements(
@@ -100,12 +106,18 @@ export async function GET(
           company.id,
           id
         ),
+
+        getPendingManualResourceReservations(
+          company.id,
+          id
+        ),
       ]);
 
     return NextResponse.json({
       operation,
       requirements,
       availability,
+      pendingResourceReleases,
     });
   } catch (error) {
     console.error(
@@ -265,6 +277,38 @@ export async function PATCH(
         await confirmOperation(
           company.id,
           id
+        );
+
+      return NextResponse.json(
+        result
+      );
+    }
+
+    if (
+      body.action ===
+      "RELEASE_RESOURCE"
+    ) {
+      if (
+        typeof body.reservationId !==
+          "string" ||
+        !body.reservationId.trim()
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "La reserva del recurso es obligatoria.",
+          },
+          {
+            status: 400,
+          }
+        );
+      }
+
+      const result =
+        await releaseOperationResource(
+          company.id,
+          id,
+          body.reservationId
         );
 
       return NextResponse.json(

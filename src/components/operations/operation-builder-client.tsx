@@ -338,6 +338,18 @@ type OperationAvailability = {
   hasMissingSources: boolean;
 };
 
+type PendingManualResourceReservation = {
+  id: string;
+  resourceId: string;
+  resourceName: string;
+  quantity: number;
+  unit:
+    | string
+    | null;
+  startsAt: string;
+  endsAt: string;
+};
+
 type Props = {
   operation:
     OperationView;
@@ -526,6 +538,40 @@ export function OperationBuilderClient({
   ] = useState<
     string | null
   >(null);
+
+  const [
+    manualReleaseOpen,
+    setManualReleaseOpen,
+  ] = useState(false);
+
+  const [
+    manualReleaseLoading,
+    setManualReleaseLoading,
+  ] = useState(false);
+
+  const [
+    manualReleaseError,
+    setManualReleaseError,
+  ] = useState<
+    string | null
+  >(null);
+
+  const [
+    pendingManualReleases,
+    setPendingManualReleases,
+  ] = useState<
+    PendingManualResourceReservation[]
+  >([]);
+
+  const canEditOperation =
+    operation.status !==
+      "COMPLETED" &&
+    operation.status !==
+      "CANCELLED";
+
+  const isInProgress =
+    operation.status ===
+    "IN_PROGRESS";
 
   const rootGroups =
     useMemo(
@@ -776,6 +822,127 @@ export function OperationBuilderClient({
     );
   }
 
+  async function handleOpenManualRelease() {
+    setManualReleaseOpen(true);
+    setManualReleaseLoading(true);
+    setManualReleaseError(null);
+    setPendingManualReleases([]);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method: "GET",
+            cache: "no-store",
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudieron obtener los recursos pendientes de liberación."
+        );
+      }
+
+      setPendingManualReleases(
+        Array.isArray(
+          data.pendingResourceReleases
+        )
+          ? data.pendingResourceReleases as PendingManualResourceReservation[]
+          : []
+      );
+    } catch (error) {
+      setManualReleaseError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado al obtener los recursos pendientes."
+      );
+    } finally {
+      setManualReleaseLoading(false);
+    }
+  }
+
+  async function handleReleaseManualResource(
+    reservation:
+      PendingManualResourceReservation
+  ) {
+    const confirmed =
+      window.confirm(
+        `¿Liberar "${reservation.resourceName}"? El recurso dejará de bloquear disponibilidad.`
+      );
+
+    if (!confirmed) {
+      return;
+    }
+
+    const key =
+      `release-resource-${reservation.id}`;
+
+    setPendingKey(key);
+    setManualReleaseError(null);
+    setMessage(null);
+
+    try {
+      const response =
+        await fetch(
+          `/api/operations/${operation.id}`,
+          {
+            method: "PATCH",
+            headers: {
+              "Content-Type":
+                "application/json",
+            },
+            body:
+              JSON.stringify({
+                action:
+                  "RELEASE_RESOURCE",
+                reservationId:
+                  reservation.id,
+              }),
+          }
+        );
+
+      const data =
+        await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo liberar el recurso."
+        );
+      }
+
+      setPendingManualReleases(
+        (current) =>
+          current.filter(
+            (item) =>
+              item.id !==
+              reservation.id
+          )
+      );
+
+      setMessage({
+        type: "success",
+        text:
+          `Recurso "${reservation.resourceName}" liberado correctamente.`,
+      });
+
+      router.refresh();
+    } catch (error) {
+      setManualReleaseError(
+        error instanceof Error
+          ? error.message
+          : "Ocurrió un error inesperado al liberar el recurso."
+      );
+    } finally {
+      setPendingKey(null);
+    }
+  }
+
   async function handleConfirmOperation() {
     setConfirmOpen(true);
     setConfirmationLoading(true);
@@ -877,6 +1044,14 @@ export function OperationBuilderClient({
   async function handleAddPack(
     packId: string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-pack-${packId}`,
 
@@ -908,6 +1083,14 @@ export function OperationBuilderClient({
     catalogItemId:
       string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-catalog-${catalogItemId}`,
 
@@ -939,6 +1122,14 @@ export function OperationBuilderClient({
     resourceId:
       string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-resource-${resourceId}`,
 
@@ -970,6 +1161,14 @@ export function OperationBuilderClient({
     item:
       OperationItemView
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     const confirmed =
       window.confirm(
         `¿Eliminar "${item.name}" de la operación?`
@@ -999,6 +1198,14 @@ export function OperationBuilderClient({
     group:
       OperationGroupView
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     const confirmed =
       window.confirm(
         `¿Eliminar "${group.name}" y todo su contenido?`
@@ -1030,6 +1237,14 @@ export function OperationBuilderClient({
     quantity:
       number
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     if (
       !Number.isFinite(
         quantity
@@ -1088,6 +1303,14 @@ export function OperationBuilderClient({
     quantity:
       number
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     if (
       !Number.isFinite(
         quantity
@@ -1194,6 +1417,27 @@ export function OperationBuilderClient({
             </button>
           ) : null}
 
+          {operation.status ===
+          "COMPLETED" ? (
+            <button
+              type="button"
+              disabled={
+                manualReleaseLoading ||
+                pendingKey?.startsWith(
+                  "release-resource-"
+                )
+              }
+              onClick={
+                handleOpenManualRelease
+              }
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-800 transition hover:bg-amber-100 disabled:opacity-50"
+            >
+              <Users className="h-4 w-4" />
+
+              Liberar recursos
+            </button>
+          ) : null}
+
           <Link
             href={`/dashboard/operations/${operation.id}/operational`}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
@@ -1208,6 +1452,7 @@ export function OperationBuilderClient({
               operation.status
             }
             disabled={
+              !canEditOperation ||
               pendingKey ===
                 "status" ||
               pendingKey ===
@@ -1243,12 +1488,15 @@ export function OperationBuilderClient({
 
           <button
             type="button"
+            disabled={
+              !canEditOperation
+            }
             onClick={() =>
               setEditOpen(
                 true
               )
             }
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-slate-400 disabled:opacity-70"
           >
             <Edit3 className="h-4 w-4" />
 
@@ -1256,6 +1504,18 @@ export function OperationBuilderClient({
           </button>
         </div>
       </header>
+
+      {isInProgress ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          La operación está en curso. Los cambios actualizarán sus reservas activas automáticamente.
+        </div>
+      ) : null}
+
+      {!canEditOperation ? (
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-slate-600">
+          La operación está cerrada y su composición quedó bloqueada como registro histórico.
+        </div>
+      ) : null}
 
       {message ? (
         <div
@@ -1326,6 +1586,9 @@ export function OperationBuilderClient({
                     item={
                       item
                     }
+                    editable={
+                      canEditOperation
+                    }
                     pendingKey={
                       pendingKey
                     }
@@ -1359,6 +1622,9 @@ export function OperationBuilderClient({
                     }
                     group={
                       group
+                    }
+                    editable={
+                      canEditOperation
                     }
                     groups={
                       operation.groups
@@ -1491,6 +1757,7 @@ export function OperationBuilderClient({
                             pack.description
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-pack-${pack.id}`
                           }
@@ -1535,6 +1802,7 @@ export function OperationBuilderClient({
                               : "Servicio"
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-catalog-${item.id}`
                           }
@@ -1572,6 +1840,7 @@ export function OperationBuilderClient({
                             "Recurso"
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-resource-${resource.id}`
                           }
@@ -1642,6 +1911,42 @@ export function OperationBuilderClient({
         </div>
       </div>
 
+      {manualReleaseOpen ? (
+        <ManualResourceReleaseDialog
+          reservations={
+            pendingManualReleases
+          }
+          loading={
+            manualReleaseLoading
+          }
+          error={
+            manualReleaseError
+          }
+          pendingKey={
+            pendingKey
+          }
+          onClose={() => {
+            if (
+              pendingKey?.startsWith(
+                "release-resource-"
+              )
+            ) {
+              return;
+            }
+
+            setManualReleaseOpen(
+              false
+            );
+            setManualReleaseError(
+              null
+            );
+          }}
+          onRelease={
+            handleReleaseManualResource
+          }
+        />
+      ) : null}
+
       {confirmOpen ? (
         <ConfirmOperationDialog
           availability={
@@ -1707,6 +2012,163 @@ export function OperationBuilderClient({
         />
       ) : null}
     </div>
+  );
+}
+
+function ManualResourceReleaseDialog({
+  reservations,
+  loading,
+  error,
+  pendingKey,
+  onClose,
+  onRelease,
+}: {
+  reservations:
+    PendingManualResourceReservation[];
+  loading: boolean;
+  error:
+    string | null;
+  pendingKey:
+    string | null;
+  onClose:
+    () => void;
+  onRelease:
+    (
+      reservation:
+        PendingManualResourceReservation
+    ) => void;
+}) {
+  return (
+    <Modal
+      title="Liberar recursos"
+      onClose={
+        onClose
+      }
+    >
+      <div className="space-y-4">
+        <div>
+          <p className="text-sm text-slate-700">
+            Estos recursos utilizan liberación manual y continúan
+            bloqueando disponibilidad aunque la operación ya esté completada.
+          </p>
+
+          <p className="mt-2 text-xs text-slate-500">
+            Liberalos cuando hayan regresado, quedado disponibles o
+            finalizado realmente su uso.
+          </p>
+        </div>
+
+        {loading ? (
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-6 text-center text-sm text-slate-500">
+            Buscando recursos pendientes...
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {!loading &&
+        !error &&
+        reservations.length ===
+          0 ? (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-4 text-sm text-emerald-800">
+            No hay recursos pendientes de liberación manual.
+          </div>
+        ) : null}
+
+        {!loading &&
+        reservations.length >
+          0 ? (
+          <div className="space-y-2">
+            {reservations.map(
+              (reservation) => {
+                const pending =
+                  pendingKey ===
+                  `release-resource-${reservation.id}`;
+
+                return (
+                  <div
+                    key={
+                      reservation.id
+                    }
+                    className="rounded-xl border border-neutral-200 bg-white p-4"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-medium text-slate-900">
+                          {
+                            reservation.resourceName
+                          }
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatQuantity(
+                            reservation.quantity
+                          )}
+
+                          {reservation.unit
+                            ? ` ${reservation.unit}`
+                            : ""}
+
+                          {" · "}
+
+                          {formatDateTime(
+                            reservation.startsAt
+                          )}
+
+                          {" → "}
+
+                          {formatDateTime(
+                            reservation.endsAt
+                          )}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={
+                          pendingKey !==
+                            null
+                        }
+                        onClick={() =>
+                          onRelease(
+                            reservation
+                          )
+                        }
+                        className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg bg-emerald-800 px-3 text-xs font-medium text-white transition hover:bg-emerald-900 disabled:opacity-50"
+                      >
+                        {pending
+                          ? "Liberando..."
+                          : "Liberar"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+            )}
+          </div>
+        ) : null}
+
+        <div className="flex justify-end border-t border-neutral-200 pt-4">
+          <button
+            type="button"
+            disabled={
+              pendingKey !==
+              null
+            }
+            onClick={
+              onClose
+            }
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700 disabled:opacity-50"
+          >
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -2242,6 +2704,7 @@ function Info({
 
 function OperationGroupCard({
   group,
+  editable,
   groups,
   items,
   pendingKey,
@@ -2253,6 +2716,9 @@ function OperationGroupCard({
 }: {
   group:
     OperationGroupView;
+
+  editable:
+    boolean;
 
   groups:
     OperationGroupView[];
@@ -2371,6 +2837,7 @@ function OperationGroupCard({
               group.quantity
             }
             disabled={
+              !editable ||
               pendingKey ===
               `group-${group.id}`
             }
@@ -2387,6 +2854,7 @@ function OperationGroupCard({
           <button
             type="button"
             disabled={
+              !editable ||
               pendingKey ===
               `delete-group-${group.id}`
             }
@@ -2412,6 +2880,9 @@ function OperationGroupCard({
                 }
                 item={
                   item
+                }
+                editable={
+                  editable
                 }
                 pendingKey={
                   pendingKey
@@ -2449,6 +2920,9 @@ function OperationGroupCard({
                 <OperationGroupCard
                   group={
                     child
+                  }
+                  editable={
+                    editable
                   }
                   groups={
                     groups
@@ -2495,6 +2969,7 @@ function OperationGroupCard({
 
 function OperationItemRow({
   item,
+  editable,
   pendingKey,
   onEdit,
   onDelete,
@@ -2502,6 +2977,9 @@ function OperationItemRow({
 }: {
   item:
     OperationItemView;
+
+  editable:
+    boolean;
 
   pendingKey:
     string | null;
@@ -2557,6 +3035,7 @@ function OperationItemRow({
           item.quantity
         }
         disabled={
+          !editable ||
           pendingKey ===
           `item-${item.id}`
         }
@@ -2567,10 +3046,13 @@ function OperationItemRow({
 
       <button
         type="button"
+        disabled={
+          !editable
+        }
         onClick={
           onEdit
         }
-        className="rounded-lg p-2 text-slate-400 transition hover:bg-neutral-100 hover:text-slate-700"
+        className="rounded-lg p-2 text-slate-400 transition hover:bg-neutral-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Edit3 className="h-4 w-4" />
       </button>
@@ -2578,6 +3060,7 @@ function OperationItemRow({
       <button
         type="button"
         disabled={
+          !editable ||
           pendingKey ===
           `delete-item-${item.id}`
         }
