@@ -217,10 +217,10 @@ export function ClientsPageClient({
           </div>
 
           <p className="text-sm text-neutral-500">
-            {
-              filteredClients.length
-            }{" "}
-            clientes
+            {filteredClients.length}{" "}
+            {filteredClients.length === 1
+              ? "cliente"
+              : "clientes"}
           </p>
         </div>
 
@@ -237,12 +237,28 @@ export function ClientsPageClient({
             </h2>
 
             <p className="mt-1 max-w-md text-sm text-neutral-500">
-              Creá tu primer
-              cliente para empezar
-              a utilizarlo en
-              presupuestos y
-              operaciones.
+              Creá tu primer cliente para empezar a utilizarlo en
+              presupuestos y operaciones.
             </p>
+
+            {!search.trim() ? (
+              <button
+                type="button"
+                onClick={() => setCreateDialogOpen(true)}
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+              >
+                <Plus size={16} />
+                Nuevo cliente
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-5 h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-50"
+              >
+                Limpiar búsqueda
+              </button>
+            )}
           </div>
         ) : (
           <>

@@ -181,6 +181,7 @@ export function EditClientDialog({
 
               <input
                 value={name}
+                placeholder="Ej. Juan Pérez o Empresa X"
                 onChange={(event) =>
                   setName(event.target.value)
                 }
@@ -195,6 +196,7 @@ export function EditClientDialog({
 
               <input
                 value={legalName}
+                placeholder="Ej. Empresa X S.A."
                 onChange={(event) =>
                   setLegalName(event.target.value)
                 }
@@ -209,6 +211,7 @@ export function EditClientDialog({
 
               <input
                 value={taxId}
+                placeholder="Ej. 30-12345678-9"
                 onChange={(event) =>
                   setTaxId(event.target.value)
                 }
@@ -224,6 +227,7 @@ export function EditClientDialog({
               <input
                 type="email"
                 value={email}
+                placeholder="cliente@empresa.com"
                 onChange={(event) =>
                   setEmail(event.target.value)
                 }
@@ -238,6 +242,7 @@ export function EditClientDialog({
 
               <input
                 value={phone}
+                placeholder="Ej. +54 11 1234-5678"
                 onChange={(event) =>
                   setPhone(event.target.value)
                 }
@@ -252,6 +257,7 @@ export function EditClientDialog({
 
               <input
                 value={address}
+                placeholder="Ej. Av. Corrientes 1234"
                 onChange={(event) =>
                   setAddress(event.target.value)
                 }
@@ -266,6 +272,7 @@ export function EditClientDialog({
 
               <input
                 value={city}
+                placeholder="Ej. CABA"
                 onChange={(event) =>
                   setCity(event.target.value)
                 }
@@ -280,6 +287,7 @@ export function EditClientDialog({
 
               <textarea
                 value={notes}
+                placeholder="Información adicional sobre el cliente..."
                 onChange={(event) =>
                   setNotes(event.target.value)
                 }
