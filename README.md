@@ -10,11 +10,11 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, pres
 
 ## Estado actual
 
-**Versión actual: `v0.0.9`**
+**Versión actual: `v0.0.10`**
 
-El proyecto se encuentra en etapa de construcción del primer MVP funcional.
+El proyecto se encuentra en la etapa final de construcción del primer MVP funcional.
 
-Actualmente se encuentran implementados los módulos base necesarios para recorrer el flujo:
+Actualmente se encuentran implementados los módulos base necesarios para recorrer el flujo principal:
 
 ```text
 Catálogo
@@ -28,7 +28,11 @@ Presupuestos
 Operaciones
 ↓
 Reservas y ejecución
+↓
+Stock
 ```
+
+La siguiente etapa está enfocada en estabilización, consistencia visual y preparación del primer MVP piloto (`v0.1.0`).
 
 ---
 
@@ -51,28 +55,35 @@ Gestión unificada de:
 - Productos.
 - Servicios.
 - Categorías.
+- SKU.
 - Costos.
 - Precios.
 - Unidades.
 - Estado activo/inactivo.
+- Configuración opcional de control de stock.
 
-Los productos pueden configurarse opcionalmente para controlar stock.
+Los productos y servicios funcionan como maestros reutilizables por el resto del sistema.
 
 ---
 
 ### Stock
 
-Actualmente Yacaré cuenta con la base transaccional de stock:
+Yacaré incluye una vista central de Stock orientada a gestión rápida del inventario.
 
-- Registro de movimientos.
-- Ingresos.
-- Egresos.
-- Ajustes.
-- Stock inicial.
+La pantalla permite visualizar en una única tabla:
+
+- Producto.
+- SKU.
+- Categoría.
+- Unidad.
+- Stock físico.
+- Stock reservado.
+- Stock disponible.
+- Stock mínimo.
+- Estado.
+- Costo.
+- Precio.
 - Historial de movimientos.
-- Reserva de productos desde Operaciones confirmadas.
-- Consumo automático mediante movimientos `OUT` al completar una Operación.
-- Cálculo de stock disponible considerando reservas activas.
 
 Para productos con control de stock:
 
@@ -82,13 +93,103 @@ Stock físico
 = Disponible
 ```
 
-La siguiente evolución del módulo será una vista central de gestión de stock, orientada a edición rápida e inventario operativo.
+#### Estados de stock
+
+El sistema calcula automáticamente el estado operativo de cada producto:
+
+```text
+IN_STOCK
+LOW_STOCK
+OUT_OF_STOCK
+SHORTAGE
+```
+
+Esto permite identificar rápidamente:
+
+- productos con disponibilidad suficiente;
+- productos con stock bajo;
+- productos sin stock;
+- necesidades comprometidas por encima del stock físico disponible.
+
+#### Edición inline
+
+La vista de Stock permite modificar directamente desde la tabla:
+
+- Stock físico.
+- Stock mínimo.
+- Costo.
+- Precio.
+
+La edición de costo, precio y stock mínimo actualiza el maestro del producto.
+
+Los Presupuestos y Operaciones existentes no cambian, ya que conservan snapshots independientes.
+
+#### Ajustes de stock
+
+El stock físico no se almacena como un valor editable aislado.
+
+Cuando el usuario modifica el stock físico desde la tabla, Yacaré calcula la diferencia y genera un movimiento `ADJUSTMENT`.
+
+Ejemplo:
+
+```text
+Stock físico anterior: 48
+Nuevo stock físico:    52
+
+ADJUSTMENT: +4
+```
+
+Esto permite conservar trazabilidad histórica.
+
+#### Movimientos
+
+El sistema soporta movimientos:
+
+```text
+INITIAL
+IN
+OUT
+ADJUSTMENT
+```
+
+La cantidad utiliza convención algebraica:
+
+```text
+INITIAL      positivo
+IN           positivo
+OUT          negativo
+ADJUSTMENT   con signo
+```
+
+La pantalla permite registrar movimientos manuales y consultar el historial por producto.
+
+#### Integración con Operaciones
+
+Las Operaciones confirmadas generan reservas de productos.
+
+```text
+Stock físico
+- Reservas activas
+= Stock disponible
+```
+
+Al completar una Operación:
+
+```text
+ProductReservation RESERVED
+→ CONSUMED
+→ StockMovement OUT
+```
+
+De esta manera, Stock y Operaciones comparten el mismo flujo de inventario.
 
 ---
 
 ### Importación masiva
 
-Permite cargar información del catálogo mediante archivos estructurados para agilizar la configuración inicial de una empresa.
+Permite cargar información del catálogo mediante archivos Excel y CSV para agilizar la configuración inicial de una empresa.
+
+Incluye validación, vista previa y actualización por SKU.
 
 ---
 
@@ -131,9 +232,7 @@ Cada recurso puede tener:
 - Cantidad total.
 - Política de liberación (`AUTO` o `MANUAL`).
 
-Un recurso puede representar costo interno sin necesariamente tener un precio comercial propio.
-
-La disponibilidad se calcula dinámicamente según las reservas que se superponen con la franja horaria de una Operación.
+La disponibilidad se calcula dinámicamente según reservas que se superponen con la franja horaria de una Operación.
 
 ---
 
@@ -190,17 +289,11 @@ CANCELLED
 
 Los Presupuestos utilizan un modelo de **snapshot**.
 
-Cuando un producto, recurso o Pack se incorpora a un presupuesto, sus datos son copiados.
-
-Por lo tanto:
-
 ```text
 Cambiar el maestro
 ≠
 Cambiar presupuestos existentes
 ```
-
-El presupuesto conserva su propia versión de la información.
 
 ---
 
@@ -216,28 +309,7 @@ Crearse manualmente
 Nacer desde un presupuesto aceptado
 ```
 
-Esto permite cubrir distintos escenarios.
-
-Ejemplos:
-
-```text
-Catering
-→ Evento
-
-Ferretería
-→ Venta / Pedido
-
-Alquiler
-→ Reserva / Alquiler
-
-Empresa de servicios
-→ Servicio / Instalación
-
-Uso interno
-→ Mantenimiento / Trabajo interno
-```
-
-El cliente es opcional, permitiendo operaciones como ventas rápidas de mostrador o tareas internas.
+El cliente es opcional.
 
 #### Estados operativos
 
@@ -264,8 +336,6 @@ En curso
 Completada
 ```
 
-Una operación también puede cancelarse.
-
 Los estados `COMPLETED` y `CANCELLED` se consideran terminales dentro del flujo operativo actual.
 
 #### Composición
@@ -278,7 +348,7 @@ Una Operación puede contener:
 - Packs.
 - Packs anidados.
 
-Al igual que los Presupuestos, las Operaciones utilizan snapshots independientes.
+Las Operaciones utilizan snapshots independientes.
 
 ```text
 Pack maestro
@@ -288,13 +358,9 @@ Snapshot del Presupuesto
 Snapshot de la Operación
 ```
 
-Cada nivel conserva su propia versión.
-
-Modificar posteriormente el Pack o el Presupuesto original no altera automáticamente una Operación existente.
-
 #### Necesidades operativas
 
-El sistema consolida automáticamente lo necesario para ejecutar la operación:
+El sistema consolida automáticamente:
 
 ```text
 Productos
@@ -305,11 +371,9 @@ Costo estimado
 
 Las cantidades consideran Packs y Subpacks de forma recursiva.
 
-Estas necesidades se utilizan para calcular disponibilidad y generar reservas.
-
 #### Disponibilidad y reservas
 
-Antes de confirmar una Operación, Yacaré calcula la disponibilidad de productos y recursos.
+Antes de confirmar una Operación, Yacaré calcula disponibilidad de productos y recursos.
 
 Para productos:
 
@@ -335,15 +399,15 @@ Necesario
 = Faltante
 ```
 
-Los faltantes no bloquean la confirmación. La reserva conserva la necesidad completa de la Operación para mantener visible lo que todavía debe resolverse.
+Los faltantes no bloquean la confirmación.
 
 Cuando una Operación utiliza recursos, debe tener fecha y hora de inicio y fin para poder confirmarse.
 
-Las reservas de recursos consideran solapamiento horario. Dos franjas adyacentes, por ejemplo `18:00-20:00` y `20:00-23:00`, no se consideran superpuestas.
+Las reservas de recursos consideran solapamiento horario.
 
 #### Lifecycle operativo
 
-Al confirmar una Operación:
+Al confirmar:
 
 ```text
 DRAFT
@@ -351,7 +415,7 @@ DRAFT
 → reservas de productos y recursos
 ```
 
-Al completar una Operación:
+Al completar:
 
 ```text
 Productos reservados
@@ -366,7 +430,7 @@ Recursos MANUAL
 → RELEASED mediante liberación manual
 ```
 
-Al cancelar una Operación:
+Al cancelar:
 
 ```text
 Reservas activas
@@ -398,12 +462,12 @@ Las Operaciones `COMPLETED` y `CANCELLED` quedan bloqueadas para edición operat
 
 #### Vista operativa
 
-Cada Operación posee una hoja operativa que puede utilizarse internamente.
+Cada Operación posee una hoja operativa de uso interno.
 
 Incluye:
 
 - Cliente.
-- Tipo de operación.
+- Tipo.
 - Estado.
 - Fechas.
 - Ubicación.
@@ -414,10 +478,7 @@ Incluye:
 - Costo estimado.
 - Notas internas.
 
-También puede:
-
-- Imprimirse.
-- Exportarse a PDF.
+También puede imprimirse y exportarse a PDF.
 
 ---
 
@@ -427,70 +488,25 @@ También puede:
 
 Bien vendible o consumible.
 
-Ejemplos:
-
-```text
-Bebida
-Silla
-Tornillo
-Caja
-Materia prima
-```
-
----
-
 ### Servicio
 
 Prestación comercial suficientemente atómica.
-
-Ejemplos:
-
-```text
-Instalación
-Animación
-Transporte
-Asesoramiento
-```
-
----
 
 ### Recurso
 
 Elemento interno necesario para realizar una actividad.
 
-Ejemplos:
-
-```text
-Bartender
-Camión
-Horno
-Taladro
-Salón
-```
-
----
-
 ### Pack
 
 Combinación reutilizable de productos, servicios, recursos y otros Packs.
-
-Funciona como una plantilla.
-
----
 
 ### Presupuesto
 
 Instancia comercial editable creada para un cliente determinado.
 
-Es un snapshot independiente del maestro.
-
----
-
 ### Operación
 
 Representa la ejecución real.
-
-Puede originarse desde un presupuesto o crearse directamente.
 
 ```text
 Presupuesto
@@ -516,18 +532,6 @@ src/
 ```
 
 La lógica de negocio se mantiene separada de las vistas y de los endpoints.
-
-Ejemplo:
-
-```text
-src/modules/
-├── catalog/
-├── clients/
-├── resources/
-├── packs/
-├── quotes/
-└── operations/
-```
 
 ---
 
@@ -580,15 +584,13 @@ Packs
 ↓
 Presupuesto
 ↓
-Vista comercial
-↓
-PDF
+Vista comercial / PDF
 ↓
 Aceptación
 ↓
 Operación
 ↓
-Vista de necesidades y disponibilidad
+Necesidades y disponibilidad
 ↓
 Confirmación
 ↓
@@ -599,44 +601,55 @@ Ejecución
 Completada / Cancelada
 ↓
 Consumo de stock / liberación de recursos
+↓
+Gestión central de Stock
 ```
 
 ---
 
-## Próximos pasos
+## Próximo objetivo: v0.1.0
 
-La siguiente etapa prioritaria es completar la experiencia visual del primer MVP.
+La siguiente versión queda orientada a cerrar el primer MVP suficientemente estable y presentable para utilizarse en un piloto real.
 
-Entre las funcionalidades previstas se encuentran:
+El foco estará puesto principalmente en:
 
-- Vista central de Stock tipo planilla.
-- Edición inline para gestión rápida del inventario.
-- Ajustes de stock con trazabilidad mediante movimientos.
-- Búsqueda y filtros de stock.
-- Mejoras generales de UX y consistencia visual.
-- Datos de demostración y recorrido final del producto.
-- Configuración de empresa.
-- Costos reales.
-- Asignación concreta de personas o recursos individuales.
-- Reportes, en una etapa posterior.
+- Revisión visual completa del producto.
+- Consistencia entre pantallas.
+- Mejoras de UX.
+- Estados vacíos y mensajes.
+- Validaciones finales.
+- Datos de demostración.
+- Recorrido end-to-end.
+- Corrección de errores encontrados durante el recorrido.
+- Preparación del deploy y demo final.
+
+Quedan fuera del alcance inmediato:
+
+- Reportes avanzados.
+- Proveedores.
+- Órdenes de compra.
+- Múltiples depósitos.
+- Lotes y vencimientos.
+- Inventario contable avanzado.
+- Asignación individual avanzada de recursos.
 
 ---
 
 ## Versionado
 
-El proyecto utiliza versionado semántico.
+Durante la construcción inicial se utilizaron versiones:
 
 ```text
 v0.0.x
 ```
 
-corresponde a versiones incrementales durante la construcción inicial.
+La versión:
 
 ```text
 v0.1.0
 ```
 
-quedará reservado para el primer MVP suficientemente estable y completo para ser utilizado en un piloto real.
+queda reservada para el primer MVP suficientemente estable y completo para ser utilizado en un piloto real.
 
 ---
 

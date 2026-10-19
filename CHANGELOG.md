@@ -6,6 +6,101 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ---
 
+## [v0.0.10] - Stock Management
+
+### Agregado
+
+- Vista central de gestión de Stock.
+- Tabla tipo planilla para administrar inventario desde una única pantalla.
+- Indicadores superiores para:
+  - productos controlados;
+  - stock bajo;
+  - productos sin stock;
+  - productos con faltantes.
+- Búsqueda por producto, SKU o categoría.
+- Filtro por estado de stock.
+- Filtro por categoría.
+- Campo `minStock` para definir stock mínimo por producto.
+- Estados automáticos de inventario:
+  - `IN_STOCK`;
+  - `LOW_STOCK`;
+  - `OUT_OF_STOCK`;
+  - `SHORTAGE`.
+- Edición inline de:
+  - stock físico;
+  - stock mínimo;
+  - costo;
+  - precio.
+- Consulta del historial de movimientos por producto.
+- Registro manual de movimientos de inventario desde la pantalla de Stock.
+- Endpoints específicos para gestión de Stock.
+
+### Cambiado
+
+- Stock pasa a contar con una experiencia operativa independiente del Catálogo.
+- La edición de stock físico desde la tabla genera movimientos `ADJUSTMENT` en lugar de modificar directamente un valor almacenado.
+- El stock disponible considera reservas activas de Operaciones.
+- Costo, precio y stock mínimo pueden administrarse rápidamente desde la vista de Stock.
+- La navegación principal incluye el módulo Stock como pantalla operativa propia.
+- Reportes se retira temporalmente de la navegación principal hasta contar con una implementación funcional.
+- La versión visible del producto se actualiza a `v0.0.10`.
+
+### Reglas de stock
+
+```text
+Stock físico
+- Reservado
+= Disponible
+```
+
+Estados:
+
+```text
+Disponible > Stock mínimo
+→ IN_STOCK
+
+Disponible <= Stock mínimo y Disponible > 0
+→ LOW_STOCK
+
+Disponible = 0
+→ OUT_OF_STOCK
+
+Disponible < 0
+→ SHORTAGE
+```
+
+Movimientos:
+
+```text
+INITIAL      positivo
+IN           positivo
+OUT          negativo
+ADJUSTMENT   con signo
+```
+
+### Integración
+
+- Las reservas activas de Operaciones afectan el stock disponible.
+- Al completar una Operación, los productos reservados pasan a `CONSUMED`.
+- La finalización genera movimientos `OUT` que descuentan stock físico.
+- Los cambios realizados en costo y precio afectan el maestro del producto, pero no alteran snapshots existentes de Presupuestos u Operaciones.
+
+### Validación
+
+- Migración Prisma ejecutada correctamente.
+- Cliente Prisma regenerado.
+- Validación TypeScript completada con `npx tsc --noEmit`.
+- Flujo funcional de Stock probado correctamente:
+  - edición inline;
+  - ajustes;
+  - filtros;
+  - historial;
+  - movimientos;
+  - reservas;
+  - cálculo de disponibilidad.
+
+---
+
 ## [v0.0.9] - Reservation lifecycle improvements
 
 ### Agregado
@@ -29,11 +124,10 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 - Las Operaciones `COMPLETED` y `CANCELLED` quedan bloqueadas para edición operativa.
 - Los recursos con política `MANUAL` pasan a `PENDING_RELEASE` al completar la Operación y pueden liberarse posteriormente desde la interfaz.
 - La validación temporal exige que la fecha/hora de fin sea estrictamente posterior a la fecha/hora de inicio.
-- Las modificaciones de composición o planificación actualizan las reservas dentro del flujo de negocio correspondiente.
 
 ### Corregido
 
-- Inconsistencias entre el estado de una Operación confirmada y sus reservas luego de editar cantidades, composición o fechas.
+- Inconsistencias entre una Operación confirmada y sus reservas luego de editar cantidades, composición o fechas.
 - Manejo de recursos manuales que debían continuar bloqueando disponibilidad después de completar una Operación.
 
 ---
@@ -47,56 +141,14 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 - Reservas de productos al confirmar Operaciones.
 - Reservas de recursos al confirmar Operaciones.
 - Detección de faltantes sin bloquear la confirmación.
-- Políticas de liberación de recursos:
-  - `AUTO`;
-  - `MANUAL`.
-- Estados de reservas de productos:
-  - `RESERVED`;
-  - `CONSUMED`;
-  - `RELEASED`;
-  - `CANCELLED`.
-- Estados de reservas de recursos:
-  - `RESERVED`;
-  - `PENDING_RELEASE`;
-  - `RELEASED`;
-  - `CANCELLED`.
+- Políticas de liberación de recursos `AUTO` y `MANUAL`.
+- Lifecycle de reservas de productos y recursos.
 
 ### Cambiado
 
 - Al confirmar una Operación, el estado pasa de `DRAFT` a `PLANNED` y se generan reservas.
-- Al completar una Operación:
-  - los productos reservados pasan a `CONSUMED`;
-  - se genera un `StockMovement OUT`;
-  - los recursos `AUTO` pasan a `RELEASED`;
-  - los recursos `MANUAL` pasan a `PENDING_RELEASE`.
+- Al completar una Operación, se consume stock y se liberan recursos según política.
 - Al cancelar una Operación, las reservas activas pasan a `CANCELLED`.
-- La disponibilidad de recursos considera únicamente reservas que se superponen con la franja horaria de la Operación.
-
-### Reglas de disponibilidad
-
-Para productos:
-
-```text
-Stock físico
-- Reservado
-= Disponible
-
-Necesario
-- Disponible
-= Faltante
-```
-
-Para recursos:
-
-```text
-Cantidad total
-- Reservado en la franja horaria
-= Disponible
-
-Necesario
-- Disponible
-= Faltante
-```
 
 ---
 
@@ -112,4 +164,19 @@ Las versiones `v0.0.1` a `v0.0.7` construyeron progresivamente la base del produ
 - Presupuestos;
 - Operaciones.
 
-La documentación detallada de esas versiones puede reconstruirse a partir del historial de Git y de las ramas `release/0.0.x`.
+---
+
+## Próxima versión
+
+## [v0.1.0] - First pilot-ready MVP
+
+Objetivo previsto:
+
+- estabilización general;
+- revisión visual completa;
+- consistencia de UX/UI;
+- validaciones finales;
+- datos de demo;
+- recorrido end-to-end;
+- corrección de errores;
+- preparación para presentación y piloto.
