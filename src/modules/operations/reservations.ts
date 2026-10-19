@@ -51,10 +51,13 @@ export type OperationReservationSyncResult = {
  */
 export async function buildOperationReservationPlan(
   companyId: string,
-  operationId: string
+  operationId: string,
+  tx?: Prisma.TransactionClient
 ): Promise<OperationReservationPlan> {
+  const db = tx ?? prisma;
+
   const operation =
-    await prisma.operation.findFirst({
+    await db.operation.findFirst({
       where: {
         id:
           operationId,
@@ -78,7 +81,8 @@ export async function buildOperationReservationPlan(
   const requirements =
     await calculateOperationRequirements(
       companyId,
-      operationId
+      operationId,
+      tx
     );
 
   /*
@@ -114,7 +118,7 @@ export async function buildOperationReservationPlan(
 
   const catalogItems =
     productIds.length > 0
-      ? await prisma.catalogItem.findMany({
+      ? await db.catalogItem.findMany({
           where: {
             companyId,
 
@@ -254,7 +258,7 @@ export async function buildOperationReservationPlan(
 
   const resourcesMaster =
     resourceIds.length > 0
-      ? await prisma.resource.findMany({
+      ? await db.resource.findMany({
           where: {
             companyId,
 

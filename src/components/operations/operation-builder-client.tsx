@@ -563,6 +563,16 @@ export function OperationBuilderClient({
     PendingManualResourceReservation[]
   >([]);
 
+  const canEditOperation =
+    operation.status !==
+      "COMPLETED" &&
+    operation.status !==
+      "CANCELLED";
+
+  const isInProgress =
+    operation.status ===
+    "IN_PROGRESS";
+
   const rootGroups =
     useMemo(
       () =>
@@ -1034,6 +1044,14 @@ export function OperationBuilderClient({
   async function handleAddPack(
     packId: string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-pack-${packId}`,
 
@@ -1065,6 +1083,14 @@ export function OperationBuilderClient({
     catalogItemId:
       string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-catalog-${catalogItemId}`,
 
@@ -1096,6 +1122,14 @@ export function OperationBuilderClient({
     resourceId:
       string
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     await runMutation(
       `add-resource-${resourceId}`,
 
@@ -1127,6 +1161,14 @@ export function OperationBuilderClient({
     item:
       OperationItemView
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     const confirmed =
       window.confirm(
         `¿Eliminar "${item.name}" de la operación?`
@@ -1156,6 +1198,14 @@ export function OperationBuilderClient({
     group:
       OperationGroupView
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     const confirmed =
       window.confirm(
         `¿Eliminar "${group.name}" y todo su contenido?`
@@ -1187,6 +1237,14 @@ export function OperationBuilderClient({
     quantity:
       number
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     if (
       !Number.isFinite(
         quantity
@@ -1245,6 +1303,14 @@ export function OperationBuilderClient({
     quantity:
       number
   ) {
+    if (!canEditOperation) {
+      setMessage({
+        type: "error",
+        text: "Las operaciones completadas o canceladas no pueden modificarse.",
+      });
+      return;
+    }
+
     if (
       !Number.isFinite(
         quantity
@@ -1386,6 +1452,7 @@ export function OperationBuilderClient({
               operation.status
             }
             disabled={
+              !canEditOperation ||
               pendingKey ===
                 "status" ||
               pendingKey ===
@@ -1421,12 +1488,15 @@ export function OperationBuilderClient({
 
           <button
             type="button"
+            disabled={
+              !canEditOperation
+            }
             onClick={() =>
               setEditOpen(
                 true
               )
             }
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:bg-neutral-50 disabled:text-slate-400 disabled:opacity-70"
           >
             <Edit3 className="h-4 w-4" />
 
@@ -1434,6 +1504,18 @@ export function OperationBuilderClient({
           </button>
         </div>
       </header>
+
+      {isInProgress ? (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          La operación está en curso. Los cambios actualizarán sus reservas activas automáticamente.
+        </div>
+      ) : null}
+
+      {!canEditOperation ? (
+        <div className="rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-sm text-slate-600">
+          La operación está cerrada y su composición quedó bloqueada como registro histórico.
+        </div>
+      ) : null}
 
       {message ? (
         <div
@@ -1504,6 +1586,9 @@ export function OperationBuilderClient({
                     item={
                       item
                     }
+                    editable={
+                      canEditOperation
+                    }
                     pendingKey={
                       pendingKey
                     }
@@ -1537,6 +1622,9 @@ export function OperationBuilderClient({
                     }
                     group={
                       group
+                    }
+                    editable={
+                      canEditOperation
                     }
                     groups={
                       operation.groups
@@ -1669,6 +1757,7 @@ export function OperationBuilderClient({
                             pack.description
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-pack-${pack.id}`
                           }
@@ -1713,6 +1802,7 @@ export function OperationBuilderClient({
                               : "Servicio"
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-catalog-${item.id}`
                           }
@@ -1750,6 +1840,7 @@ export function OperationBuilderClient({
                             "Recurso"
                           }
                           pending={
+                            !canEditOperation ||
                             pendingKey ===
                             `add-resource-${resource.id}`
                           }
@@ -2613,6 +2704,7 @@ function Info({
 
 function OperationGroupCard({
   group,
+  editable,
   groups,
   items,
   pendingKey,
@@ -2624,6 +2716,9 @@ function OperationGroupCard({
 }: {
   group:
     OperationGroupView;
+
+  editable:
+    boolean;
 
   groups:
     OperationGroupView[];
@@ -2742,6 +2837,7 @@ function OperationGroupCard({
               group.quantity
             }
             disabled={
+              !editable ||
               pendingKey ===
               `group-${group.id}`
             }
@@ -2758,6 +2854,7 @@ function OperationGroupCard({
           <button
             type="button"
             disabled={
+              !editable ||
               pendingKey ===
               `delete-group-${group.id}`
             }
@@ -2783,6 +2880,9 @@ function OperationGroupCard({
                 }
                 item={
                   item
+                }
+                editable={
+                  editable
                 }
                 pendingKey={
                   pendingKey
@@ -2820,6 +2920,9 @@ function OperationGroupCard({
                 <OperationGroupCard
                   group={
                     child
+                  }
+                  editable={
+                    editable
                   }
                   groups={
                     groups
@@ -2866,6 +2969,7 @@ function OperationGroupCard({
 
 function OperationItemRow({
   item,
+  editable,
   pendingKey,
   onEdit,
   onDelete,
@@ -2873,6 +2977,9 @@ function OperationItemRow({
 }: {
   item:
     OperationItemView;
+
+  editable:
+    boolean;
 
   pendingKey:
     string | null;
@@ -2928,6 +3035,7 @@ function OperationItemRow({
           item.quantity
         }
         disabled={
+          !editable ||
           pendingKey ===
           `item-${item.id}`
         }
@@ -2938,10 +3046,13 @@ function OperationItemRow({
 
       <button
         type="button"
+        disabled={
+          !editable
+        }
         onClick={
           onEdit
         }
-        className="rounded-lg p-2 text-slate-400 transition hover:bg-neutral-100 hover:text-slate-700"
+        className="rounded-lg p-2 text-slate-400 transition hover:bg-neutral-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
       >
         <Edit3 className="h-4 w-4" />
       </button>
@@ -2949,6 +3060,7 @@ function OperationItemRow({
       <button
         type="button"
         disabled={
+          !editable ||
           pendingKey ===
           `delete-item-${item.id}`
         }

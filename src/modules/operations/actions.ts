@@ -2,6 +2,7 @@ import {
   OperationOrigin,
   OperationStatus,
   OperationType,
+  Prisma,
 } from "@/generated/prisma/client";
 
 import { prisma } from "@/lib/prisma";
@@ -183,50 +184,68 @@ export async function updateOperation(
     input.startsAt,
     input.endsAt
   );
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
+    );
+
   if (input.clientId) {
     await assertClientBelongsToCompany(
       companyId,
       input.clientId
     );
   }
-  return prisma.operation.update({
-    where: {
-      id: operationId,
-    },
-    data: {
-      clientId:
-        input.clientId ??
-        null,
-      name:
-        input.name.trim(),
-      description:
-        normalizeOptionalText(
-          input.description
-        ),
-      type:
-        input.type as OperationType,
-      startsAt:
-        parseOptionalDate(
-          input.startsAt
-        ),
-      endsAt:
-        parseOptionalDate(
-          input.endsAt
-        ),
-      location:
-        normalizeOptionalText(
-          input.location
-        ),
-      internalNotes:
-        normalizeOptionalText(
-          input.internalNotes
-        ),
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      const operation =
+        await tx.operation.update({
+          where: {
+            id: operationId,
+          },
+          data: {
+            clientId:
+              input.clientId ??
+              null,
+            name:
+              input.name.trim(),
+            description:
+              normalizeOptionalText(
+                input.description
+              ),
+            type:
+              input.type as OperationType,
+            startsAt:
+              parseOptionalDate(
+                input.startsAt
+              ),
+            endsAt:
+              parseOptionalDate(
+                input.endsAt
+              ),
+            location:
+              normalizeOptionalText(
+                input.location
+              ),
+            internalNotes:
+              normalizeOptionalText(
+                input.internalNotes
+              ),
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return operation;
+    }
+  );
 }
 
 export async function updateOperationStatus(
@@ -524,57 +543,77 @@ export async function addCatalogItemToOperation(
   validatePositiveQuantity(
     input.quantity
   );
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  await assertGroupBelongsToOperation(
-    operationId,
-    input.groupId
-  );
-  const catalogItem =
-    await prisma.catalogItem.findFirst({
-      where: {
-        id:
-          input.catalogItemId,
-        companyId,
-        isActive:
-          true,
-      },
-    });
-  if (!catalogItem) {
-    throw new Error(
-      "El producto o servicio no existe o no pertenece a la empresa activa."
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
     );
-  }
-  return prisma.operationItem.create({
-    data: {
-      operationId,
-      groupId:
-        input.groupId ??
-        null,
-      sourceCatalogItemId:
-        catalogItem.id,
-      type:
-        catalogItem.type,
-      name:
-        catalogItem.name,
-      description:
-        catalogItem.description,
-      unit:
-        catalogItem.unit,
-      quantity:
-        input.quantity,
-      unitCost:
-        catalogItem.cost ??
-        0,
-      position:
-        await getNextItemPosition(
-          operationId,
-          input.groupId
-        ),
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      await assertGroupBelongsToOperation(
+        operationId,
+        input.groupId,
+        tx
+      );
+
+      const catalogItem =
+        await tx.catalogItem.findFirst({
+          where: {
+            id: input.catalogItemId,
+            companyId,
+            isActive: true,
+          },
+        });
+
+      if (!catalogItem) {
+        throw new Error(
+          "El producto o servicio no existe o no pertenece a la empresa activa."
+        );
+      }
+
+      const item =
+        await tx.operationItem.create({
+          data: {
+            operationId,
+            groupId:
+              input.groupId ??
+              null,
+            sourceCatalogItemId:
+              catalogItem.id,
+            type:
+              catalogItem.type,
+            name:
+              catalogItem.name,
+            description:
+              catalogItem.description,
+            unit:
+              catalogItem.unit,
+            quantity:
+              input.quantity,
+            unitCost:
+              catalogItem.cost ??
+              0,
+            position:
+              await getNextItemPosition(
+                operationId,
+                input.groupId,
+                tx
+              ),
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return item;
+    }
+  );
 }
 
 export async function addResourceToOperation(
@@ -585,57 +624,77 @@ export async function addResourceToOperation(
   validatePositiveQuantity(
     input.quantity
   );
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  await assertGroupBelongsToOperation(
-    operationId,
-    input.groupId
-  );
-  const resource =
-    await prisma.resource.findFirst({
-      where: {
-        id:
-          input.resourceId,
-        companyId,
-        isActive:
-          true,
-      },
-    });
-  if (!resource) {
-    throw new Error(
-      "El recurso no existe o no pertenece a la empresa activa."
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
     );
-  }
-  return prisma.operationItem.create({
-    data: {
-      operationId,
-      groupId:
-        input.groupId ??
-        null,
-      sourceResourceId:
-        resource.id,
-      type:
-        "RESOURCE",
-      name:
-        resource.name,
-      description:
-        resource.description,
-      unit:
-        resource.unit,
-      quantity:
-        input.quantity,
-      unitCost:
-        resource.cost ??
-        0,
-      position:
-        await getNextItemPosition(
-          operationId,
-          input.groupId
-        ),
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      await assertGroupBelongsToOperation(
+        operationId,
+        input.groupId,
+        tx
+      );
+
+      const resource =
+        await tx.resource.findFirst({
+          where: {
+            id: input.resourceId,
+            companyId,
+            isActive: true,
+          },
+        });
+
+      if (!resource) {
+        throw new Error(
+          "El recurso no existe o no pertenece a la empresa activa."
+        );
+      }
+
+      const item =
+        await tx.operationItem.create({
+          data: {
+            operationId,
+            groupId:
+              input.groupId ??
+              null,
+            sourceResourceId:
+              resource.id,
+            type:
+              "RESOURCE",
+            name:
+              resource.name,
+            description:
+              resource.description,
+            unit:
+              resource.unit,
+            quantity:
+              input.quantity,
+            unitCost:
+              resource.cost ??
+              0,
+            position:
+              await getNextItemPosition(
+                operationId,
+                input.groupId,
+                tx
+              ),
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return item;
+    }
+  );
 }
 
 export async function addPackToOperation(
@@ -646,28 +705,44 @@ export async function addPackToOperation(
   validatePositiveQuantity(
     input.quantity
   );
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  await assertGroupBelongsToOperation(
-    operationId,
-    input.parentGroupId
-  );
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
+    );
+
   return prisma.$transaction(
-    async (tx) =>
-      createPackOperationSnapshot({
+    async (tx) => {
+      await assertGroupBelongsToOperation(
+        operationId,
+        input.parentGroupId,
+        tx
+      );
+
+      const group =
+        await createPackOperationSnapshot({
+          tx,
+          companyId,
+          operationId,
+          packId:
+            input.packId,
+          quantity:
+            input.quantity,
+          parentGroupId:
+            input.parentGroupId ??
+            null,
+        });
+
+      await syncReservationsAfterEdit(
         tx,
         companyId,
         operationId,
-        packId:
-          input.packId,
-        quantity:
-          input.quantity,
-        parentGroupId:
-          input.parentGroupId ??
-          null,
-      })
+        editContext.confirmedAt
+      );
+
+      return group;
+    }
   );
 }
 
@@ -683,6 +758,7 @@ export async function updateOperationItem(
   validatePositiveQuantity(
     input.quantity
   );
+
   if (
     !Number.isFinite(
       input.unitCost
@@ -693,47 +769,64 @@ export async function updateOperationItem(
       "El costo unitario debe ser mayor o igual a cero."
     );
   }
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  const item =
-    await prisma.operationItem.findFirst({
-      where: {
-        id:
-          itemId,
-        operationId,
-      },
-    });
-  if (!item) {
-    throw new Error(
-      "El ítem no pertenece a la operación."
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
     );
-  }
-  return prisma.operationItem.update({
-    where: {
-      id:
-        itemId,
-    },
-    data: {
-      name:
-        input.name.trim(),
-      description:
-        normalizeOptionalText(
-          input.description
-        ),
-      unit:
-        normalizeOptionalText(
-          input.unit
-        ),
-      quantity:
-        input.quantity,
-      unitCost:
-        input.unitCost,
-      position:
-        input.position,
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      const item =
+        await tx.operationItem.findFirst({
+          where: {
+            id: itemId,
+            operationId,
+          },
+        });
+
+      if (!item) {
+        throw new Error(
+          "El ítem no pertenece a la operación."
+        );
+      }
+
+      const updatedItem =
+        await tx.operationItem.update({
+          where: {
+            id: itemId,
+          },
+          data: {
+            name:
+              input.name.trim(),
+            description:
+              normalizeOptionalText(
+                input.description
+              ),
+            unit:
+              normalizeOptionalText(
+                input.unit
+              ),
+            quantity:
+              input.quantity,
+            unitCost:
+              input.unitCost,
+            position:
+              input.position,
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return updatedItem;
+    }
+  );
 }
 
 export async function deleteOperationItem(
@@ -741,29 +834,45 @@ export async function deleteOperationItem(
   operationId: string,
   itemId: string
 ) {
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  const item =
-    await prisma.operationItem.findFirst({
-      where: {
-        id:
-          itemId,
-        operationId,
-      },
-    });
-  if (!item) {
-    throw new Error(
-      "El ítem no pertenece a la operación."
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
     );
-  }
-  return prisma.operationItem.delete({
-    where: {
-      id:
-        itemId,
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      const item =
+        await tx.operationItem.findFirst({
+          where: {
+            id: itemId,
+            operationId,
+          },
+        });
+
+      if (!item) {
+        throw new Error(
+          "El ítem no pertenece a la operación."
+        );
+      }
+
+      const deletedItem =
+        await tx.operationItem.delete({
+          where: {
+            id: itemId,
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return deletedItem;
+    }
+  );
 }
 
 export async function updateOperationGroup(
@@ -775,35 +884,52 @@ export async function updateOperationGroup(
   validatePositiveQuantity(
     input.quantity
   );
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  const group =
-    await prisma.operationGroup.findFirst({
-      where: {
-        id:
-          groupId,
-        operationId,
-      },
-    });
-  if (!group) {
-    throw new Error(
-      "El grupo no pertenece a la operación."
+
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
     );
-  }
-  return prisma.operationGroup.update({
-    where: {
-      id:
-        groupId,
-    },
-    data: {
-      quantity:
-        input.quantity,
-      position:
-        input.position,
-    },
-  });
+
+  return prisma.$transaction(
+    async (tx) => {
+      const group =
+        await tx.operationGroup.findFirst({
+          where: {
+            id: groupId,
+            operationId,
+          },
+        });
+
+      if (!group) {
+        throw new Error(
+          "El grupo no pertenece a la operación."
+        );
+      }
+
+      const updatedGroup =
+        await tx.operationGroup.update({
+          where: {
+            id: groupId,
+          },
+          data: {
+            quantity:
+              input.quantity,
+            position:
+              input.position,
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
+        operationId,
+        editContext.confirmedAt
+      );
+
+      return updatedGroup;
+    }
+  );
 }
 
 export async function deleteOperationGroup(
@@ -811,29 +937,112 @@ export async function deleteOperationGroup(
   operationId: string,
   groupId: string
 ) {
-  await assertOperationBelongsToCompany(
-    companyId,
-    operationId
-  );
-  const group =
-    await prisma.operationGroup.findFirst({
-      where: {
-        id:
-          groupId,
+  const editContext =
+    await getOperationEditContext(
+      companyId,
+      operationId
+    );
+
+  return prisma.$transaction(
+    async (tx) => {
+      const group =
+        await tx.operationGroup.findFirst({
+          where: {
+            id: groupId,
+            operationId,
+          },
+        });
+
+      if (!group) {
+        throw new Error(
+          "El grupo no pertenece a la operación."
+        );
+      }
+
+      const deletedGroup =
+        await tx.operationGroup.delete({
+          where: {
+            id: groupId,
+          },
+        });
+
+      await syncReservationsAfterEdit(
+        tx,
+        companyId,
         operationId,
+        editContext.confirmedAt
+      );
+
+      return deletedGroup;
+    }
+  );
+}
+
+async function getOperationEditContext(
+  companyId: string,
+  operationId: string
+) {
+  const operation =
+    await prisma.operation.findFirst({
+      where: {
+        id: operationId,
+        companyId,
+      },
+      select: {
+        id: true,
+        status: true,
+        confirmedAt: true,
       },
     });
-  if (!group) {
+
+  if (!operation) {
     throw new Error(
-      "El grupo no pertenece a la operación."
+      "La operación no existe o no pertenece a la empresa activa."
     );
   }
-  return prisma.operationGroup.delete({
-    where: {
-      id:
-        groupId,
-    },
-  });
+
+  if (
+    operation.status ===
+      OperationStatus.COMPLETED
+  ) {
+    throw new Error(
+      "Una operación completada no puede modificarse."
+    );
+  }
+
+  if (
+    operation.status ===
+      OperationStatus.CANCELLED
+  ) {
+    throw new Error(
+      "Una operación cancelada no puede modificarse."
+    );
+  }
+
+  return operation;
+}
+
+async function syncReservationsAfterEdit(
+  tx: Prisma.TransactionClient,
+  companyId: string,
+  operationId: string,
+  confirmedAt: Date | null
+) {
+  if (!confirmedAt) {
+    return;
+  }
+
+  const plan =
+    await buildOperationReservationPlan(
+      companyId,
+      operationId,
+      tx
+    );
+
+  await applyOperationReservationPlan(
+    tx,
+    plan
+  );
 }
 
 async function assertOperationBelongsToCompany(
@@ -882,13 +1091,17 @@ async function assertClientBelongsToCompany(
 
 async function assertGroupBelongsToOperation(
   operationId: string,
-  groupId?: string | null
+  groupId?: string | null,
+  tx?: Prisma.TransactionClient
 ) {
   if (!groupId) {
     return;
   }
+
+  const db = tx ?? prisma;
+
   const group =
-    await prisma.operationGroup.findFirst({
+    await db.operationGroup.findFirst({
       where: {
         id:
           groupId,
@@ -907,10 +1120,13 @@ async function assertGroupBelongsToOperation(
 
 async function getNextItemPosition(
   operationId: string,
-  groupId?: string | null
+  groupId?: string | null,
+  tx?: Prisma.TransactionClient
 ) {
+  const db = tx ?? prisma;
+
   const lastItem =
-    await prisma.operationItem.findFirst({
+    await db.operationItem.findFirst({
       where: {
         operationId,
         groupId:
@@ -976,10 +1192,10 @@ function validateDates(
   if (
     start &&
     end &&
-    end < start
+    end <= start
   ) {
     throw new Error(
-      "La fecha de fin no puede ser anterior a la fecha de inicio."
+      "La fecha de fin debe ser posterior a la fecha de inicio."
     );
   }
 }
