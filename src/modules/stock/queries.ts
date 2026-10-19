@@ -1,0 +1,175 @@
+import { prisma } from "@/lib/prisma";
+
+export type StockManagementStatus =
+  | "IN_STOCK"
+  | "LOW_STOCK"
+  | "OUT_OF_STOCK"
+  | "SHORTAGE";
+
+export async function getStockManagementItems(
+  companyId: string
+) {
+  const items = await prisma.catalogItem.findMany({
+    where: {
+      companyId,
+      type: "PRODUCT",
+      trackStock: true,
+    },
+    include: {
+      category: true,
+    },
+    orderBy: [
+      { isActive: "desc" },
+      { name: "asc" },
+    ],
+  });
+
+  if (items.length === 0) {
+    return [];
+  }
+
+  const itemIds = items.map((item) => item.id);
+
+  const [movementTotals, reservations] = await Promise.all([
+    prisma.stockMovement.groupBy({
+      by: ["catalogItemId"],
+      where: {
+        companyId,
+        catalogItemId: {
+          in: itemIds,
+        },
+      },
+      _sum: {
+        quantity: true,
+      },
+    }),
+
+    prisma.productReservation.findMany({
+      where: {
+        companyId,
+        catalogItemId: {
+          in: itemIds,
+        },
+        status: "RESERVED",
+      },
+      select: {
+        catalogItemId: true,
+        quantity: true,
+      },
+    }),
+  ]);
+
+  const physicalByItem = new Map<string, number>();
+
+  for (const movement of movementTotals) {
+    physicalByItem.set(
+      movement.catalogItemId,
+      Number(movement._sum.quantity ?? 0)
+    );
+  }
+
+  const reservedByItem = new Map<string, number>();
+
+  for (const reservation of reservations) {
+    const current =
+      reservedByItem.get(reservation.catalogItemId) ?? 0;
+
+    reservedByItem.set(
+      reservation.catalogItemId,
+      current + Number(reservation.quantity)
+    );
+  }
+
+  return items.map((item) => {
+    const physicalStock = physicalByItem.get(item.id) ?? 0;
+    const reserved = reservedByItem.get(item.id) ?? 0;
+    const available = physicalStock - reserved;
+    const minStock =
+      item.minStock === null ? null : Number(item.minStock);
+
+    let status: StockManagementStatus;
+
+    if (available < 0) {
+      status = "SHORTAGE";
+    } else if (available === 0) {
+      status = "OUT_OF_STOCK";
+    } else if (
+      minStock !== null &&
+      available <= minStock
+    ) {
+      status = "LOW_STOCK";
+    } else {
+      status = "IN_STOCK";
+    }
+
+    return {
+      id: item.id,
+      name: item.name,
+      description: item.description,
+      sku: item.sku,
+      unit: item.unit,
+      cost: item.cost === null ? null : Number(item.cost),
+      price: item.price === null ? null : Number(item.price),
+      minStock,
+      isActive: item.isActive,
+      category: item.category
+        ? {
+            id: item.category.id,
+            name: item.category.name,
+            slug: item.category.slug,
+          }
+        : null,
+      physicalStock,
+      reserved,
+      available,
+      missing: available < 0 ? Math.abs(available) : 0,
+      status,
+    };
+  });
+}
+
+export async function getStockItemMovements(
+  companyId: string,
+  itemId: string,
+  limit = 50
+) {
+  const item = await prisma.catalogItem.findFirst({
+    where: {
+      id: itemId,
+      companyId,
+      type: "PRODUCT",
+      trackStock: true,
+    },
+    select: {
+      id: true,
+      name: true,
+      unit: true,
+    },
+  });
+
+  if (!item) {
+    throw new Error("Stock item not found");
+  }
+
+  const movements = await prisma.stockMovement.findMany({
+    where: {
+      companyId,
+      catalogItemId: itemId,
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+    take: Math.min(Math.max(limit, 1), 200),
+  });
+
+  return {
+    item,
+    movements: movements.map((movement) => ({
+      id: movement.id,
+      type: movement.type,
+      quantity: Number(movement.quantity),
+      note: movement.note,
+      createdAt: movement.createdAt,
+    })),
+  };
+}
