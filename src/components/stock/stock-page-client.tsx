@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -75,11 +77,22 @@ const statusLabels: Record<StockStatus, string> = {
   SHORTAGE: "Faltante",
 };
 
+function isStockStatus(value: string | null): value is StockStatus {
+  return (
+    value === "IN_STOCK" ||
+    value === "LOW_STOCK" ||
+    value === "OUT_OF_STOCK" ||
+    value === "SHORTAGE"
+  );
+}
+
 export function StockPageClient({
   companyName,
   initialItems,
   categories,
 }: Props) {
+  const searchParams = useSearchParams();
+
   const [items, setItems] = useState(initialItems);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | StockStatus>("ALL");
@@ -89,6 +102,11 @@ export function StockPageClient({
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [movementItem, setMovementItem] = useState<StockItem | null>(null);
   const [historyItem, setHistoryItem] = useState<StockItem | null>(null);
+
+  useEffect(() => {
+    const status = searchParams.get("status");
+    setStatusFilter(isStockStatus(status) ? status : "ALL");
+  }, [searchParams]);
 
   const filteredItems = useMemo(() => {
     const normalized = search.trim().toLowerCase();
@@ -566,39 +584,19 @@ function HistoryDialog({ item, onClose }: { item: StockItem; onClose: () => void
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    setLoading(true);
-    setError(null);
-
+  if (!loaded) {
+    setLoaded(true);
     fetch(`/api/stock/items/${item.id}/movements?limit=100`, { cache: "no-store" })
       .then(async (response) => {
         const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || "No se pudieron obtener los movimientos.");
-        }
-
-        if (!cancelled) {
-          setMovements(data.movements as Movement[]);
-        }
+        if (!response.ok) throw new Error(data.error || "No se pudieron obtener los movimientos.");
+        setMovements(data.movements as Movement[]);
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Ocurrió un error inesperado.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [item.id]);
+      .catch((err) => setError(err instanceof Error ? err.message : "Ocurrió un error inesperado."))
+      .finally(() => setLoading(false));
+  }
 
   return (
     <Modal title={`Movimientos · ${item.name}`} onClose={onClose} wide>
