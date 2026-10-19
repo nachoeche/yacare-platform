@@ -10,7 +10,7 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, pres
 
 ## Estado actual
 
-**Versión actual: `v0.0.7`**
+**Versión actual: `v0.0.9`**
 
 El proyecto se encuentra en etapa de construcción del primer MVP funcional.
 
@@ -26,6 +26,8 @@ Packs
 Presupuestos
 ↓
 Operaciones
+↓
+Reservas y ejecución
 ```
 
 ---
@@ -60,14 +62,27 @@ Los productos pueden configurarse opcionalmente para controlar stock.
 
 ### Stock
 
+Actualmente Yacaré cuenta con la base transaccional de stock:
+
 - Registro de movimientos.
 - Ingresos.
 - Egresos.
 - Ajustes.
 - Stock inicial.
 - Historial de movimientos.
+- Reserva de productos desde Operaciones confirmadas.
+- Consumo automático mediante movimientos `OUT` al completar una Operación.
+- Cálculo de stock disponible considerando reservas activas.
 
-El módulo continuará evolucionando para integrarse con la ejecución de Operaciones.
+Para productos con control de stock:
+
+```text
+Stock físico
+- Reservado
+= Disponible
+```
+
+La siguiente evolución del módulo será una vista central de gestión de stock, orientada a edición rápida e inventario operativo.
 
 ---
 
@@ -113,9 +128,12 @@ Cada recurso puede tener:
 - Precio opcional.
 - Unidad.
 - Capacidad.
-- Cantidad disponible.
+- Cantidad total.
+- Política de liberación (`AUTO` o `MANUAL`).
 
 Un recurso puede representar costo interno sin necesariamente tener un precio comercial propio.
+
+La disponibilidad se calcula dinámicamente según las reservas que se superponen con la franja horaria de una Operación.
 
 ---
 
@@ -170,7 +188,7 @@ REJECTED
 CANCELLED
 ```
 
-Los presupuestos utilizan un modelo de **snapshot**.
+Los Presupuestos utilizan un modelo de **snapshot**.
 
 Cuando un producto, recurso o Pack se incorpora a un presupuesto, sus datos son copiados.
 
@@ -248,6 +266,8 @@ Completada
 
 Una operación también puede cancelarse.
 
+Los estados `COMPLETED` y `CANCELLED` se consideran terminales dentro del flujo operativo actual.
+
 #### Composición
 
 Una Operación puede contener:
@@ -285,13 +305,96 @@ Costo estimado
 
 Las cantidades consideran Packs y Subpacks de forma recursiva.
 
-Esto prepara la base para futuras funcionalidades como:
+Estas necesidades se utilizan para calcular disponibilidad y generar reservas.
 
-- Reserva de stock.
-- Movimientos automáticos.
-- Asignación de recursos.
-- Detección de conflictos.
-- Costos reales.
+#### Disponibilidad y reservas
+
+Antes de confirmar una Operación, Yacaré calcula la disponibilidad de productos y recursos.
+
+Para productos:
+
+```text
+Stock físico
+- Reservado
+= Disponible
+
+Necesario
+- Disponible
+= Faltante
+```
+
+Para recursos:
+
+```text
+Cantidad total
+- Reservado en la franja horaria
+= Disponible
+
+Necesario
+- Disponible
+= Faltante
+```
+
+Los faltantes no bloquean la confirmación. La reserva conserva la necesidad completa de la Operación para mantener visible lo que todavía debe resolverse.
+
+Cuando una Operación utiliza recursos, debe tener fecha y hora de inicio y fin para poder confirmarse.
+
+Las reservas de recursos consideran solapamiento horario. Dos franjas adyacentes, por ejemplo `18:00-20:00` y `20:00-23:00`, no se consideran superpuestas.
+
+#### Lifecycle operativo
+
+Al confirmar una Operación:
+
+```text
+DRAFT
+→ PLANNED
+→ reservas de productos y recursos
+```
+
+Al completar una Operación:
+
+```text
+Productos reservados
+→ CONSUMED
+→ StockMovement OUT
+
+Recursos AUTO
+→ RELEASED
+
+Recursos MANUAL
+→ PENDING_RELEASE
+→ RELEASED mediante liberación manual
+```
+
+Al cancelar una Operación:
+
+```text
+Reservas activas
+→ CANCELLED
+```
+
+#### Resincronización de reservas
+
+Las Operaciones confirmadas pueden seguir siendo modificadas mientras estén en:
+
+```text
+PLANNED
+IN_PREPARATION
+IN_PROGRESS
+```
+
+Cuando cambia su composición o planificación, Yacaré resincroniza automáticamente las reservas.
+
+Esto incluye:
+
+- Cambio de cantidades.
+- Alta o baja de productos.
+- Alta o baja de recursos.
+- Alta o baja de Packs.
+- Cambio de cantidades de Packs.
+- Cambio de fechas y horarios.
+
+Las Operaciones `COMPLETED` y `CANCELLED` quedan bloqueadas para edición operativa.
 
 #### Vista operativa
 
@@ -485,30 +588,37 @@ Aceptación
 ↓
 Operación
 ↓
-Vista de necesidades
+Vista de necesidades y disponibilidad
 ↓
 Confirmación
 ↓
-Hoja operativa / PDF
+Reservas
+↓
+Ejecución
+↓
+Completada / Cancelada
+↓
+Consumo de stock / liberación de recursos
 ```
 
 ---
 
 ## Próximos pasos
 
-Las siguientes etapas del proyecto apuntan a conectar Operaciones con la ejecución real.
+La siguiente etapa prioritaria es completar la experiencia visual del primer MVP.
 
 Entre las funcionalidades previstas se encuentran:
 
-- Reserva y consumo de stock.
-- Movimientos de stock desde Operaciones.
-- Asignación de recursos.
-- Control de disponibilidad.
-- Costos reales.
+- Vista central de Stock tipo planilla.
+- Edición inline para gestión rápida del inventario.
+- Ajustes de stock con trazabilidad mediante movimientos.
+- Búsqueda y filtros de stock.
+- Mejoras generales de UX y consistencia visual.
+- Datos de demostración y recorrido final del producto.
 - Configuración de empresa.
-- Reportes iniciales.
-- Mejoras generales de UX.
-- Validaciones y estabilización.
+- Costos reales.
+- Asignación concreta de personas o recursos individuales.
+- Reportes, en una etapa posterior.
 
 ---
 
