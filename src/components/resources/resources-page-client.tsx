@@ -232,10 +232,10 @@ export function ResourcesPageClient({
           </div>
 
           <p className="text-sm text-neutral-500">
-            {
-              filteredResources.length
-            }{" "}
-            recursos
+            {filteredResources.length}{" "}
+            {filteredResources.length === 1
+              ? "recurso"
+              : "recursos"}
           </p>
         </div>
 
@@ -247,16 +247,37 @@ export function ResourcesPageClient({
             </div>
 
             <h2 className="mt-4 font-semibold text-slate-900">
-              No encontramos recursos
+              {resources.length === 0
+                ? "Todavía no hay recursos"
+                : "No encontramos recursos"}
             </h2>
 
             <p className="mt-1 max-w-md text-sm text-neutral-500">
-              Creá recursos como
-              personal, vehículos,
-              equipamiento o espacios
-              para utilizarlos luego en
-              presupuestos y operaciones.
+              {resources.length === 0
+                ? "Creá el primer recurso para empezar a planificar presupuestos y operaciones."
+                : "Probá con otra búsqueda o limpiá el texto ingresado."}
             </p>
+
+            <div className="mt-5 flex flex-wrap justify-center gap-3">
+              {resources.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setCreateDialogOpen(true)}
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+                >
+                  <Plus size={17} />
+                  Nuevo recurso
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  className="h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-50"
+                >
+                  Limpiar búsqueda
+                </button>
+              )}
+            </div>
           </div>
         ) : (
           <>
