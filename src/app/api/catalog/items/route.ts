@@ -32,6 +32,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      body.minStock !== undefined &&
+      body.minStock !== "" &&
+      Number(body.minStock) < 0
+    ) {
+      return Response.json(
+        { error: "El stock mínimo no puede ser negativo." },
+        { status: 400 }
+      );
+    }
+
     const item = await createCatalogItem({
       companyId: company.id,
       categoryId: body.categoryId,
@@ -57,6 +68,11 @@ export async function POST(request: Request) {
         body.initialStock !== undefined &&
         body.initialStock !== ""
           ? Number(body.initialStock)
+          : undefined,
+
+      minStock:
+        body.minStock !== undefined && body.minStock !== ""
+          ? Number(body.minStock)
           : undefined,
     });
 

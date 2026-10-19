@@ -33,6 +33,7 @@ type CatalogItem = {
   unit: string | null;
   cost: string | number | null;
   price: string | number | null;
+  minStock: string | number | null;
   currentStock: string | number;
   isActive: boolean;
   trackStock: boolean;
@@ -356,7 +357,7 @@ export function CatalogPageClient({
                           onClick={() =>
                             setEditingItem(item)
                           }
-                          title="Editar"
+                          title="Editar ítem"
                           className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
                         >
                           <Edit3 size={16} />
@@ -369,8 +370,8 @@ export function CatalogPageClient({
                           }
                           title={
                             item.isActive
-                              ? "Desactivar"
-                              : "Activar"
+                              ? "Desactivar ítem"
+                              : "Activar ítem"
                           }
                           className={`flex h-9 w-9 items-center justify-center rounded-lg border transition ${
                             item.isActive

@@ -54,6 +54,7 @@ type CreateCatalogItemInput = {
   price?: number;
   trackStock?: boolean;
   initialStock?: number;
+  minStock?: number;
 };
 
 export async function createCatalogItem(
@@ -76,6 +77,7 @@ export async function createCatalogItem(
         unit: input.unit || null,
         cost: input.cost,
         price: input.price,
+        minStock: trackStock ? input.minStock ?? null : null,
         trackStock,
         isActive: true,
       },
@@ -114,6 +116,7 @@ type UpdateCatalogItemInput = {
   cost?: number;
   price?: number;
   trackStock?: boolean;
+  minStock?: number;
   isActive?: boolean;
 };
 
@@ -134,6 +137,10 @@ export async function updateCatalogItem(
       unit: input.unit || null,
       cost: input.cost,
       price: input.price,
+      minStock:
+        input.type === "PRODUCT" && (input.trackStock ?? false)
+          ? input.minStock ?? null
+          : null,
       trackStock:
         input.type === "SERVICE"
           ? false

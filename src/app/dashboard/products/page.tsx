@@ -17,6 +17,7 @@ export default async function ProductsPage() {
     ...item,
     cost: item.cost?.toString() ?? null,
     price: item.price?.toString() ?? null,
+    minStock: item.minStock?.toString() ?? null,
     currentStock: item.currentStock.toString(),
   }));
 
