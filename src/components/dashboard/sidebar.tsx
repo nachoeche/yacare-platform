@@ -13,7 +13,6 @@ import {
   Settings,
   Users,
   Warehouse,
-  BarChart3,
   Sprout,
   Wrench,
 } from "lucide-react";
@@ -58,11 +57,6 @@ const navigation = [
     name: "Operaciones",
     href: "/dashboard/operations",
     icon: ClipboardCheck,
-  },
-  {
-    name: "Reportes",
-    href: "/dashboard/reports",
-    icon: BarChart3,
   },
 ];
 
@@ -157,7 +151,7 @@ export function Sidebar() {
       </div>
 
       <p className="px-6 pb-5 text-[11px] text-emerald-100/40">
-        Yacaré v0.0.1
+        Yacaré v0.0.10
       </p>
     </aside>
   );
