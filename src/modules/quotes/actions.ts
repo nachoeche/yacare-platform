@@ -198,6 +198,53 @@ export async function updateQuoteStatus(
   });
 }
 
+export async function deleteDraftQuote(
+  companyId: string,
+  quoteId: string
+) {
+  const quote =
+    await prisma.quote.findFirst({
+      where: {
+        id: quoteId,
+        companyId,
+      },
+
+      select: {
+        id: true,
+        status: true,
+        _count: {
+          select: {
+            operations: true,
+          },
+        },
+      },
+    });
+
+  if (!quote) {
+    throw new Error(
+      "Presupuesto no encontrado."
+    );
+  }
+
+  if (quote.status !== "DRAFT") {
+    throw new Error(
+      "Solo se pueden eliminar presupuestos en borrador."
+    );
+  }
+
+  if (quote._count.operations > 0) {
+    throw new Error(
+      "No se puede eliminar un presupuesto vinculado a una operación."
+    );
+  }
+
+  await prisma.quote.delete({
+    where: {
+      id: quoteId,
+    },
+  });
+}
+
 export async function addCatalogItemToQuote(
   input: AddQuoteCatalogItemInput
 ) {

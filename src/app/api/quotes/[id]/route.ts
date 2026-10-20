@@ -3,6 +3,7 @@ import {
 } from "@/modules/companies/get-active-company";
 
 import {
+  deleteDraftQuote,
   updateQuote,
   updateQuoteStatus,
 } from "@/modules/quotes/actions";
@@ -381,6 +382,45 @@ export async function PATCH(
       error instanceof Error
         ? error.message
         : "No se pudo cambiar el estado del presupuesto.";
+
+    return Response.json(
+      {
+        error: message,
+      },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } =
+      await context.params;
+
+    const { company } =
+      await getActiveCompany();
+
+    await deleteDraftQuote(
+      company.id,
+      id
+    );
+
+    return Response.json({
+      success: true,
+    });
+  } catch (error) {
+    console.error(
+      "Error deleting quote:",
+      error
+    );
+
+    const message =
+      error instanceof Error
+        ? error.message
+        : "No se pudo eliminar el presupuesto.";
 
     return Response.json(
       {
