@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -1311,8 +1313,12 @@ function Modal({
   children: React.ReactNode;
   wide?: boolean;
 }) {
+  const { handleBackdropMouseDown } = useModalDismiss({
+    onClose,
+  });
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleBackdropMouseDown}>
       <div
         className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white shadow-xl ${
           wide

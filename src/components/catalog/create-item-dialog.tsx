@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PackageOpen, X } from "lucide-react";
@@ -37,6 +39,12 @@ export function CreateItemDialog({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: onClose,
+    disabled: loading,
+  });
 
   if (!open) {
     return null;
@@ -100,7 +108,7 @@ export function CreateItemDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" onMouseDown={handleBackdropMouseDown}>
       <div className="max-h-[92dvh] w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-neutral-100 px-6 py-5">
           <div>

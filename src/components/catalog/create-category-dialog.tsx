@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -18,6 +20,12 @@ export function CreateCategoryDialog({
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: onClose,
+    disabled: loading,
+  });
 
   if (!open) {
     return null;
@@ -56,7 +64,7 @@ export function CreateCategoryDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" onMouseDown={handleBackdropMouseDown}>
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-center justify-between">
           <div>

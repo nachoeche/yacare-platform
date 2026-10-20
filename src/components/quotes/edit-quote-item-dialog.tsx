@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -50,6 +52,12 @@ export function EditQuoteItemDialog({
 
     setError(null);
   }, [open, item]);
+
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: handleClose,
+    disabled: saving,
+  });
 
   if (!open || !item) {
     return null;
@@ -160,7 +168,7 @@ export function EditQuoteItemDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleBackdropMouseDown}>
       <div className="w-full max-w-xl rounded-2xl border border-neutral-200 bg-white shadow-xl">
         <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-5">
           <div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Boxes, X } from "lucide-react";
@@ -75,6 +77,12 @@ export function EditItemDialog({
     setCurrentStock(item.currentStock);
   }, [item]);
 
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: onClose,
+    disabled: loading || showStockDialog,
+  });
+
   if (!open || !item) {
     return null;
   }
@@ -123,7 +131,7 @@ export function EditItemDialog({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" onMouseDown={handleBackdropMouseDown}>
         <div className="max-h-[92dvh] w-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-2xl">
           <div className="flex items-start justify-between border-b border-neutral-100 px-6 py-5">
             <div>

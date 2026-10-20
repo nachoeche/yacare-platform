@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import Link from "next/link";
 
 import {
@@ -210,6 +212,13 @@ export function OperationsClient({
     pending,
     setPending,
   ] = useState(false);
+
+  const { handleBackdropMouseDown: handleCreateBackdropMouseDown } =
+    useModalDismiss({
+      open: createOpen,
+      onClose: () => setCreateOpen(false),
+      disabled: pending,
+    });
 
   const [
     error,
@@ -725,7 +734,7 @@ export function OperationsClient({
       )}
 
       {createOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleCreateBackdropMouseDown}>
           <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="border-b border-neutral-200 px-6 py-5">
               <h2 className="text-lg font-semibold text-slate-950">

@@ -79,14 +79,20 @@ export function Sidebar() {
   return (
     <aside className="hidden h-full w-[250px] shrink-0 flex-col overflow-hidden bg-[#063b30] text-white lg:flex">
       <div className="px-6 pb-6 pt-7">
-        <Image
-          src="/images/yacare-logo.png"
-          alt="Yacaré"
-          width={170}
-          height={60}
-          priority
-          className="h-auto w-36"
-        />
+        <Link
+          href="/dashboard"
+          aria-label="Ir al inicio de Yacaré"
+          className="inline-block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-300/60"
+        >
+          <Image
+            src="/images/yacare-logo.png"
+            alt="Yacaré"
+            width={170}
+            height={60}
+            priority
+            className="h-auto w-36 transition hover:opacity-90"
+          />
+        </Link>
 
         <p className="mt-2 pl-1 text-xs text-emerald-100/60">
           Tu negocio, en equilibrio.
@@ -151,7 +157,7 @@ export function Sidebar() {
       </div>
 
       <p className="px-6 pb-5 text-[11px] text-emerald-100/40">
-        Yacaré v0.0.10
+        Yacaré v0.1.0
       </p>
     </aside>
   );

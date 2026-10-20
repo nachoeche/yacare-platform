@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import {
   FormEvent,
   useMemo,
@@ -341,6 +343,12 @@ export function CreatePackDialog({
     resources.length +
     childPacks.length;
 
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: handleClose,
+    disabled: saving,
+  });
+
   if (!open) {
     return null;
   }
@@ -527,7 +535,7 @@ export function CreatePackDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 md:p-5">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-3 md:p-5" onMouseDown={handleBackdropMouseDown}>
       <form
         onSubmit={handleSubmit}
         className="flex max-h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-2xl"
