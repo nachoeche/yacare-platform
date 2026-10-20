@@ -73,6 +73,18 @@ export default async function PacksPage() {
 
           updatedAt:
             pack.updatedAt.toISOString(),
+
+          canDelete:
+            pack._count.quoteGroups === 0 &&
+            pack._count.parentPacks === 0 &&
+            pack._count.operationGroups === 0,
+
+          deleteBlockedReason:
+            pack._count.quoteGroups > 0 ||
+            pack._count.parentPacks > 0 ||
+            pack._count.operationGroups > 0
+              ? "Este pack ya fue utilizado por otro pack, un presupuesto o una operación."
+              : null,
         };
       })
     );

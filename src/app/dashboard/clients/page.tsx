@@ -32,6 +32,12 @@ export default async function ClientsPage() {
         client.createdAt.toISOString(),
       updatedAt:
         client.updatedAt.toISOString(),
+      canDelete:
+        client._count.quotes === 0 && client._count.operations === 0,
+      deleteBlockedReason:
+        client._count.quotes > 0 || client._count.operations > 0
+          ? "Este cliente ya tiene historial en presupuestos u operaciones."
+          : null,
     }));
 
   return (

@@ -429,3 +429,40 @@ export async function importCatalogItems(
     };
   });
 }
+
+export async function deleteCatalogItem(
+  companyId: string,
+  itemId: string
+) {
+  const item = await prisma.catalogItem.findFirst({
+    where: { id: itemId, companyId },
+    select: {
+      id: true,
+      _count: {
+        select: {
+          stockMovements: true,
+          packItems: true,
+          quoteItems: true,
+          operationItems: true,
+          productReservations: true,
+        },
+      },
+    },
+  });
+
+  if (!item) {
+    throw new Error("Ítem no encontrado.");
+  }
+
+  const used = Object.values(item._count).some((count) => count > 0);
+
+  if (used) {
+    throw new Error(
+      "No se puede eliminar este ítem porque posee movimientos de stock o ya fue utilizado en packs, presupuestos u operaciones. Podés desactivarlo para conservar el historial."
+    );
+  }
+
+  return prisma.catalogItem.delete({
+    where: { id: itemId, companyId },
+  });
+}

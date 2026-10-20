@@ -1,4 +1,5 @@
 import {
+  deleteCatalogItem,
   toggleCatalogItemStatus,
   updateCatalogItem,
 } from "@/modules/catalog/actions";
@@ -109,6 +110,26 @@ export async function PATCH(
     return Response.json(
       { error: "No se pudo actualizar el estado." },
       { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { company } = await getActiveCompany();
+    const { id } = await context.params;
+
+    await deleteCatalogItem(company.id, id);
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting catalog item:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el ítem." },
+      { status: 409 }
     );
   }
 }

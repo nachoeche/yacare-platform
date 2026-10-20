@@ -2,9 +2,11 @@
 
 import {
   Edit3,
+  Upload,
   Plus,
   Power,
   Search,
+  Trash2,
   Wrench,
 } from "lucide-react";
 
@@ -17,6 +19,8 @@ import {
   useRouter,
 } from "next/navigation";
 
+import Link from "next/link";
+
 import type {
   ResourceView,
 } from "./types";
@@ -28,6 +32,8 @@ import {
 import {
   EditResourceDialog,
 } from "./edit-resource-dialog";
+
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 type Props = {
   companyName: string;
@@ -78,6 +84,10 @@ export function ResourcesPageClient({
   ] = useState<ResourceView | null>(
     null
   );
+
+  const [deleteTarget, setDeleteTarget] = useState<ResourceView | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredResources =
     useMemo(() => {
@@ -184,6 +194,24 @@ export function ResourcesPageClient({
     }
   }
 
+  async function handleDeleteResource() {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/resources/${deleteTarget.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar el recurso.");
+      setDeleteTarget(null);
+      setStatusMessage({ type: "success", text: "Recurso eliminado definitivamente." });
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el recurso.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1400px]">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -198,17 +226,26 @@ export function ResourcesPageClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            setCreateDialogOpen(true)
-          }
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800 sm:w-auto"
-        >
-          <Plus size={18} />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <Link
+            href="/dashboard/resources/import"
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 sm:w-auto"
+          >
+            <Upload size={18} />
+            Importar archivo
+          </Link>
 
-          Nuevo recurso
-        </button>
+          <button
+            type="button"
+            onClick={() =>
+              setCreateDialogOpen(true)
+            }
+            className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800 sm:w-auto"
+          >
+            <Plus size={18} />
+            Nuevo recurso
+          </button>
+        </div>
       </div>
 
       <div className="mt-7 rounded-2xl border border-neutral-200 bg-white shadow-sm">
@@ -477,6 +514,20 @@ export function ResourcesPageClient({
                                 }
                               />
                             </button>
+
+                            <button
+                              type="button"
+                              title={resource.canDelete ? "Eliminar recurso" : resource.deleteBlockedReason ?? "Este recurso no se puede eliminar"}
+                              onClick={() => {
+                                if (!resource.canDelete) return;
+                                setDeleteError(null);
+                                setDeleteTarget(resource);
+                              }}
+                              disabled={!resource.canDelete || deletingId === resource.id}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-25"
+                            >
+                              <Trash2 size={17} />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -513,6 +564,16 @@ export function ResourcesPageClient({
             null
           )
         }
+      />
+
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        title="Eliminar recurso"
+        description={deleteTarget ? `Esta acción eliminará definitivamente “${deleteTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingId) { setDeleteTarget(null); setDeleteError(null); } }}
+        onConfirm={handleDeleteResource}
       />
 
       {resourcePendingStatusChange && (

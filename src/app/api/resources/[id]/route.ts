@@ -3,6 +3,7 @@ import {
 } from "@/modules/companies/get-active-company";
 
 import {
+  deleteResource,
   toggleResourceStatus,
   updateResource,
 } from "@/modules/resources/actions";
@@ -399,6 +400,26 @@ export async function PATCH(
       {
         status: 500,
       }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+    const { company } = await getActiveCompany();
+
+    await deleteResource(company.id, id);
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting resource:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el recurso." },
+      { status: 409 }
     );
   }
 }

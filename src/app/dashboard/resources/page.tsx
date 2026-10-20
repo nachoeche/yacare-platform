@@ -61,6 +61,14 @@ export default async function ResourcesPage() {
 
       updatedAt:
         resource.updatedAt.toISOString(),
+
+      canDelete:
+        Object.values(resource._count).every((count) => count === 0),
+
+      deleteBlockedReason:
+        Object.values(resource._count).some((count) => count > 0)
+          ? "Este recurso ya fue utilizado en packs, presupuestos, operaciones o reservas."
+          : null,
     }));
 
   return (

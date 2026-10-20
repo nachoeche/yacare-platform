@@ -11,12 +11,15 @@ import {
   Power,
   Search,
   Tags,
+  Trash2,
   Upload,
 } from "lucide-react";
 
 import { CreateCategoryDialog } from "./create-category-dialog";
 import { CreateItemDialog } from "./create-item-dialog";
 import { EditItemDialog } from "./edit-item-dialog";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
+import { useRouter } from "next/navigation";
 
 type Category = {
   id: string;
@@ -38,6 +41,8 @@ type CatalogItem = {
   isActive: boolean;
   trackStock: boolean;
   category: Category | null;
+  canDelete: boolean;
+  deleteBlockedReason: string | null;
 };
 
 type Props = {
@@ -51,6 +56,7 @@ export function CatalogPageClient({
   initialItems,
   categories,
 }: Props) {
+  const router = useRouter();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
@@ -60,6 +66,10 @@ export function CatalogPageClient({
 
   const [editingItem, setEditingItem] =
     useState<CatalogItem | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<CatalogItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredItems = useMemo(() => {
     return initialItems.filter((item) => {
@@ -105,6 +115,23 @@ export function CatalogPageClient({
     }
 
     window.location.reload();
+  }
+
+  async function deleteItem() {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/catalog/items/${deleteTarget.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar el ítem.");
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el ítem.");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   return (
@@ -381,6 +408,20 @@ export function CatalogPageClient({
                         >
                           <Power size={16} />
                         </button>
+
+                        <button
+                          type="button"
+                          title={item.canDelete ? "Eliminar ítem" : item.deleteBlockedReason ?? "Este ítem no se puede eliminar"}
+                          onClick={() => {
+                            if (!item.canDelete) return;
+                            setDeleteError(null);
+                            setDeleteTarget(item);
+                          }}
+                          disabled={!item.canDelete || deletingId === item.id}
+                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-neutral-200 text-neutral-400 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-25"
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -390,6 +431,16 @@ export function CatalogPageClient({
           </div>
         )}
       </div>
+
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        title="Eliminar ítem"
+        description={deleteTarget ? `Esta acción eliminará definitivamente “${deleteTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingId) { setDeleteTarget(null); setDeleteError(null); } }}
+        onConfirm={deleteItem}
+      />
 
       <CreateCategoryDialog
         open={showCategoryDialog}

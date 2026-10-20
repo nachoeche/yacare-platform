@@ -1,6 +1,7 @@
 "use client";
 
 import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 import Link from "next/link";
 
@@ -20,6 +21,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Trash2,
   UserRound,
 } from "lucide-react";
 
@@ -87,6 +89,11 @@ type OperationListItem = {
   createdAt:
     | Date
     | string;
+
+  confirmedAt:
+    | Date
+    | string
+    | null;
 
   client: {
     id: string;
@@ -202,6 +209,11 @@ export function OperationsClient({
     createOpen,
     setCreateOpen,
   ] = useState(false);
+
+
+  const [deleteTarget, setDeleteTarget] = useState<OperationListItem | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [mode, setMode] =
     useState<CreateMode>(
@@ -328,6 +340,32 @@ export function OperationsClient({
       typeFilter,
       operations,
     ]);
+
+
+  async function handleDeleteOperation() {
+    if (!deleteTarget) return;
+
+    setDeletingId(deleteTarget.id);
+    setDeleteError(null);
+
+    try {
+      const response = await fetch(`/api/operations/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "No se pudo eliminar la operación.");
+      }
+
+      setDeleteTarget(null);
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar la operación.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
 
   function resetForm() {
     setMode("MANUAL");
@@ -674,9 +712,28 @@ export function OperationsClient({
                     </div>
                   </div>
 
-                  <span className="text-sm font-medium text-emerald-800 opacity-0 transition group-hover:opacity-100">
-                    Abrir
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {operation.status === "DRAFT" && operation.confirmedAt === null ? (
+                      <button
+                        type="button"
+                        title="Eliminar borrador"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setDeleteError(null);
+                          setDeleteTarget(operation);
+                        }}
+                        onKeyDown={(event) => event.stopPropagation()}
+                        disabled={deletingId === operation.id}
+                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                    ) : null}
+
+                    <span className="text-sm font-medium text-emerald-800 opacity-0 transition group-hover:opacity-100">
+                      Abrir
+                    </span>
+                  </div>
                 </div>
 
                 <div className="mt-5 grid gap-3 text-sm text-slate-600 md:grid-cols-2">
@@ -732,6 +789,16 @@ export function OperationsClient({
           )}
         </div>
       )}
+
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        title="Eliminar operación"
+        description={deleteTarget ? `Esta acción eliminará definitivamente el borrador “${deleteTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingId) { setDeleteTarget(null); setDeleteError(null); } }}
+        onConfirm={handleDeleteOperation}
+      />
 
       {createOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleCreateBackdropMouseDown}>

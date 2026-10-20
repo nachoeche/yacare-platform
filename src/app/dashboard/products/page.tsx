@@ -19,6 +19,10 @@ export default async function ProductsPage() {
     price: item.price?.toString() ?? null,
     minStock: item.minStock?.toString() ?? null,
     currentStock: item.currentStock.toString(),
+    canDelete: Object.values(item._count).every((count) => count === 0),
+    deleteBlockedReason: Object.values(item._count).some((count) => count > 0)
+      ? "Este ítem posee movimientos o ya fue utilizado en packs, presupuestos u operaciones."
+      : null,
   }));
 
   return (

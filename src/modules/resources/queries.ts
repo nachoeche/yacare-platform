@@ -7,6 +7,16 @@ export async function getResources(
     where: {
       companyId,
     },
+    include: {
+      _count: {
+        select: {
+          packResources: true,
+          quoteItems: true,
+          operationItems: true,
+          resourceReservations: true,
+        },
+      },
+    },
     orderBy: {
       name: "asc",
     },

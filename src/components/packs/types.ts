@@ -17,6 +17,8 @@ export type PackView = {
 
   createdAt: string;
   updatedAt: string;
+  canDelete: boolean;
+  deleteBlockedReason: string | null;
 };
 
 export type PackCatalogOption = {

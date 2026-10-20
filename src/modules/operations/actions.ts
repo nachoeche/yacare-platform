@@ -1233,3 +1233,41 @@ function normalizeOptionalText(
     ? normalized
     : null;
 }
+export async function deleteDraftOperation(
+  companyId: string,
+  operationId: string
+) {
+  const operation = await prisma.operation.findFirst({
+    where: { id: operationId, companyId },
+    select: {
+      id: true,
+      status: true,
+      confirmedAt: true,
+      _count: {
+        select: {
+          productReservations: true,
+          resourceReservations: true,
+        },
+      },
+    },
+  });
+
+  if (!operation) {
+    throw new Error("Operación no encontrada.");
+  }
+
+  if (
+    operation.status !== OperationStatus.DRAFT ||
+    operation.confirmedAt !== null ||
+    operation._count.productReservations > 0 ||
+    operation._count.resourceReservations > 0
+  ) {
+    throw new Error(
+      "Solo se pueden eliminar operaciones en borrador que nunca fueron confirmadas. Las operaciones con historial deben conservarse."
+    );
+  }
+
+  return prisma.operation.delete({
+    where: { id: operationId, companyId },
+  });
+}

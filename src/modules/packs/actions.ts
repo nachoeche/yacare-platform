@@ -809,3 +809,37 @@ function normalizeChildPacks(
     })
   );
 }
+export async function deletePack(
+  companyId: string,
+  packId: string
+) {
+  const pack = await prisma.pack.findFirst({
+    where: { id: packId, companyId },
+    select: {
+      id: true,
+      _count: {
+        select: {
+          quoteGroups: true,
+          parentPacks: true,
+          operationGroups: true,
+        },
+      },
+    },
+  });
+
+  if (!pack) {
+    throw new Error("Pack no encontrado.");
+  }
+
+  const used = Object.values(pack._count).some((count) => count > 0);
+
+  if (used) {
+    throw new Error(
+      "No se puede eliminar este pack porque ya fue utilizado por otro pack, un presupuesto o una operación. Podés desactivarlo para conservar el historial."
+    );
+  }
+
+  return prisma.pack.delete({
+    where: { id: packId, companyId },
+  });
+}

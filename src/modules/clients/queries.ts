@@ -7,6 +7,11 @@ export async function getClients(
     where: {
       companyId,
     },
+    include: {
+      _count: {
+        select: { quotes: true, operations: true },
+      },
+    },
     orderBy: {
       name: "asc",
     },

@@ -1,6 +1,7 @@
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 
 import {
+  deleteClient,
   toggleClientStatus,
   updateClient,
 } from "@/modules/clients/actions";
@@ -224,6 +225,26 @@ export async function PATCH(
           "No se pudo cambiar el estado del cliente.",
       },
       { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+    const { company } = await getActiveCompany();
+
+    await deleteClient(company.id, id);
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting client:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el cliente." },
+      { status: 409 }
     );
   }
 }

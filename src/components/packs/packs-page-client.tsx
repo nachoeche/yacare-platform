@@ -7,6 +7,7 @@ import {
   Plus,
   Power,
   Search,
+  Trash2,
 } from "lucide-react";
 
 import {
@@ -25,6 +26,8 @@ import {
 import {
   EditPackDialog,
 } from "./edit-pack-dialog";
+
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 import type {
   PackBuilderOptions,
@@ -80,6 +83,10 @@ export function PacksPageClient({
   ] = useState<PackView | null>(
     null
   );
+
+  const [deleteTarget, setDeleteTarget] = useState<PackView | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredPacks =
     useMemo(() => {
@@ -171,6 +178,24 @@ export function PacksPageClient({
       setChangingStatusId(
         null
       );
+    }
+  }
+
+  async function handleDeletePack() {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/packs/${deleteTarget.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar el pack.");
+      setDeleteTarget(null);
+      setStatusMessage({ type: "success", text: "Pack eliminado definitivamente." });
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el pack.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -469,6 +494,20 @@ export function PacksPageClient({
                                 }
                               />
                             </button>
+
+                            <button
+                              type="button"
+                              title={pack.canDelete ? "Eliminar pack" : pack.deleteBlockedReason ?? "Este pack no se puede eliminar"}
+                              onClick={() => {
+                                if (!pack.canDelete) return;
+                                setDeleteError(null);
+                                setDeleteTarget(pack);
+                              }}
+                              disabled={!pack.canDelete || deletingId === pack.id}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-25"
+                            >
+                              <Trash2 size={17} />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -510,6 +549,16 @@ export function PacksPageClient({
             null
           )
         }
+      />
+
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        title="Eliminar pack"
+        description={deleteTarget ? `Esta acción eliminará definitivamente “${deleteTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingId) { setDeleteTarget(null); setDeleteError(null); } }}
+        onConfirm={handleDeletePack}
       />
 
       {packPendingStatusChange && (
