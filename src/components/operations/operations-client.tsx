@@ -17,6 +17,7 @@ import {
   MapPin,
   Plus,
   Search,
+  SlidersHorizontal,
   UserRound,
 } from "lucide-react";
 
@@ -189,6 +190,12 @@ export function OperationsClient({
   const [search, setSearch] =
     useState("");
 
+  const [statusFilter, setStatusFilter] =
+    useState<"ALL" | OperationStatus>("ALL");
+
+  const [typeFilter, setTypeFilter] =
+    useState<"ALL" | OperationType>("ALL");
+
   const [
     createOpen,
     setCreateOpen,
@@ -266,36 +273,50 @@ export function OperationsClient({
           .trim()
           .toLowerCase();
 
-      if (!term) {
-        return operations;
-      }
-
       return operations.filter(
         (operation) => {
-          return [
-            operation.name,
-            operation.client
-              ?.name,
-            operation.location,
-            operation.quote
-              ?.title,
-            typeLabels[
-              operation.type
-            ],
-            statusLabels[
-              operation.status
-            ],
-          ]
-            .filter(Boolean)
-            .some((value) =>
-              String(value)
-                .toLowerCase()
-                .includes(term)
-            );
+          const matchesSearch =
+            !term ||
+            [
+              operation.name,
+              operation.client
+                ?.name,
+              operation.location,
+              operation.quote
+                ?.title,
+              typeLabels[
+                operation.type
+              ],
+              statusLabels[
+                operation.status
+              ],
+            ]
+              .filter(Boolean)
+              .some((value) =>
+                String(value)
+                  .toLowerCase()
+                  .includes(term)
+              );
+
+          const matchesStatus =
+            statusFilter === "ALL" ||
+            operation.status === statusFilter;
+
+          const matchesType =
+            typeFilter === "ALL" ||
+            operation.type === typeFilter;
+
+          return (
+            matchesSearch &&
+            matchesStatus &&
+            matchesType
+          );
         }
       );
     }, [
       search,
+      statusFilter,
+      typeFilter,
       operations,
     ]);
 
@@ -495,19 +516,61 @@ export function OperationsClient({
       </div>
 
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
 
-          <input
-            value={search}
-            onChange={(event) =>
-              setSearch(
-                event.target.value
-              )
-            }
-            placeholder="Buscar por operación, cliente, ubicación, presupuesto..."
-            className="h-10 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-          />
+            <input
+              value={search}
+              onChange={(event) =>
+                setSearch(
+                  event.target.value
+                )
+              }
+              placeholder="Buscar por operación, cliente, ubicación, presupuesto..."
+              className="h-10 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <div className="relative">
+              <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+
+              <select
+                value={statusFilter}
+                onChange={(event) =>
+                  setStatusFilter(
+                    event.target.value as "ALL" | OperationStatus
+                  )
+                }
+                className="h-10 rounded-xl border border-neutral-300 bg-white pl-9 pr-9 text-sm text-slate-700 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              >
+                <option value="ALL">Todos los estados</option>
+                {Object.entries(statusLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <select
+              value={typeFilter}
+              onChange={(event) =>
+                setTypeFilter(
+                  event.target.value as "ALL" | OperationType
+                )
+              }
+              className="h-10 rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+            >
+              <option value="ALL">Todos los tipos</option>
+              {operationTypeOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
@@ -516,26 +579,61 @@ export function OperationsClient({
           <ClipboardCheck className="mx-auto h-9 w-9 text-slate-400" />
 
           <h2 className="mt-4 text-base font-semibold text-slate-900">
-            No hay operaciones
+            {operations.length === 0
+              ? "Todavía no hay operaciones"
+              : "No encontramos operaciones con esos criterios"}
           </h2>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Podés crear una
-            operación manualmente o
-            partir de un presupuesto
-            aceptado.
+          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
+            {operations.length === 0
+              ? "Creá una operación manualmente o a partir de un presupuesto aceptado para empezar a planificar la ejecución."
+              : "Probá con otra búsqueda o limpiá los filtros para volver a ver todas las operaciones."}
           </p>
+
+          {operations.length === 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                resetForm();
+                setCreateOpen(true);
+              }}
+              className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white transition hover:bg-emerald-900"
+            >
+              <Plus className="h-4 w-4" />
+              Nueva operación
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("ALL");
+                setTypeFilter("ALL");
+              }}
+              className="mt-5 h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+            >
+              Limpiar filtros
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-4 xl:grid-cols-2">
           {filtered.map(
             (operation) => (
-              <Link
-                key={
-                  operation.id
+              <div
+                key={operation.id}
+                role="link"
+                tabIndex={0}
+                onClick={() =>
+                  router.push(`/dashboard/operations/${operation.id}`)
                 }
-                href={`/dashboard/operations/${operation.id}`}
-                className="group rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md"
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    router.push(`/dashboard/operations/${operation.id}`);
+                  }
+                }}
+                className="group cursor-pointer rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-600/10"
               >
                 <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
@@ -556,19 +654,15 @@ export function OperationsClient({
                       </span>
                     </div>
 
-                    <p className="mt-1 text-sm text-slate-500">
-                      {
-                        statusLabels[
-                          operation
-                            .status
-                        ]
-                      }
-                      {" · "}
-                      {operation.origin ===
-                      "QUOTE"
-                        ? "Desde presupuesto"
-                        : "Manual"}
-                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <OperationStatusBadge status={operation.status} />
+
+                      <span className="text-sm text-slate-500">
+                        {operation.origin === "QUOTE"
+                          ? "Desde presupuesto"
+                          : "Manual"}
+                      </span>
+                    </div>
                   </div>
 
                   <span className="text-sm font-medium text-emerald-800 opacity-0 transition group-hover:opacity-100">
@@ -608,32 +702,23 @@ export function OperationsClient({
                   </div>
 
                   <div className="text-slate-500">
-                    {
-                      operation
-                        ._count
-                        .items
-                    }{" "}
-                    ítems ·{" "}
-                    {
-                      operation
-                        ._count
-                        .groups
-                    }{" "}
-                    grupos
+                    {formatCount(operation._count.items, "ítem", "ítems")} ·{" "}
+                    {formatCount(operation._count.groups, "grupo", "grupos")}
                   </div>
                 </div>
 
                 {operation.quote ? (
-                  <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900">
-                    Presupuesto:{" "}
-                    {
-                      operation
-                        .quote
-                        .title
-                    }
-                  </div>
+                  <Link
+                    href={`/dashboard/quotes/${operation.quote.id}`}
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    className="mt-4 block rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 transition hover:bg-emerald-100"
+                    title="Abrir presupuesto de origen"
+                  >
+                    Presupuesto: {operation.quote.title}
+                  </Link>
                 ) : null}
-              </Link>
+              </div>
             )
           )}
         </div>
@@ -641,7 +726,7 @@ export function OperationsClient({
 
       {createOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+          <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl">
             <div className="border-b border-neutral-200 px-6 py-5">
               <h2 className="text-lg font-semibold text-slate-950">
                 Nueva operación
@@ -654,7 +739,7 @@ export function OperationsClient({
               </p>
             </div>
 
-            <div className="space-y-5 p-6">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-6">
               <div className="grid grid-cols-2 gap-2 rounded-xl bg-neutral-100 p-1">
                 <button
                   type="button"
@@ -1008,7 +1093,7 @@ export function OperationsClient({
               ) : null}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-neutral-200 px-6 py-4">
+            <div className="flex shrink-0 justify-end gap-3 border-t border-neutral-200 bg-white px-6 py-4">
               <button
                 type="button"
                 disabled={pending}
@@ -1044,6 +1129,37 @@ export function OperationsClient({
       ) : null}
     </div>
   );
+}
+
+function OperationStatusBadge({
+  status,
+}: {
+  status: OperationStatus;
+}) {
+  const classes: Record<OperationStatus, string> = {
+    DRAFT: "bg-neutral-100 text-slate-700",
+    PLANNED: "bg-sky-50 text-sky-700",
+    IN_PREPARATION: "bg-amber-50 text-amber-800",
+    IN_PROGRESS: "bg-indigo-50 text-indigo-700",
+    COMPLETED: "bg-emerald-50 text-emerald-700",
+    CANCELLED: "bg-red-50 text-red-700",
+  };
+
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${classes[status]}`}
+    >
+      {statusLabels[status]}
+    </span>
+  );
+}
+
+function formatCount(
+  value: number,
+  singular: string,
+  plural: string
+) {
+  return `${value} ${value === 1 ? singular : plural}`;
 }
 
 function Field({
