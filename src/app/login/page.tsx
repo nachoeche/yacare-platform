@@ -129,6 +129,12 @@ export default function LoginPage() {
         {/* Panel derecho */}
         <section className="flex h-full items-center justify-center overflow-y-auto px-6 py-8 sm:px-10 lg:px-12">
           <div className="w-full max-w-[420px]">
+            <Link
+              href="/"
+              className="mb-8 inline-flex text-xl font-semibold tracking-tight text-[#063b30] lg:hidden"
+            >
+              Yacaré
+            </Link>
 
             {/* Header */}
             <div className="mb-8">
@@ -165,7 +171,7 @@ export default function LoginPage() {
                     placeholder="tu@email.com"
                     autoComplete="email"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
               </div>
@@ -192,7 +198,7 @@ export default function LoginPage() {
                     placeholder="••••••••"
                     autoComplete="current-password"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-12 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-12 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
 
                   <button
@@ -284,6 +290,7 @@ export default function LoginPage() {
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                title="Disponible próximamente"
                 className="flex h-12 items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white font-medium text-neutral-700 transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-neutral-50 hover:shadow-sm"
               >
                 <GoogleIcon />
@@ -292,6 +299,7 @@ export default function LoginPage() {
 
               <button
                 type="button"
+                title="Disponible próximamente"
                 className="flex h-12 items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white font-medium text-neutral-700 transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-neutral-50 hover:shadow-sm"
               >
                 <MicrosoftIcon />
@@ -341,6 +349,7 @@ function Feature({
     </div>
   );
 }
+
 
 function GoogleIcon() {
   return (
