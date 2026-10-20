@@ -5,6 +5,7 @@ import {
   Plus,
   Power,
   Search,
+  Trash2,
   Users,
 } from "lucide-react";
 
@@ -26,6 +27,8 @@ import {
 import {
   EditClientDialog,
 } from "./edit-client-dialog";
+
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 type Props = {
   companyName: string;
@@ -74,6 +77,15 @@ export function ClientsPageClient({
   ] = useState<ClientView | null>(
     null
   );
+
+
+  const [
+    deleteClientTarget,
+    setDeleteClientTarget,
+  ] = useState<ClientView | null>(null);
+
+  const [deletingClientId, setDeletingClientId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredClients =
     useMemo(() => {
@@ -167,6 +179,33 @@ export function ClientsPageClient({
     }
   }
 
+
+  async function handleDeleteClient() {
+    if (!deleteClientTarget) return;
+
+    setDeletingClientId(deleteClientTarget.id);
+    setDeleteError(null);
+
+    try {
+      const response = await fetch(`/api/clients/${deleteClientTarget.id}`, {
+        method: "DELETE",
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "No se pudo eliminar el cliente.");
+      }
+
+      setDeleteClientTarget(null);
+      setStatusMessage({ type: "success", text: "Cliente eliminado definitivamente." });
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el cliente.");
+    } finally {
+      setDeletingClientId(null);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1400px]">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -217,10 +256,10 @@ export function ClientsPageClient({
           </div>
 
           <p className="text-sm text-neutral-500">
-            {
-              filteredClients.length
-            }{" "}
-            clientes
+            {filteredClients.length}{" "}
+            {filteredClients.length === 1
+              ? "cliente"
+              : "clientes"}
           </p>
         </div>
 
@@ -237,12 +276,28 @@ export function ClientsPageClient({
             </h2>
 
             <p className="mt-1 max-w-md text-sm text-neutral-500">
-              Creá tu primer
-              cliente para empezar
-              a utilizarlo en
-              presupuestos y
-              operaciones.
+              Creá tu primer cliente para empezar a utilizarlo en
+              presupuestos y operaciones.
             </p>
+
+            {!search.trim() ? (
+              <button
+                type="button"
+                onClick={() => setCreateDialogOpen(true)}
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+              >
+                <Plus size={16} />
+                Nuevo cliente
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-5 h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-600 transition hover:bg-neutral-50"
+              >
+                Limpiar búsqueda
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -402,6 +457,20 @@ export function ClientsPageClient({
                                 }
                               />
                             </button>
+
+                            <button
+                              type="button"
+                              title={client.canDelete ? "Eliminar cliente" : client.deleteBlockedReason ?? "Este cliente no se puede eliminar"}
+                              onClick={() => {
+                                if (!client.canDelete) return;
+                                setDeleteError(null);
+                                setDeleteClientTarget(client);
+                              }}
+                              disabled={!client.canDelete || deletingClientId === client.id}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-25"
+                            >
+                              <Trash2 size={17} />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -438,6 +507,16 @@ export function ClientsPageClient({
             null
           )
         }
+      />
+
+      <DeleteConfirmDialog
+        open={deleteClientTarget !== null}
+        title="Eliminar cliente"
+        description={deleteClientTarget ? `Esta acción eliminará definitivamente a “${deleteClientTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingClientId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingClientId) { setDeleteClientTarget(null); setDeleteError(null); } }}
+        onConfirm={handleDeleteClient}
       />
 
       {clientPendingStatusChange && (

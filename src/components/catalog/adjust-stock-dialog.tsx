@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -37,6 +39,12 @@ export function AdjustStockDialog({
       setError("");
     }
   }, [open, currentStock]);
+
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: onClose,
+    disabled: loading,
+  });
 
   if (!open) {
     return null;
@@ -85,7 +93,7 @@ export function AdjustStockDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4 backdrop-blur-sm" onMouseDown={handleBackdropMouseDown}>
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between">
           <div>

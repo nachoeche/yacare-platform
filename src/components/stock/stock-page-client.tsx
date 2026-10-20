@@ -1,6 +1,11 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -75,20 +80,53 @@ const statusLabels: Record<StockStatus, string> = {
   SHORTAGE: "Faltante",
 };
 
+function isStockStatus(value: string | null): value is StockStatus {
+  return (
+    value === "IN_STOCK" ||
+    value === "LOW_STOCK" ||
+    value === "OUT_OF_STOCK" ||
+    value === "SHORTAGE"
+  );
+}
+
 export function StockPageClient({
   companyName,
   initialItems,
   categories,
 }: Props) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [items, setItems] = useState(initialItems);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | StockStatus>("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
   const [pendingCell, setPendingCell] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
   const [movementItem, setMovementItem] = useState<StockItem | null>(null);
   const [historyItem, setHistoryItem] = useState<StockItem | null>(null);
+
+  useEffect(() => {
+    const status = searchParams.get("status");
+    setStatusFilter(isStockStatus(status) ? status : "ALL");
+  }, [searchParams]);
+
+  function applyStatusFilter(status: "ALL" | StockStatus) {
+    setSearch("");
+    setCategoryFilter("ALL");
+    setStatusFilter(status);
+
+    router.replace(
+      status === "ALL"
+        ? "/dashboard/stock"
+        : `/dashboard/stock?status=${status}`,
+      { scroll: false }
+    );
+  }
 
   const filteredItems = useMemo(() => {
     const normalized = search.trim().toLowerCase();
@@ -141,17 +179,24 @@ export function StockPageClient({
   async function saveCell() {
     if (!editingCell) return;
 
-    const item = items.find((candidate) => candidate.id === editingCell.itemId);
+    const item = items.find(
+      (candidate) => candidate.id === editingCell.itemId
+    );
+
     if (!item) return;
 
     const parsed = Number(editingCell.value);
 
     if (!Number.isFinite(parsed) || parsed < 0) {
-      setMessage({ type: "error", text: "Ingresá un valor válido mayor o igual a cero." });
+      setMessage({
+        type: "error",
+        text: "Ingresá un valor válido mayor o igual a cero.",
+      });
       return;
     }
 
     const key = `${editingCell.itemId}-${editingCell.field}`;
+
     setPendingCell(key);
     setMessage(null);
 
@@ -159,7 +204,9 @@ export function StockPageClient({
       if (editingCell.field === "physicalStock") {
         const response = await fetch(`/api/stock/items/${item.id}/adjust`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+          },
           body: JSON.stringify({
             targetStock: parsed,
             note: `Ajuste rápido desde Stock: ${item.physicalStock} -> ${parsed}`,
@@ -167,29 +214,54 @@ export function StockPageClient({
         });
 
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "No se pudo ajustar el stock.");
 
-        updateLocalItem(item.id, { physicalStock: Number(data.currentStock) });
-        setMessage({ type: "success", text: `Stock de “${item.name}” actualizado.` });
+        if (!response.ok) {
+          throw new Error(data.error || "No se pudo ajustar el stock.");
+        }
+
+        updateLocalItem(item.id, {
+          physicalStock: Number(data.currentStock),
+        });
+
+        setMessage({
+          type: "success",
+          text: `Stock de “${item.name}” actualizado.`,
+        });
       } else {
         const response = await fetch(`/api/stock/items/${item.id}`, {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ [editingCell.field]: parsed }),
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            [editingCell.field]: parsed,
+          }),
         });
 
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || "No se pudo guardar el cambio.");
 
-        updateLocalItem(item.id, { [editingCell.field]: parsed });
-        setMessage({ type: "success", text: `“${item.name}” actualizado.` });
+        if (!response.ok) {
+          throw new Error(data.error || "No se pudo guardar el cambio.");
+        }
+
+        updateLocalItem(item.id, {
+          [editingCell.field]: parsed,
+        });
+
+        setMessage({
+          type: "success",
+          text: `“${item.name}” actualizado.`,
+        });
       }
 
       setEditingCell(null);
     } catch (error) {
       setMessage({
         type: "error",
-        text: error instanceof Error ? error.message : "Ocurrió un error inesperado.",
+        text:
+          error instanceof Error
+            ? error.message
+            : "Ocurrió un error inesperado.",
       });
     } finally {
       setPendingCell(null);
@@ -198,6 +270,7 @@ export function StockPageClient({
 
   function beginEdit(item: StockItem, field: EditableField) {
     const value = item[field];
+
     setEditingCell({
       itemId: item.id,
       field,
@@ -209,9 +282,13 @@ export function StockPageClient({
     <div className="mx-auto max-w-[1600px] space-y-6">
       <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-end">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">Stock</h1>
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
+            Stock
+          </h1>
+
           <p className="mt-1 text-slate-500">
-            Controlá existencias, reservas y disponibilidad de {companyName} desde una sola vista.
+            Controlá existencias, reservas y disponibilidad de {companyName} desde
+            una sola vista.
           </p>
         </div>
 
@@ -227,14 +304,50 @@ export function StockPageClient({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Productos controlados" value={summary.total} icon={<Boxes size={20} />} />
-        <SummaryCard label="Stock bajo" value={summary.low} icon={<AlertTriangle size={20} />} tone="amber" />
-        <SummaryCard label="Sin stock" value={summary.out} icon={<PackageCheck size={20} />} tone="red" />
-        <SummaryCard label="Con faltantes" value={summary.shortage} icon={<TriangleAlert size={20} />} tone="red" />
+        <SummaryCard
+          label="Productos controlados"
+          value={summary.total}
+          icon={<Boxes size={20} />}
+          active={statusFilter === "ALL"}
+          onClick={() => applyStatusFilter("ALL")}
+        />
+
+        <SummaryCard
+          label="Stock bajo"
+          value={summary.low}
+          icon={<AlertTriangle size={20} />}
+          tone="amber"
+          active={statusFilter === "LOW_STOCK"}
+          onClick={() => applyStatusFilter("LOW_STOCK")}
+        />
+
+        <SummaryCard
+          label="Sin stock"
+          value={summary.out}
+          icon={<PackageCheck size={20} />}
+          tone="red"
+          active={statusFilter === "OUT_OF_STOCK"}
+          onClick={() => applyStatusFilter("OUT_OF_STOCK")}
+        />
+
+        <SummaryCard
+          label="Con faltantes"
+          value={summary.shortage}
+          icon={<TriangleAlert size={20} />}
+          tone="red"
+          active={statusFilter === "SHORTAGE"}
+          onClick={() => applyStatusFilter("SHORTAGE")}
+        />
       </div>
 
       {message ? (
-        <div className={`rounded-xl px-4 py-3 text-sm ${message.type === "success" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700"}`}>
+        <div
+          className={`rounded-xl px-4 py-3 text-sm ${
+            message.type === "success"
+              ? "bg-emerald-50 text-emerald-800"
+              : "bg-red-50 text-red-700"
+          }`}
+        >
           {message.text}
         </div>
       ) : null}
@@ -242,7 +355,11 @@ export function StockPageClient({
       <section className="overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
         <div className="flex flex-col gap-3 border-b border-neutral-200 p-4 xl:flex-row xl:items-center">
           <div className="relative flex-1">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
+            <Search
+              size={18}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
+            />
+
             <input
               type="search"
               value={search}
@@ -254,10 +371,18 @@ export function StockPageClient({
 
           <div className="flex flex-wrap gap-3">
             <div className="relative">
-              <SlidersHorizontal size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+              <SlidersHorizontal
+                size={16}
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"
+              />
+
               <select
                 value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value as "ALL" | StockStatus)}
+                onChange={(event) =>
+                  applyStatusFilter(
+                    event.target.value as "ALL" | StockStatus
+                  )
+                }
                 className="h-11 rounded-xl border border-neutral-200 bg-white pl-9 pr-9 text-sm text-neutral-700 outline-none"
               >
                 <option value="ALL">Todos los estados</option>
@@ -274,8 +399,11 @@ export function StockPageClient({
               className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
             >
               <option value="ALL">Todas las categorías</option>
+
               {categories.map((category) => (
-                <option key={category.id} value={category.id}>{category.name}</option>
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
               ))}
             </select>
           </div>
@@ -286,17 +414,54 @@ export function StockPageClient({
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
               <Boxes size={26} />
             </div>
-            <h2 className="mt-4 text-lg font-semibold text-slate-900">No hay productos para mostrar</h2>
-            <p className="mt-2 max-w-md text-sm text-neutral-500">
-              Esta vista muestra productos activos con control de stock. Probá cambiar los filtros o configurar stock en el Catálogo.
-            </p>
+
+            {items.length === 0 ? (
+              <>
+                <h2 className="mt-4 text-lg font-semibold text-slate-900">
+                  Todavía no hay productos con control de stock
+                </h2>
+
+                <p className="mt-2 max-w-md text-sm text-neutral-500">
+                  Activá el control de stock desde Catálogo para empezar a
+                  gestionar existencias, reservas y disponibilidad.
+                </p>
+
+                <Link
+                  href="/dashboard/products"
+                  className="mt-5 inline-flex h-10 items-center justify-center rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+                >
+                  Ir a Catálogo
+                </Link>
+              </>
+            ) : (
+              <>
+                <h2 className="mt-4 text-lg font-semibold text-slate-900">
+                  No encontramos productos con esos criterios
+                </h2>
+
+                <p className="mt-2 max-w-md text-sm text-neutral-500">
+                  Probá con otra búsqueda o limpiá los filtros para volver a ver
+                  todo el inventario controlado.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => applyStatusFilter("ALL")}
+                  className="mt-5 h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+                >
+                  Limpiar filtros
+                </button>
+              </>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1280px] border-collapse">
               <thead className="bg-neutral-50">
                 <tr className="border-b border-neutral-200 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
-                  <th className="sticky left-0 z-10 bg-neutral-50 px-5 py-4">Producto</th>
+                  <th className="sticky left-0 z-10 bg-neutral-50 px-5 py-4">
+                    Producto
+                  </th>
                   <th className="px-4 py-4">Categoría</th>
                   <th className="px-4 py-4">Unidad</th>
                   <th className="px-4 py-4 text-right">Físico</th>
@@ -309,32 +474,106 @@ export function StockPageClient({
                   <th className="px-4 py-4 text-center">Historial</th>
                 </tr>
               </thead>
+
               <tbody>
                 {filteredItems.map((item) => (
-                  <tr key={item.id} className="group border-b border-neutral-100 text-sm last:border-b-0 hover:bg-emerald-50/30">
+                  <tr
+                    key={item.id}
+                    className="group border-b border-neutral-100 text-sm last:border-b-0 hover:bg-emerald-50/30"
+                  >
                     <td className="sticky left-0 z-[5] bg-white px-5 py-3 group-hover:bg-[#f7fcf9]">
                       <div className="min-w-[210px]">
                         <p className="font-medium text-slate-900">{item.name}</p>
-                        <p className="mt-0.5 text-xs text-slate-400">{item.sku || "Sin SKU"}</p>
+
+                        <p className="mt-0.5 text-xs text-slate-400">
+                          {item.sku || "Sin SKU"}
+                        </p>
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-slate-600">{item.category?.name ?? "Sin categoría"}</td>
-                    <td className="px-4 py-3 text-slate-500">{item.unit ?? "—"}</td>
-                    <td className="px-4 py-3 text-right">
-                      <EditableCell item={item} field="physicalStock" editingCell={editingCell} pendingCell={pendingCell} onBeginEdit={beginEdit} onChange={setEditingCell} onSave={saveCell} onCancel={() => setEditingCell(null)} format="quantity" emphasis />
+
+                    <td className="px-4 py-3 text-slate-600">
+                      {item.category?.name ?? "Sin categoría"}
                     </td>
-                    <td className="px-4 py-3 text-right font-medium text-slate-600">{formatQuantity(item.reserved)}</td>
-                    <td className={`px-4 py-3 text-right font-semibold ${item.available < 0 ? "text-red-600" : "text-slate-900"}`}>{formatQuantity(item.available)}</td>
-                    <td className="px-4 py-3 text-right">
-                      <EditableCell item={item} field="minStock" editingCell={editingCell} pendingCell={pendingCell} onBeginEdit={beginEdit} onChange={setEditingCell} onSave={saveCell} onCancel={() => setEditingCell(null)} format="quantity" />
+
+                    <td className="px-4 py-3 text-slate-500">
+                      {item.unit ?? "—"}
                     </td>
-                    <td className="px-4 py-3"><StatusBadge item={item} /></td>
+
                     <td className="px-4 py-3 text-right">
-                      <EditableCell item={item} field="cost" editingCell={editingCell} pendingCell={pendingCell} onBeginEdit={beginEdit} onChange={setEditingCell} onSave={saveCell} onCancel={() => setEditingCell(null)} format="money" />
+                      <EditableCell
+                        item={item}
+                        field="physicalStock"
+                        editingCell={editingCell}
+                        pendingCell={pendingCell}
+                        onBeginEdit={beginEdit}
+                        onChange={setEditingCell}
+                        onSave={saveCell}
+                        onCancel={() => setEditingCell(null)}
+                        format="quantity"
+                        emphasis
+                      />
                     </td>
+
+                    <td className="px-4 py-3 text-right font-medium text-slate-600">
+                      {formatQuantity(item.reserved)}
+                    </td>
+
+                    <td
+                      className={`px-4 py-3 text-right font-semibold ${
+                        item.available < 0
+                          ? "text-red-600"
+                          : "text-slate-900"
+                      }`}
+                    >
+                      {formatQuantity(item.available)}
+                    </td>
+
                     <td className="px-4 py-3 text-right">
-                      <EditableCell item={item} field="price" editingCell={editingCell} pendingCell={pendingCell} onBeginEdit={beginEdit} onChange={setEditingCell} onSave={saveCell} onCancel={() => setEditingCell(null)} format="money" />
+                      <EditableCell
+                        item={item}
+                        field="minStock"
+                        editingCell={editingCell}
+                        pendingCell={pendingCell}
+                        onBeginEdit={beginEdit}
+                        onChange={setEditingCell}
+                        onSave={saveCell}
+                        onCancel={() => setEditingCell(null)}
+                        format="quantity"
+                      />
                     </td>
+
+                    <td className="px-4 py-3">
+                      <StatusBadge item={item} />
+                    </td>
+
+                    <td className="px-4 py-3 text-right">
+                      <EditableCell
+                        item={item}
+                        field="cost"
+                        editingCell={editingCell}
+                        pendingCell={pendingCell}
+                        onBeginEdit={beginEdit}
+                        onChange={setEditingCell}
+                        onSave={saveCell}
+                        onCancel={() => setEditingCell(null)}
+                        format="money"
+                      />
+                    </td>
+
+                    <td className="px-4 py-3 text-right">
+                      <EditableCell
+                        item={item}
+                        field="price"
+                        editingCell={editingCell}
+                        pendingCell={pendingCell}
+                        onBeginEdit={beginEdit}
+                        onChange={setEditingCell}
+                        onSave={saveCell}
+                        onCancel={() => setEditingCell(null)}
+                        format="money"
+                      />
+                    </td>
+
                     <td className="px-4 py-3 text-center">
                       <button
                         type="button"
@@ -353,8 +592,14 @@ export function StockPageClient({
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-neutral-50/70 px-5 py-3 text-xs text-slate-500">
-          <span>{filteredItems.length} de {items.length} productos</span>
-          <span>Tip: hacé click sobre Físico, Mínimo, Costo o Precio para editar inline.</span>
+          <span>
+            {filteredItems.length} de {items.length} productos
+          </span>
+
+          <span>
+            Tip: hacé click sobre Físico, Mínimo, Costo o Precio para editar
+            inline.
+          </span>
         </div>
       </section>
 
@@ -364,16 +609,29 @@ export function StockPageClient({
           initialItem={movementItem}
           onClose={() => setMovementItem(null)}
           onApplied={(itemId, delta) => {
-            const item = items.find((candidate) => candidate.id === itemId);
+            const item = items.find(
+              (candidate) => candidate.id === itemId
+            );
+
             if (!item) return;
-            updateLocalItem(itemId, { physicalStock: item.physicalStock + delta });
-            setMessage({ type: "success", text: "Movimiento registrado correctamente." });
+
+            updateLocalItem(itemId, {
+              physicalStock: item.physicalStock + delta,
+            });
+
+            setMessage({
+              type: "success",
+              text: "Movimiento registrado correctamente.",
+            });
           }}
         />
       ) : null}
 
       {historyItem ? (
-        <HistoryDialog item={historyItem} onClose={() => setHistoryItem(null)} />
+        <HistoryDialog
+          item={historyItem}
+          onClose={() => setHistoryItem(null)}
+        />
       ) : null}
     </div>
   );
@@ -402,8 +660,13 @@ function EditableCell({
   format: "quantity" | "money";
   emphasis?: boolean;
 }) {
-  const active = editingCell?.itemId === item.id && editingCell.field === field;
-  const pending = pendingCell === `${item.id}-${field}`;
+  const active =
+    editingCell?.itemId === item.id &&
+    editingCell.field === field;
+
+  const pending =
+    pendingCell === `${item.id}-${field}`;
+
   const value = item[field];
 
   if (active) {
@@ -416,15 +679,36 @@ function EditableCell({
           step={format === "money" ? "0.01" : "0.001"}
           value={editingCell.value}
           disabled={pending}
-          onChange={(event) => onChange({ ...editingCell, value: event.target.value })}
+          onChange={(event) =>
+            onChange({
+              ...editingCell,
+              value: event.target.value,
+            })
+          }
           onKeyDown={(event) => {
             if (event.key === "Enter") onSave();
             if (event.key === "Escape") onCancel();
           }}
           className="h-9 w-24 rounded-lg border border-emerald-500 bg-white px-2 text-right text-sm font-medium text-slate-900 outline-none ring-2 ring-emerald-500/10"
         />
-        <button type="button" onClick={onSave} disabled={pending} className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"><Check size={15} /></button>
-        <button type="button" onClick={onCancel} disabled={pending} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-neutral-100 disabled:opacity-50"><X size={15} /></button>
+
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={pending}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+        >
+          <Check size={15} />
+        </button>
+
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={pending}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-neutral-100 disabled:opacity-50"
+        >
+          <X size={15} />
+        </button>
       </div>
     );
   }
@@ -433,15 +717,29 @@ function EditableCell({
     <button
       type="button"
       onClick={() => onBeginEdit(item, field)}
-      className={`rounded-lg px-2 py-1.5 text-right transition hover:bg-white hover:shadow-sm ${emphasis ? "font-semibold text-slate-950" : "font-medium text-slate-700"}`}
+      className={`rounded-lg px-2 py-1.5 text-right transition hover:bg-white hover:shadow-sm ${
+        emphasis
+          ? "font-semibold text-slate-950"
+          : "font-medium text-slate-700"
+      }`}
       title="Click para editar"
     >
-      {value === null ? <span className="text-slate-300">—</span> : format === "money" ? formatMoney(value) : formatQuantity(value)}
+      {value === null ? (
+        <span className="text-slate-300">—</span>
+      ) : format === "money" ? (
+        formatMoney(value)
+      ) : (
+        formatQuantity(value)
+      )}
     </button>
   );
 }
 
-function StatusBadge({ item }: { item: StockItem }) {
+function StatusBadge({
+  item,
+}: {
+  item: StockItem;
+}) {
   const classes: Record<StockStatus, string> = {
     IN_STOCK: "bg-emerald-50 text-emerald-700",
     LOW_STOCK: "bg-amber-50 text-amber-800",
@@ -449,12 +747,35 @@ function StatusBadge({ item }: { item: StockItem }) {
     SHORTAGE: "bg-red-100 text-red-800",
   };
 
-  const label = item.status === "SHORTAGE" ? `Faltan ${formatQuantity(item.missing)}` : statusLabels[item.status];
+  const label =
+    item.status === "SHORTAGE"
+      ? `Faltan ${formatQuantity(item.missing)}`
+      : statusLabels[item.status];
 
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${classes[item.status]}`}>{label}</span>;
+  return (
+    <span
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${classes[item.status]}`}
+    >
+      {label}
+    </span>
+  );
 }
 
-function SummaryCard({ label, value, icon, tone = "green" }: { label: string; value: number; icon: React.ReactNode; tone?: "green" | "amber" | "red" }) {
+function SummaryCard({
+  label,
+  value,
+  icon,
+  tone = "green",
+  active = false,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  icon: React.ReactNode;
+  tone?: "green" | "amber" | "red";
+  active?: boolean;
+  onClick: () => void;
+}) {
   const toneClasses = {
     green: "bg-emerald-50 text-emerald-700",
     amber: "bg-amber-50 text-amber-700",
@@ -462,15 +783,35 @@ function SummaryCard({ label, value, icon, tone = "green" }: { label: string; va
   };
 
   return (
-    <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className={`rounded-2xl border bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-600/10 ${
+        active
+          ? "border-emerald-500 ring-1 ring-emerald-500/20"
+          : "border-neutral-200"
+      }`}
+      title={`Filtrar por ${label.toLowerCase()}`}
+    >
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">{value}</p>
+          <p className="text-sm text-slate-500">
+            {label}
+          </p>
+
+          <p className="mt-2 text-3xl font-semibold tracking-tight text-slate-950">
+            {value}
+          </p>
         </div>
-        <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClasses[tone]}`}>{icon}</div>
+
+        <div
+          className={`flex h-10 w-10 items-center justify-center rounded-xl ${toneClasses[tone]}`}
+        >
+          {icon}
+        </div>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -483,19 +824,40 @@ function MovementDialog({
   items: StockItem[];
   initialItem: StockItem;
   onClose: () => void;
-  onApplied: (itemId: string, signedDelta: number) => void;
+  onApplied: (
+    itemId: string,
+    signedDelta: number
+  ) => void;
 }) {
-  const [itemId, setItemId] = useState(initialItem.id);
-  const [type, setType] = useState<"IN" | "OUT">("IN");
-  const [quantity, setQuantity] = useState("");
-  const [note, setNote] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [itemId, setItemId] = useState(
+    initialItem.id
+  );
+
+  const [type, setType] =
+    useState<"IN" | "OUT">("IN");
+
+  const [quantity, setQuantity] =
+    useState("");
+
+  const [note, setNote] =
+    useState("");
+
+  const [pending, setPending] =
+    useState(false);
+
+  const [error, setError] =
+    useState<string | null>(null);
 
   async function submit() {
     const parsed = Number(quantity);
-    if (!Number.isFinite(parsed) || parsed <= 0) {
-      setError("La cantidad debe ser mayor a cero.");
+
+    if (
+      !Number.isFinite(parsed) ||
+      parsed <= 0
+    ) {
+      setError(
+        "La cantidad debe ser mayor a cero."
+      );
       return;
     }
 
@@ -503,201 +865,574 @@ function MovementDialog({
     setError(null);
 
     try {
-      const response = await fetch(`/api/stock/items/${itemId}/movements`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type, quantity: parsed, note }),
-      });
+      const response = await fetch(
+        `/api/stock/items/${itemId}/movements`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
+          body: JSON.stringify({
+            type,
+            quantity: parsed,
+            note,
+          }),
+        }
+      );
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || "No se pudo registrar el movimiento.");
+      const data =
+        await response.json();
 
-      onApplied(itemId, Number(data.quantity));
+      if (!response.ok) {
+        throw new Error(
+          data.error ||
+            "No se pudo registrar el movimiento."
+        );
+      }
+
+      onApplied(
+        itemId,
+        Number(data.quantity)
+      );
+
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ocurrió un error inesperado.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error inesperado."
+      );
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <Modal title="Registrar movimiento" onClose={onClose}>
+    <Modal
+      title="Registrar movimiento"
+      onClose={onClose}
+    >
       <div className="space-y-4">
         <Field label="Producto">
-          <select value={itemId} onChange={(event) => setItemId(event.target.value)} className={inputClass}>
-            {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          <select
+            value={itemId}
+            onChange={(event) =>
+              setItemId(event.target.value)
+            }
+            className={inputClass}
+          >
+            {items.map((item) => (
+              <option
+                key={item.id}
+                value={item.id}
+              >
+                {item.name}
+              </option>
+            ))}
           </select>
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setType("IN")} className={`rounded-xl border p-4 text-left transition ${type === "IN" ? "border-emerald-600 bg-emerald-50" : "border-neutral-200"}`}>
-            <ArrowDownToLine size={18} className="text-emerald-700" />
-            <p className="mt-2 text-sm font-semibold text-slate-900">Ingreso</p>
-            <p className="mt-1 text-xs text-slate-500">Suma existencias.</p>
+          <button
+            type="button"
+            onClick={() => setType("IN")}
+            className={`rounded-xl border p-4 text-left transition ${
+              type === "IN"
+                ? "border-emerald-600 bg-emerald-50"
+                : "border-neutral-200"
+            }`}
+          >
+            <ArrowDownToLine
+              size={18}
+              className="text-emerald-700"
+            />
+
+            <p className="mt-2 text-sm font-semibold text-slate-900">
+              Ingreso
+            </p>
+
+            <p className="mt-1 text-xs text-slate-500">
+              Suma existencias.
+            </p>
           </button>
-          <button type="button" onClick={() => setType("OUT")} className={`rounded-xl border p-4 text-left transition ${type === "OUT" ? "border-red-400 bg-red-50" : "border-neutral-200"}`}>
-            <ArrowUpFromLine size={18} className="text-red-600" />
-            <p className="mt-2 text-sm font-semibold text-slate-900">Egreso</p>
-            <p className="mt-1 text-xs text-slate-500">Resta existencias.</p>
+
+          <button
+            type="button"
+            onClick={() => setType("OUT")}
+            className={`rounded-xl border p-4 text-left transition ${
+              type === "OUT"
+                ? "border-red-400 bg-red-50"
+                : "border-neutral-200"
+            }`}
+          >
+            <ArrowUpFromLine
+              size={18}
+              className="text-red-600"
+            />
+
+            <p className="mt-2 text-sm font-semibold text-slate-900">
+              Egreso
+            </p>
+
+            <p className="mt-1 text-xs text-slate-500">
+              Resta existencias.
+            </p>
           </button>
         </div>
 
         <Field label="Cantidad">
-          <input type="number" min="0.001" step="0.001" value={quantity} onChange={(event) => setQuantity(event.target.value)} className={inputClass} placeholder="0" />
+          <input
+            type="number"
+            min="0.001"
+            step="0.001"
+            value={quantity}
+            onChange={(event) =>
+              setQuantity(event.target.value)
+            }
+            className={inputClass}
+            placeholder="0"
+          />
         </Field>
 
         <Field label="Motivo / nota">
-          <textarea rows={3} value={note} onChange={(event) => setNote(event.target.value)} className={textareaClass} placeholder="Ej. Compra a proveedor, merma, rotura..." />
+          <textarea
+            rows={3}
+            value={note}
+            onChange={(event) =>
+              setNote(event.target.value)
+            }
+            className={textareaClass}
+            placeholder="Ej. Compra a proveedor, merma, rotura..."
+          />
         </Field>
 
-        {error ? <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
 
         <div className="flex justify-end gap-3 border-t border-neutral-200 pt-4">
-          <button type="button" disabled={pending} onClick={onClose} className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700">Cancelar</button>
-          <button type="button" disabled={pending} onClick={submit} className="h-10 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white disabled:opacity-50">{pending ? "Registrando..." : "Registrar"}</button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={onClose}
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700"
+          >
+            Cancelar
+          </button>
+
+          <button
+            type="button"
+            disabled={pending}
+            onClick={submit}
+            className="h-10 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {pending
+              ? "Registrando..."
+              : "Registrar"}
+          </button>
         </div>
       </div>
     </Modal>
   );
 }
 
-function HistoryDialog({ item, onClose }: { item: StockItem; onClose: () => void }) {
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [movements, setMovements] = useState<Movement[]>([]);
+function HistoryDialog({
+  item,
+  onClose,
+}: {
+  item: StockItem;
+  onClose: () => void;
+}) {
+  const [loading, setLoading] =
+    useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
+  const [error, setError] =
+    useState<string | null>(null);
 
-    setLoading(true);
-    setError(null);
+  const [movements, setMovements] =
+    useState<Movement[]>([]);
 
-    fetch(`/api/stock/items/${item.id}/movements?limit=100`, { cache: "no-store" })
+  const [loaded, setLoaded] =
+    useState(false);
+
+  if (!loaded) {
+    setLoaded(true);
+
+    fetch(
+      `/api/stock/items/${item.id}/movements?limit=100`,
+      {
+        cache: "no-store",
+      }
+    )
       .then(async (response) => {
-        const data = await response.json();
+        const data =
+          await response.json();
+
         if (!response.ok) {
-          throw new Error(data.error || "No se pudieron obtener los movimientos.");
+          throw new Error(
+            data.error ||
+              "No se pudieron obtener los movimientos."
+          );
         }
 
-        if (!cancelled) {
-          setMovements(data.movements as Movement[]);
-        }
+        setMovements(
+          data.movements as Movement[]
+        );
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Ocurrió un error inesperado.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [item.id]);
+      .catch((err) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Ocurrió un error inesperado."
+        )
+      )
+      .finally(() =>
+        setLoading(false)
+      );
+  }
 
   return (
-    <Modal title={`Movimientos · ${item.name}`} onClose={onClose} wide>
+    <Modal
+      title={`Movimientos · ${item.name}`}
+      onClose={onClose}
+      wide
+    >
       <div className="space-y-4">
         <div className="grid grid-cols-3 gap-3">
-          <MiniMetric label="Físico" value={item.physicalStock} unit={item.unit} />
-          <MiniMetric label="Reservado" value={item.reserved} unit={item.unit} />
-          <MiniMetric label="Disponible" value={item.available} unit={item.unit} />
+          <MiniMetric
+            label="Físico"
+            value={item.physicalStock}
+            unit={item.unit}
+          />
+
+          <MiniMetric
+            label="Reservado"
+            value={item.reserved}
+            unit={item.unit}
+          />
+
+          <MiniMetric
+            label="Disponible"
+            value={item.available}
+            unit={item.unit}
+          />
         </div>
 
-        {loading ? <div className="rounded-xl bg-neutral-50 px-4 py-8 text-center text-sm text-slate-500">Cargando movimientos...</div> : null}
-        {error ? <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div> : null}
-
-        {!loading && !error && movements.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-slate-400">Todavía no hay movimientos registrados.</div>
+        {loading ? (
+          <div className="rounded-xl bg-neutral-50 px-4 py-8 text-center text-sm text-slate-500">
+            Cargando movimientos...
+          </div>
         ) : null}
 
-        {!loading && movements.length > 0 ? (
+        {error ? (
+          <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+            {error}
+          </div>
+        ) : null}
+
+        {!loading &&
+        !error &&
+        movements.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-neutral-300 px-4 py-8 text-center text-sm text-slate-400">
+            Todavía no hay movimientos
+            registrados.
+          </div>
+        ) : null}
+
+        {!loading &&
+        movements.length > 0 ? (
           <div className="overflow-hidden rounded-xl border border-neutral-200">
             <table className="w-full">
               <thead className="bg-neutral-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                <tr><th className="px-4 py-3">Fecha</th><th className="px-4 py-3">Tipo</th><th className="px-4 py-3 text-right">Cantidad</th><th className="px-4 py-3">Detalle</th></tr>
+                <tr>
+                  <th className="px-4 py-3">
+                    Fecha
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Tipo
+                  </th>
+
+                  <th className="px-4 py-3 text-right">
+                    Cantidad
+                  </th>
+
+                  <th className="px-4 py-3">
+                    Detalle
+                  </th>
+                </tr>
               </thead>
+
               <tbody>
-                {movements.map((movement) => (
-                  <tr key={movement.id} className="border-t border-neutral-100 text-sm">
-                    <td className="px-4 py-3 text-slate-500">{formatDateTime(movement.createdAt)}</td>
-                    <td className="px-4 py-3"><MovementTypeBadge type={movement.type} /></td>
-                    <td className={`px-4 py-3 text-right font-semibold ${movement.quantity < 0 ? "text-red-600" : "text-emerald-700"}`}>{movement.quantity > 0 ? "+" : ""}{formatQuantity(movement.quantity)}</td>
-                    <td className="max-w-[320px] px-4 py-3 text-slate-600">{movement.note || "—"}</td>
-                  </tr>
-                ))}
+                {movements.map(
+                  (movement) => (
+                    <tr
+                      key={movement.id}
+                      className="border-t border-neutral-100 text-sm"
+                    >
+                      <td className="px-4 py-3 text-slate-500">
+                        {formatDateTime(
+                          movement.createdAt
+                        )}
+                      </td>
+
+                      <td className="px-4 py-3">
+                        <MovementTypeBadge
+                          type={
+                            movement.type
+                          }
+                        />
+                      </td>
+
+                      <td
+                        className={`px-4 py-3 text-right font-semibold ${
+                          movement.quantity <
+                          0
+                            ? "text-red-600"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        {movement.quantity > 0
+                          ? "+"
+                          : ""}
+                        {formatQuantity(
+                          movement.quantity
+                        )}
+                      </td>
+
+                      <td className="max-w-[320px] px-4 py-3 text-slate-600">
+                        {movement.note ||
+                          "—"}
+                      </td>
+                    </tr>
+                  )
+                )}
               </tbody>
             </table>
           </div>
         ) : null}
 
         <div className="flex justify-end border-t border-neutral-200 pt-4">
-          <button type="button" onClick={onClose} className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700">Cerrar</button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-10 rounded-xl border border-neutral-300 px-4 text-sm font-medium text-slate-700"
+          >
+            Cerrar
+          </button>
         </div>
       </div>
     </Modal>
   );
 }
 
-function MovementTypeBadge({ type }: { type: string }) {
-  const config: Record<string, { label: string; className: string }> = {
-    INITIAL: { label: "Inicial", className: "bg-sky-50 text-sky-700" },
-    IN: { label: "Ingreso", className: "bg-emerald-50 text-emerald-700" },
-    OUT: { label: "Egreso", className: "bg-red-50 text-red-700" },
-    ADJUSTMENT: { label: "Ajuste", className: "bg-amber-50 text-amber-800" },
+function MovementTypeBadge({
+  type,
+}: {
+  type: string;
+}) {
+  const config: Record<
+    string,
+    {
+      label: string;
+      className: string;
+    }
+  > = {
+    INITIAL: {
+      label: "Inicial",
+      className:
+        "bg-sky-50 text-sky-700",
+    },
+    IN: {
+      label: "Ingreso",
+      className:
+        "bg-emerald-50 text-emerald-700",
+    },
+    OUT: {
+      label: "Egreso",
+      className:
+        "bg-red-50 text-red-700",
+    },
+    ADJUSTMENT: {
+      label: "Ajuste",
+      className:
+        "bg-amber-50 text-amber-800",
+    },
   };
-  const current = config[type] ?? { label: type, className: "bg-neutral-100 text-slate-600" };
-  return <span className={`rounded-full px-2 py-1 text-xs font-medium ${current.className}`}>{current.label}</span>;
-}
 
-function MiniMetric({ label, value, unit }: { label: string; value: number; unit: string | null }) {
-  return <div className="rounded-xl bg-neutral-50 p-3"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-900">{formatQuantity(value)}{unit ? ` ${unit}` : ""}</p></div>;
-}
+  const current =
+    config[type] ?? {
+      label: type,
+      className:
+        "bg-neutral-100 text-slate-600",
+    };
 
-function Modal({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white shadow-xl ${wide ? "max-w-4xl" : "max-w-2xl"}`}>
+    <span
+      className={`rounded-full px-2 py-1 text-xs font-medium ${current.className}`}
+    >
+      {current.label}
+    </span>
+  );
+}
+
+function MiniMetric({
+  label,
+  value,
+  unit,
+}: {
+  label: string;
+  value: number;
+  unit: string | null;
+}) {
+  return (
+    <div className="rounded-xl bg-neutral-50 p-3">
+      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+        {label}
+      </p>
+
+      <p className="mt-1 text-sm font-semibold text-slate-900">
+        {formatQuantity(value)}
+        {unit ? ` ${unit}` : ""}
+      </p>
+    </div>
+  );
+}
+
+function Modal({
+  title,
+  onClose,
+  children,
+  wide = false,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+  wide?: boolean;
+}) {
+  const { handleBackdropMouseDown } = useModalDismiss({
+    onClose,
+  });
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleBackdropMouseDown}>
+      <div
+        className={`max-h-[90vh] w-full overflow-y-auto rounded-2xl bg-white shadow-xl ${
+          wide
+            ? "max-w-4xl"
+            : "max-w-2xl"
+        }`}
+      >
         <div className="flex items-center justify-between border-b border-neutral-200 px-6 py-5">
-          <h2 className="text-lg font-semibold text-slate-950">{title}</h2>
-          <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:text-slate-900">Cerrar</button>
+          <h2 className="text-lg font-semibold text-slate-950">
+            {title}
+          </h2>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-sm text-slate-500 hover:text-slate-900"
+          >
+            Cerrar
+          </button>
         </div>
-        <div className="p-6">{children}</div>
+
+        <div className="p-6">
+          {children}
+        </div>
       </div>
     </div>
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <label className="block"><span className="mb-1.5 block text-sm font-medium text-slate-700">{label}</span>{children}</label>;
+function Field({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-sm font-medium text-slate-700">
+        {label}
+      </span>
+
+      {children}
+    </label>
+  );
 }
 
-function calculateStatus(available: number, minStock: number | null): StockStatus {
-  if (available < 0) return "SHORTAGE";
-  if (available === 0) return "OUT_OF_STOCK";
-  if (minStock !== null && available <= minStock) return "LOW_STOCK";
+function calculateStatus(
+  available: number,
+  minStock: number | null
+): StockStatus {
+  if (available < 0) {
+    return "SHORTAGE";
+  }
+
+  if (available === 0) {
+    return "OUT_OF_STOCK";
+  }
+
+  if (
+    minStock !== null &&
+    available <= minStock
+  ) {
+    return "LOW_STOCK";
+  }
+
   return "IN_STOCK";
 }
 
-function formatQuantity(value: number) {
-  return new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 }).format(value);
+function formatQuantity(
+  value: number
+) {
+  return new Intl.NumberFormat(
+    "es-AR",
+    {
+      maximumFractionDigits: 3,
+    }
+  ).format(value);
 }
 
-function formatMoney(value: number) {
-  return new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 }).format(value);
+function formatMoney(
+  value: number
+) {
+  return new Intl.NumberFormat(
+    "es-AR",
+    {
+      style: "currency",
+      currency: "ARS",
+      maximumFractionDigits: 2,
+    }
+  ).format(value);
 }
 
-function formatDateTime(value: string) {
+function formatDateTime(
+  value: string
+) {
   const date = new Date(value);
+
   return Number.isNaN(date.getTime())
     ? "—"
-    : new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(date);
+    : new Intl.DateTimeFormat(
+        "es-AR",
+        {
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        }
+      ).format(date);
 }
 
-const inputClass = "h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
-const textareaClass = "w-full resize-none rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
+const inputClass =
+  "h-10 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
+
+const textareaClass =
+  "w-full resize-none rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";

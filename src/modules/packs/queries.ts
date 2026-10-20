@@ -25,6 +25,14 @@ export async function getPacks(
           childPack: true,
         },
       },
+
+      _count: {
+        select: {
+          quoteGroups: true,
+          parentPacks: true,
+          operationGroups: true,
+        },
+      },
     },
     orderBy: {
       name: "asc",

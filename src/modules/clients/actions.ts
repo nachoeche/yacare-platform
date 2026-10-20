@@ -76,3 +76,34 @@ export async function toggleClientStatus(
     },
   });
 }
+export async function deleteClient(
+  companyId: string,
+  clientId: string
+) {
+  const client = await prisma.client.findFirst({
+    where: { id: clientId, companyId },
+    select: {
+      id: true,
+      _count: {
+        select: {
+          quotes: true,
+          operations: true,
+        },
+      },
+    },
+  });
+
+  if (!client) {
+    throw new Error("Cliente no encontrado.");
+  }
+
+  if (client._count.quotes > 0 || client._count.operations > 0) {
+    throw new Error(
+      "No se puede eliminar este cliente porque ya fue utilizado en presupuestos u operaciones. Podés desactivarlo para conservar el historial."
+    );
+  }
+
+  return prisma.client.delete({
+    where: { id: clientId, companyId },
+  });
+}

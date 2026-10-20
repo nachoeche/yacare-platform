@@ -11,4 +11,6 @@ export type ClientView = {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  canDelete: boolean;
+  deleteBlockedReason: string | null;
 };

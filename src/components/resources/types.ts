@@ -18,4 +18,6 @@ export type ResourceView = {
 
   createdAt: string;
   updatedAt: string;
+  canDelete: boolean;
+  deleteBlockedReason: string | null;
 };

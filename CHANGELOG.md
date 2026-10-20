@@ -6,6 +6,86 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ---
 
+## [v0.1.0] - First pilot-ready MVP
+
+### Agregado
+
+- Dashboard conectado a datos reales.
+- Indicadores reales de presupuestado del mes, productos activos, clientes activos y operaciones activas.
+- Evolución de presupuestos de los últimos 30 días.
+- Distribución de estados de stock.
+- Listado de últimos Presupuestos y próximas Operaciones.
+- Alertas de stock con navegación a filtros específicos.
+- Buscador global de Yacaré con atajo `Ctrl + K`.
+- Navegación mobile mediante drawer lateral.
+- Acceso mobile al buscador global.
+- Menú de usuario en Topbar.
+- Reglas de eliminación segura para entidades principales.
+- Eliminación de Presupuestos en estado `DRAFT`.
+- Eliminación de Operaciones en estado `DRAFT` cuando no fueron confirmadas.
+- Importación masiva de Recursos mediante Excel y CSV.
+- Plantilla descargable para importación de Recursos.
+- Validación, preview y detección de duplicados durante la importación de Recursos.
+- Filtros por estado y tipo en Operaciones.
+- Navegación desde una Operación hacia su Presupuesto de origen.
+- Estados vacíos mejorados en las pantallas principales.
+
+### Cambiado
+
+- La versión visible del producto pasa a `v0.1.0`.
+- El Dashboard deja de utilizar datos mockeados y pasa a mostrar información real.
+- El logo de Yacaré navega al Dashboard.
+- Clientes, Catálogo, Recursos, Packs, Stock, Presupuestos y Operaciones reciben polish visual y de UX.
+- Los márgenes de Presupuestos utilizan colores semánticos.
+- Las tarjetas de Stock pueden utilizarse como filtros.
+- El filtro de Stock se sincroniza con la URL.
+- Las Operaciones utilizan badges de estado más claros y cards navegables.
+- La navegación principal se centraliza para desktop y mobile.
+- El cierre de sesión pasa a estar dentro del menú de usuario.
+- Se mejora el contraste de textos, inputs, selects, textareas y placeholders.
+- Se eliminan visualmente los controles nativos de incremento/decremento en campos numéricos.
+- Los principales modales pueden cerrarse con `Escape` o click en el backdrop.
+- Los flujos de login y registro reciben mejoras visuales y de experiencia mobile.
+- La ruta raíz redirige según el estado de autenticación y empresa activa.
+- Se mantienen visibles las opciones de Google, Microsoft y recuperación de contraseña como base de integración futura.
+- Configuración y Ayuda se retiran temporalmente de la navegación hasta contar con funcionalidades reales.
+
+### Reglas de eliminación
+
+- Los Clientes solo pueden eliminarse cuando no poseen Presupuestos u Operaciones asociados.
+- Productos y Servicios solo pueden eliminarse cuando no tienen movimientos, reservas ni referencias históricas.
+- Recursos solo pueden eliminarse cuando no tienen uso histórico ni reservas.
+- Packs solo pueden eliminarse cuando no son utilizados por otras entidades.
+- Presupuestos solo pueden eliminarse en estado `DRAFT`.
+- Operaciones solo pueden eliminarse en estado `DRAFT` y antes de su confirmación.
+- Cuando una entidad posee historial, se prioriza desactivación o conservación en lugar de borrado físico.
+
+### Importación de Recursos
+
+- Soporte para archivos Excel y CSV.
+- Plantilla estática consistente con la experiencia de Catálogo.
+- Regla de creación/actualización por nombre dentro de la empresa.
+- Comparación de nombres sin distinción de mayúsculas/minúsculas.
+- Detección de nombres duplicados en el archivo.
+- Protección frente a nombres ambiguos existentes en base.
+- En actualización, `Cantidad total` vacía conserva el valor actual.
+- En creación, `Cantidad total` vacía utiliza `1`.
+- Soporte de política de liberación `AUTO` y `MANUAL`.
+
+### Validación
+
+- Flujo funcional completo probado de punta a punta.
+- Login y onboarding validados.
+- Navegación desktop y mobile validada.
+- Búsqueda global validada.
+- Clientes, Catálogo, Recursos, Packs, Stock, Presupuestos y Operaciones validados.
+- Importaciones validadas.
+- Eliminación segura validada.
+- Reservas y lifecycle operativo preservados.
+- Generación de PDF preservada.
+- Validación TypeScript completada con `npx tsc --noEmit`.
+- Build de producción validado con `npm run build`.
+
 ## [v0.0.10] - Stock Management
 
 ### Agregado
@@ -165,18 +245,3 @@ Las versiones `v0.0.1` a `v0.0.7` construyeron progresivamente la base del produ
 - Operaciones.
 
 ---
-
-## Próxima versión
-
-## [v0.1.0] - First pilot-ready MVP
-
-Objetivo previsto:
-
-- estabilización general;
-- revisión visual completa;
-- consistencia de UX/UI;
-- validaciones finales;
-- datos de demo;
-- recorrido end-to-end;
-- corrección de errores;
-- preparación para presentación y piloto.

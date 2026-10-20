@@ -5,6 +5,7 @@ import {
 } from "@/modules/packs/queries";
 
 import {
+  deletePack,
   togglePackStatus,
   updatePack,
 } from "@/modules/packs/actions";
@@ -358,6 +359,26 @@ export async function PATCH(
       {
         status: 400,
       }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+    const { company } = await getActiveCompany();
+
+    await deletePack(company.id, id);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/packs/[id] error:", error);
+    return NextResponse.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el pack." },
+      { status: 409 }
     );
   }
 }

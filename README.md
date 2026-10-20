@@ -10,9 +10,9 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, pres
 
 ## Estado actual
 
-**Versión actual: `v0.0.10`**
+**Versión actual: `v0.1.0`**
 
-El proyecto se encuentra en la etapa final de construcción del primer MVP funcional.
+El proyecto alcanzó su primer MVP pilot-ready, con los principales flujos funcionales implementados, estabilizados y visualmente unificados.
 
 Actualmente se encuentran implementados los módulos base necesarios para recorrer el flujo principal:
 
@@ -32,7 +32,7 @@ Reservas y ejecución
 Stock
 ```
 
-La siguiente etapa está enfocada en estabilización, consistencia visual y preparación del primer MVP piloto (`v0.1.0`).
+La versión `v0.1.0` consolida el primer MVP listo para demostración y validación con usuarios piloto.
 
 ---
 
@@ -45,6 +45,32 @@ La siguiente etapa está enfocada en estabilización, consistencia visual y prep
 - Soporte multiempresa.
 - Selección de empresa activa.
 - Separación de información por `companyId`.
+
+---
+
+### Dashboard
+
+El Dashboard centraliza información operativa real de la empresa.
+
+Incluye:
+
+- Presupuestado del mes.
+- Productos activos.
+- Clientes activos.
+- Operaciones activas.
+- Evolución de presupuestos de los últimos 30 días.
+- Estado del stock.
+- Últimos presupuestos.
+- Próximas operaciones.
+- Alertas de stock con navegación directa a la vista filtrada.
+
+El buscador global permite localizar rápidamente clientes, productos, servicios, recursos, Packs, Presupuestos y Operaciones.
+
+Puede abrirse también mediante:
+
+```text
+Ctrl + K
+```
 
 ---
 
@@ -187,9 +213,24 @@ De esta manera, Stock y Operaciones comparten el mismo flujo de inventario.
 
 ### Importación masiva
 
-Permite cargar información del catálogo mediante archivos Excel y CSV para agilizar la configuración inicial de una empresa.
+Yacaré permite realizar cargas masivas mediante archivos Excel y CSV para agilizar la configuración inicial de una empresa.
 
-Incluye validación, vista previa y actualización por SKU.
+Actualmente se soporta importación para:
+
+- Catálogo.
+- Recursos.
+
+La importación incluye:
+
+- Plantillas descargables.
+- Validación previa.
+- Vista previa.
+- Detección de errores y duplicados.
+- Creación y actualización de registros.
+
+En Catálogo, la actualización se realiza por SKU.
+
+En Recursos, la coincidencia se realiza por nombre dentro de la empresa, ignorando mayúsculas y minúsculas.
 
 ---
 
@@ -482,6 +523,26 @@ También puede imprimirse y exportarse a PDF.
 
 ---
 
+## Eliminación segura
+
+Yacaré aplica reglas de eliminación para preservar la trazabilidad del negocio.
+
+La eliminación definitiva solo se permite cuando una entidad no posee dependencias relevantes o historial operativo.
+
+Ejemplos:
+
+- Clientes sin uso pueden eliminarse.
+- Clientes con historial deben desactivarse.
+- Productos o Servicios con movimientos, reservas o uso histórico no pueden eliminarse.
+- Recursos utilizados en Packs, Presupuestos, Operaciones o reservas deben conservarse.
+- Packs utilizados por otras entidades no pueden eliminarse.
+- Presupuestos solo pueden eliminarse mientras estén en `DRAFT`.
+- Operaciones solo pueden eliminarse mientras estén en `DRAFT` y no hayan sido confirmadas.
+
+Cuando una entidad ya forma parte de la historia del negocio, Yacaré prioriza desactivación o conservación en lugar de borrado físico.
+
+---
+
 ## Conceptos principales
 
 ### Producto
@@ -607,21 +668,26 @@ Gestión central de Stock
 
 ---
 
-## Próximo objetivo: v0.1.0
+## Estado de v0.1.0
 
-La siguiente versión queda orientada a cerrar el primer MVP suficientemente estable y presentable para utilizarse en un piloto real.
+La versión `v0.1.0` representa el primer MVP pilot-ready de Yacaré.
 
-El foco estará puesto principalmente en:
+El cierre de esta versión incluyó:
 
-- Revisión visual completa del producto.
-- Consistencia entre pantallas.
-- Mejoras de UX.
-- Estados vacíos y mensajes.
-- Validaciones finales.
-- Datos de demostración.
-- Recorrido end-to-end.
-- Corrección de errores encontrados durante el recorrido.
-- Preparación del deploy y demo final.
+- Dashboard conectado a datos reales.
+- Revisión visual completa.
+- Consistencia de UX/UI entre módulos.
+- Mejoras de navegación desktop y mobile.
+- Buscador global.
+- Mejoras de contraste y formularios.
+- Cierre de modales mediante `Escape` y backdrop.
+- Reglas de eliminación segura.
+- Importación masiva de Recursos.
+- Mejoras de experiencia en Clientes, Catálogo, Recursos, Packs, Stock, Presupuestos y Operaciones.
+- Validaciones finales de TypeScript y build de producción.
+- Recorrido end-to-end del flujo principal.
+
+La preparación de datos de demostración y del material de presentación se realizará de forma separada, para construir una demo controlada y coherente con el usuario piloto.
 
 Quedan fuera del alcance inmediato:
 
@@ -632,6 +698,8 @@ Quedan fuera del alcance inmediato:
 - Lotes y vencimientos.
 - Inventario contable avanzado.
 - Asignación individual avanzada de recursos.
+- Integración real con Google/Microsoft.
+- Recuperación de contraseña.
 
 ---
 
@@ -649,7 +717,7 @@ La versión:
 v0.1.0
 ```
 
-queda reservada para el primer MVP suficientemente estable y completo para ser utilizado en un piloto real.
+corresponde al primer MVP suficientemente estable y completo para ser presentado y utilizado en un piloto real.
 
 ---
 

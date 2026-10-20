@@ -35,8 +35,8 @@ export default function RegisterPage() {
 
     try {
       const result = await authClient.signUp.email({
-        name,
-        email,
+        name: name.trim(),
+        email: email.trim(),
         password,
       });
 
@@ -55,7 +55,7 @@ export default function RegisterPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          companyName,
+          companyName: companyName.trim(),
         }),
       });
 
@@ -133,6 +133,12 @@ export default function RegisterPage() {
         {/* Panel derecho */}
         <section className="flex h-full items-center justify-center overflow-y-auto px-6 py-8 sm:px-10 lg:px-12">
           <div className="w-full max-w-[420px]">
+            <Link
+              href="/"
+              className="mb-8 inline-flex text-xl font-semibold tracking-tight text-[#063b30] lg:hidden"
+            >
+              Yacaré
+            </Link>
 
             <div className="mb-8">
               <h2 className="text-3xl font-semibold tracking-tight text-neutral-900">
@@ -169,7 +175,7 @@ export default function RegisterPage() {
                     placeholder="Tu nombre"
                     autoComplete="name"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
               </div>
@@ -199,7 +205,7 @@ export default function RegisterPage() {
                     placeholder="Nombre de tu empresa"
                     autoComplete="organization"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
               </div>
@@ -227,7 +233,7 @@ export default function RegisterPage() {
                     placeholder="tu@email.com"
                     autoComplete="email"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
               </div>
@@ -258,7 +264,7 @@ export default function RegisterPage() {
                     autoComplete="new-password"
                     minLength={8}
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-12 text-neutral-900 outline-none transition placeholder:text-neutral-300 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-12 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
 
                   <button
