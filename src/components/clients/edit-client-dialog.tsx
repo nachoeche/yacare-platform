@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import {
   FormEvent,
   useEffect,
@@ -58,6 +60,12 @@ export function EditClientDialog({
     setNotes(client.notes ?? "");
     setError("");
   }, [client]);
+
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: handleClose,
+    disabled: saving,
+  });
 
   if (!open || !client) {
     return null;
@@ -146,7 +154,7 @@ export function EditClientDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleBackdropMouseDown}>
       <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-neutral-200 bg-white shadow-xl">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-neutral-100 bg-white px-6 py-5">
           <div>
@@ -181,6 +189,7 @@ export function EditClientDialog({
 
               <input
                 value={name}
+                placeholder="Ej. Juan Pérez o Empresa X"
                 onChange={(event) =>
                   setName(event.target.value)
                 }
@@ -195,6 +204,7 @@ export function EditClientDialog({
 
               <input
                 value={legalName}
+                placeholder="Ej. Empresa X S.A."
                 onChange={(event) =>
                   setLegalName(event.target.value)
                 }
@@ -209,6 +219,7 @@ export function EditClientDialog({
 
               <input
                 value={taxId}
+                placeholder="Ej. 30-12345678-9"
                 onChange={(event) =>
                   setTaxId(event.target.value)
                 }
@@ -224,6 +235,7 @@ export function EditClientDialog({
               <input
                 type="email"
                 value={email}
+                placeholder="cliente@empresa.com"
                 onChange={(event) =>
                   setEmail(event.target.value)
                 }
@@ -238,6 +250,7 @@ export function EditClientDialog({
 
               <input
                 value={phone}
+                placeholder="Ej. +54 11 1234-5678"
                 onChange={(event) =>
                   setPhone(event.target.value)
                 }
@@ -252,6 +265,7 @@ export function EditClientDialog({
 
               <input
                 value={address}
+                placeholder="Ej. Av. Corrientes 1234"
                 onChange={(event) =>
                   setAddress(event.target.value)
                 }
@@ -266,6 +280,7 @@ export function EditClientDialog({
 
               <input
                 value={city}
+                placeholder="Ej. CABA"
                 onChange={(event) =>
                   setCity(event.target.value)
                 }
@@ -280,6 +295,7 @@ export function EditClientDialog({
 
               <textarea
                 value={notes}
+                placeholder="Información adicional sobre el cliente..."
                 onChange={(event) =>
                   setNotes(event.target.value)
                 }

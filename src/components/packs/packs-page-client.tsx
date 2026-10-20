@@ -7,6 +7,7 @@ import {
   Plus,
   Power,
   Search,
+  Trash2,
 } from "lucide-react";
 
 import {
@@ -25,6 +26,8 @@ import {
 import {
   EditPackDialog,
 } from "./edit-pack-dialog";
+
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 import type {
   PackBuilderOptions,
@@ -80,6 +83,10 @@ export function PacksPageClient({
   ] = useState<PackView | null>(
     null
   );
+
+  const [deleteTarget, setDeleteTarget] = useState<PackView | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const filteredPacks =
     useMemo(() => {
@@ -174,6 +181,24 @@ export function PacksPageClient({
     }
   }
 
+  async function handleDeletePack() {
+    if (!deleteTarget) return;
+    setDeletingId(deleteTarget.id);
+    setDeleteError(null);
+    try {
+      const response = await fetch(`/api/packs/${deleteTarget.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar el pack.");
+      setDeleteTarget(null);
+      setStatusMessage({ type: "success", text: "Pack eliminado definitivamente." });
+      router.refresh();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "No se pudo eliminar el pack.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1400px]">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -237,15 +262,35 @@ export function PacksPageClient({
             </div>
 
             <h2 className="mt-4 font-semibold text-slate-900">
-              No encontramos packs
+              {search.trim()
+                ? "No encontramos packs"
+                : "Todavía no hay packs"}
             </h2>
 
             <p className="mt-1 max-w-md text-sm leading-6 text-neutral-500">
-              Creá combinaciones de
-              productos, servicios y
-              recursos para reutilizarlas
-              después en presupuestos.
+              {search.trim()
+                ? "Probá con otro nombre o descripción."
+                : "Creá el primer pack para reutilizar combinaciones de productos, servicios y recursos en presupuestos y operaciones."}
             </p>
+
+            {search.trim() ? (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="mt-5 inline-flex h-10 items-center justify-center rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-neutral-700 transition hover:bg-neutral-50"
+              >
+                Limpiar búsqueda
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setCreateDialogOpen(true)}
+                className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-medium text-white transition hover:bg-emerald-800"
+              >
+                <Plus size={16} />
+                Nuevo pack
+              </button>
+            )}
           </div>
         ) : (
           <>
@@ -331,7 +376,9 @@ export function PacksPageClient({
                                 {
                                   pack.catalogItemsCount
                                 }{" "}
-                                catálogo
+                                {pack.catalogItemsCount === 1
+                                  ? "producto/servicio"
+                                  : "productos/servicios"}
                               </span>
                             )}
 
@@ -341,7 +388,9 @@ export function PacksPageClient({
                                 {
                                   pack.resourcesCount
                                 }{" "}
-                                recursos
+                                {pack.resourcesCount === 1
+                                  ? "recurso"
+                                  : "recursos"}
                               </span>
                             )}
 
@@ -351,7 +400,9 @@ export function PacksPageClient({
                                 {
                                   pack.childPacksCount
                                 }{" "}
-                                packs
+                                {pack.childPacksCount === 1
+                                  ? "pack"
+                                  : "packs"}
                               </span>
                             )}
 
@@ -376,7 +427,9 @@ export function PacksPageClient({
                             {getPackItemCount(
                               pack
                             )}{" "}
-                            componentes
+                            {getPackItemCount(pack) === 1
+                              ? "componente"
+                              : "componentes"}
                           </p>
                         </td>
 
@@ -441,6 +494,20 @@ export function PacksPageClient({
                                 }
                               />
                             </button>
+
+                            <button
+                              type="button"
+                              title={pack.canDelete ? "Eliminar pack" : pack.deleteBlockedReason ?? "Este pack no se puede eliminar"}
+                              onClick={() => {
+                                if (!pack.canDelete) return;
+                                setDeleteError(null);
+                                setDeleteTarget(pack);
+                              }}
+                              disabled={!pack.canDelete || deletingId === pack.id}
+                              className="flex h-9 w-9 items-center justify-center rounded-lg text-neutral-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-25"
+                            >
+                              <Trash2 size={17} />
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -482,6 +549,16 @@ export function PacksPageClient({
             null
           )
         }
+      />
+
+      <DeleteConfirmDialog
+        open={deleteTarget !== null}
+        title="Eliminar pack"
+        description={deleteTarget ? `Esta acción eliminará definitivamente “${deleteTarget.name}”. No se puede deshacer.` : ""}
+        pending={deletingId !== null}
+        error={deleteError}
+        onClose={() => { if (!deletingId) { setDeleteTarget(null); setDeleteError(null); } }}
+        onConfirm={handleDeletePack}
       />
 
       {packPendingStatusChange && (

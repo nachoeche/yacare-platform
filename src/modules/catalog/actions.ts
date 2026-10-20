@@ -54,6 +54,7 @@ type CreateCatalogItemInput = {
   price?: number;
   trackStock?: boolean;
   initialStock?: number;
+  minStock?: number;
 };
 
 export async function createCatalogItem(
@@ -76,6 +77,7 @@ export async function createCatalogItem(
         unit: input.unit || null,
         cost: input.cost,
         price: input.price,
+        minStock: trackStock ? input.minStock ?? null : null,
         trackStock,
         isActive: true,
       },
@@ -114,6 +116,7 @@ type UpdateCatalogItemInput = {
   cost?: number;
   price?: number;
   trackStock?: boolean;
+  minStock?: number;
   isActive?: boolean;
 };
 
@@ -134,6 +137,10 @@ export async function updateCatalogItem(
       unit: input.unit || null,
       cost: input.cost,
       price: input.price,
+      minStock:
+        input.type === "PRODUCT" && (input.trackStock ?? false)
+          ? input.minStock ?? null
+          : null,
       trackStock:
         input.type === "SERVICE"
           ? false
@@ -420,5 +427,42 @@ export async function importCatalogItems(
       created,
       updated,
     };
+  });
+}
+
+export async function deleteCatalogItem(
+  companyId: string,
+  itemId: string
+) {
+  const item = await prisma.catalogItem.findFirst({
+    where: { id: itemId, companyId },
+    select: {
+      id: true,
+      _count: {
+        select: {
+          stockMovements: true,
+          packItems: true,
+          quoteItems: true,
+          operationItems: true,
+          productReservations: true,
+        },
+      },
+    },
+  });
+
+  if (!item) {
+    throw new Error("Ítem no encontrado.");
+  }
+
+  const used = Object.values(item._count).some((count) => count > 0);
+
+  if (used) {
+    throw new Error(
+      "No se puede eliminar este ítem porque posee movimientos de stock o ya fue utilizado en packs, presupuestos u operaciones. Podés desactivarlo para conservar el historial."
+    );
+  }
+
+  return prisma.catalogItem.delete({
+    where: { id: itemId, companyId },
   });
 }

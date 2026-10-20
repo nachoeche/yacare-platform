@@ -8,6 +8,15 @@ export async function getCatalogItems(companyId: string) {
       },
       include: {
         category: true,
+        _count: {
+          select: {
+            stockMovements: true,
+            packItems: true,
+            quoteItems: true,
+            operationItems: true,
+            productReservations: true,
+          },
+        },
       },
       orderBy: {
         createdAt: "desc",

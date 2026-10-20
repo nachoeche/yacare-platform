@@ -1,4 +1,5 @@
 import {
+  deleteCatalogItem,
   toggleCatalogItemStatus,
   updateCatalogItem,
 } from "@/modules/catalog/actions";
@@ -30,6 +31,17 @@ export async function PUT(
       );
     }
 
+    if (
+      body.minStock !== undefined &&
+      body.minStock !== "" &&
+      Number(body.minStock) < 0
+    ) {
+      return Response.json(
+        { error: "El stock mínimo no puede ser negativo." },
+        { status: 400 }
+      );
+    }
+
     const item = await updateCatalogItem({
       companyId: company.id,
       itemId: id,
@@ -46,6 +58,10 @@ export async function PUT(
       price:
         body.price !== undefined && body.price !== ""
           ? Number(body.price)
+          : undefined,
+      minStock:
+        body.minStock !== undefined && body.minStock !== ""
+          ? Number(body.minStock)
           : undefined,
       trackStock: Boolean(body.trackStock),
       isActive: Boolean(body.isActive),
@@ -94,6 +110,26 @@ export async function PATCH(
     return Response.json(
       { error: "No se pudo actualizar el estado." },
       { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { company } = await getActiveCompany();
+    const { id } = await context.params;
+
+    await deleteCatalogItem(company.id, id);
+
+    return Response.json({ success: true });
+  } catch (error) {
+    console.error("Error deleting catalog item:", error);
+    return Response.json(
+      { error: error instanceof Error ? error.message : "No se pudo eliminar el ítem." },
+      { status: 409 }
     );
   }
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+
 import {
   FormEvent,
   useState,
@@ -60,6 +62,11 @@ export function CreateResourceDialog({
   ] = useState("");
 
   const [
+    price,
+    setPrice,
+  ] = useState("");
+
+  const [
     capacity,
     setCapacity,
   ] = useState("");
@@ -92,6 +99,12 @@ export function CreateResourceDialog({
     setSaving,
   ] = useState(false);
 
+  const { handleBackdropMouseDown } = useModalDismiss({
+    open,
+    onClose: handleClose,
+    disabled: saving,
+  });
+
   if (!open) {
     return null;
   }
@@ -102,6 +115,7 @@ export function CreateResourceDialog({
     setType("");
     setUnit("");
     setCost("");
+    setPrice("");
     setCapacity("");
     setCapacityUnit("");
     setTotalQuantity("1");
@@ -139,6 +153,11 @@ export function CreateResourceDialog({
         ? undefined
         : Number(cost);
 
+    const parsedPrice =
+      price.trim() === ""
+        ? undefined
+        : Number(price);
+
     const parsedCapacity =
       capacity.trim() === ""
         ? undefined
@@ -158,6 +177,20 @@ export function CreateResourceDialog({
     ) {
       setError(
         "El costo debe ser un número mayor o igual a 0."
+      );
+
+      return;
+    }
+
+    if (
+      parsedPrice !== undefined &&
+      (
+        Number.isNaN(parsedPrice) ||
+        parsedPrice < 0
+      )
+    ) {
+      setError(
+        "El precio debe ser un número mayor o igual a 0."
       );
 
       return;
@@ -227,6 +260,9 @@ export function CreateResourceDialog({
                 cost:
                   parsedCost,
 
+                price:
+                  parsedPrice,
+
                 capacity:
                   parsedCapacity,
 
@@ -267,8 +303,8 @@ export function CreateResourceDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-neutral-200 bg-white shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onMouseDown={handleBackdropMouseDown}>
+      <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-neutral-200 bg-white shadow-xl">
         <div className="sticky top-0 z-10 flex items-start justify-between border-b border-neutral-100 bg-white px-6 py-5">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">
@@ -395,6 +431,36 @@ export function CreateResourceDialog({
                   inputClass
                 }
               />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-neutral-700">
+                Precio
+              </label>
+
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={
+                  price
+                }
+                onChange={(
+                  event
+                ) =>
+                  setPrice(
+                    event.target.value
+                  )
+                }
+                placeholder="Ej. 35000"
+                className={
+                  inputClass
+                }
+              />
+
+              <p className="mt-1.5 text-xs leading-5 text-neutral-400">
+                Opcional. Usalo si el recurso también tiene un valor comercial propio.
+              </p>
             </div>
 
             <div>
@@ -543,7 +609,7 @@ export function CreateResourceDialog({
             </div>
           )}
 
-          <div className="mt-7 flex flex-col-reverse gap-3 border-t border-neutral-100 pt-5 sm:flex-row sm:justify-end">
+          <div className="sticky bottom-0 -mx-6 -mb-6 mt-7 flex flex-col-reverse gap-3 border-t border-neutral-100 bg-white px-6 py-5 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={

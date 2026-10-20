@@ -7,6 +7,7 @@ import {
 } from "@/modules/companies/get-active-company";
 
 import {
+  deleteDraftOperation,
   confirmOperation,
   releaseOperationResource,
   updateOperation,
@@ -410,4 +411,25 @@ function getErrorMessage(
   return error instanceof Error
     ? error.message
     : "Ocurrió un error inesperado.";
+}
+
+
+export async function DELETE(
+  _request: Request,
+  context: RouteContext
+) {
+  try {
+    const { id } = await context.params;
+    const { company } = await getActiveCompany();
+
+    await deleteDraftOperation(company.id, id);
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("DELETE /api/operations/[id]", error);
+    return NextResponse.json(
+      { error: getErrorMessage(error) },
+      { status: 409 }
+    );
+  }
 }
