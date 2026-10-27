@@ -1,24 +1,21 @@
 import { prisma } from "@/lib/prisma";
+import { requirePermission } from "@/modules/rbac/authorization";
+import { PERMISSIONS } from "@/modules/rbac/permissions";
 
 export async function requireCompanyManager(userId: string, companyId: string) {
-  const membership = await prisma.companyUser.findFirst({
-    where: {
-      userId,
-      companyId,
-      status: "ACTIVE",
-      role: { in: ["OWNER", "ADMIN"] },
-    },
+  const { session, tenant, membership } = await requirePermission(PERMISSIONS.USERS_MANAGE);
+
+  if (session.user.id !== userId || tenant.companyId !== companyId) {
+    throw new Error("No tenés permisos para administrar usuarios de esta empresa.");
+  }
+
+  return prisma.companyUser.findUniqueOrThrow({
+    where: { id: membership.id },
     include: {
       company: true,
       user: { select: { id: true, name: true, email: true } },
     },
   });
-
-  if (!membership) {
-    throw new Error("No tenés permisos para administrar usuarios de esta empresa.");
-  }
-
-  return membership;
 }
 
 export async function updateMembershipStatus(input: {

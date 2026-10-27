@@ -11,7 +11,7 @@ import {
 
 export default async function ClientsPage() {
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("clients.read");
 
   const clients =
     await getClients(company.id);

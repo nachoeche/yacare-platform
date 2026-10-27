@@ -55,6 +55,10 @@ La versión `v0.1.0` consolida el primer MVP listo para demostración y validaci
 - Protección del último `OWNER` activo de una empresa.
 - Separación de información por `companyId`.
 - Validación explícita de orígenes confiables para los flujos de autenticación.
+- Control de acceso por roles y permisos (RBAC) a nivel empresa.
+- Roles base `OWNER`, `ADMIN` y `MEMBER`.
+- Soporte para roles personalizados.
+- Autorización backend mediante `requirePermission(...)`.
 
 La autenticación fue estabilizada para soportar correctamente los orígenes de desarrollo autorizados sin deshabilitar las protecciones CSRF de Better Auth.
 
@@ -671,6 +675,147 @@ Las membresías pueden desactivarse de manera independiente sin eliminar al usua
 
 ---
 
+## Roles y permisos (RBAC)
+
+Yacaré implementa control de acceso basado en roles y permisos por empresa.
+
+La autorización sigue el modelo:
+
+```text
+User
+↓
+CompanyUser
+↓
+CompanyUserRole
+↓
+Role
+↓
+RolePermission
+↓
+Permission
+```
+
+Los roles base son:
+
+- `OWNER`;
+- `ADMIN`;
+- `MEMBER`.
+
+`OWNER` es un rol de sistema inmutable y conserva todos los permisos.
+
+`ADMIN` y `MEMBER` se crean con una configuración inicial, pero sus permisos pueden adaptarse por empresa.
+
+También pueden crearse roles personalizados, por ejemplo:
+
+```text
+Comercial
+Depósito
+Operaciones
+Administración
+Contabilidad
+```
+
+Los permisos utilizan el formato:
+
+```text
+recurso.accion
+```
+
+Ejemplos:
+
+```text
+clients.read
+clients.create
+clients.update
+clients.delete
+
+inventory.read
+inventory.adjust
+
+quotes.read
+quotes.create
+quotes.approve
+
+operations.read
+operations.confirm
+
+users.invite
+users.manage
+
+roles.read
+roles.manage
+```
+
+La validación principal se realiza en backend mediante un guard central:
+
+```text
+requirePermission(...)
+```
+
+El guard valida:
+
+```text
+Session
+↓
+TenantContext
+↓
+Membership ACTIVE
+↓
+Roles
+↓
+Permissions
+↓
+Authorized / Forbidden
+```
+
+La interfaz puede ocultar acciones según permisos, pero la autorización del servidor continúa siendo obligatoria incluso si un endpoint se invoca directamente.
+
+### Administración de roles
+
+La pantalla de Roles y permisos utiliza una matriz de permisos tipo planilla:
+
+```text
+Permiso × Rol
+```
+
+Permite:
+
+- expandir y contraer grupos de permisos;
+- expandir o contraer todos los grupos;
+- buscar roles;
+- buscar permisos;
+- editar `ADMIN` y `MEMBER`;
+- crear roles personalizados;
+- modificar nombre, descripción y permisos de roles personalizados;
+- eliminar roles personalizados;
+- mantener `OWNER` bloqueado e inmutable;
+- seleccionar o quitar permisos por grupo;
+- utilizar encabezados y columnas sticky para facilitar la navegación en matrices grandes.
+
+Los roles personalizados pueden eliminarse incluso si poseen asignaciones. En ese caso se eliminan esas asignaciones y los usuarios conservan su rol base.
+
+### Asignaciones
+
+Cada usuario conserva exactamente un rol base:
+
+```text
+OWNER
+o
+ADMIN
+o
+MEMBER
+```
+
+y puede recibir adicionalmente uno o más roles personalizados.
+
+Los permisos acumulados son la unión de todos sus roles.
+
+La tabla de asignaciones permite buscar usuarios por nombre o email y administrar fácilmente sus roles.
+
+La base de datos también impide asignar a un miembro de una empresa un rol perteneciente a otra empresa.
+
+---
+
 ## Principio multiempresa
 
 Toda información de negocio pertenece a una empresa.
@@ -731,22 +876,23 @@ Gestión central de Stock
 
 ## Próximo bloque de desarrollo
 
-### Role Based Access Control
+### Security Audit Logging
 
-El siguiente bloque P0 estará enfocado en definir qué puede hacer cada usuario dentro de una empresa.
+El siguiente bloque P0 estará enfocado en registrar de manera confiable las acciones sensibles realizadas dentro de cada empresa.
 
 Objetivos principales:
 
-- crear roles y permisos granulares por empresa;
-- incorporar permisos con formato `recurso.accion`;
-- crear un guard backend reutilizable para autorización;
-- aplicar permisos a Server Actions, APIs y operaciones sensibles;
-- preparar administración de roles personalizados;
-- validar escalada horizontal y vertical;
-- asegurar que ocultar acciones en UI nunca reemplace la validación en servidor;
-- preparar la base para auditoría y database-per-tenant.
+- crear un modelo `AuditLog`;
+- registrar usuario, empresa, acción, entidad y timestamp;
+- conservar contexto relevante antes y después de cambios sensibles;
+- registrar eventos de autenticación, membresías, roles y permisos;
+- registrar acciones críticas de negocio;
+- evitar almacenar secretos o información sensible innecesaria;
+- asegurar que el registro de auditoría sea server-side;
+- permitir futuras consultas y filtros administrativos;
+- preparar la base para trazabilidad, soporte e investigación de incidentes.
 
-Este bloque se implementará sobre la nueva base de membresías, invitaciones, empresa activa y `TenantContext`.
+Este bloque se implementará sobre la base actual de autenticación, `TenantContext`, memberships y RBAC.
 
 ---
 

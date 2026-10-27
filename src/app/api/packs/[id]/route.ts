@@ -57,7 +57,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.read");
 
     const pack =
       await getPackById(
@@ -114,7 +114,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.update");
 
     const currentPack =
       await getPackById(
@@ -295,7 +295,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.update");
 
     const pack =
       await getPackById(
@@ -369,7 +369,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("packs.delete");
 
     await deletePack(company.id, id);
 

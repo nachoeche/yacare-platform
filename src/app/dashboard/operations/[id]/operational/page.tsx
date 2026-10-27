@@ -26,7 +26,7 @@ export default async function OperationOperationalPage({
   const { id } = await params;
 
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("operations.read");
 
   const operation =
     await getOperationById(

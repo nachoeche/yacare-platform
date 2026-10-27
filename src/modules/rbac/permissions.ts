@@ -1,0 +1,121 @@
+export const PERMISSIONS = {
+  DASHBOARD_READ: "dashboard.read",
+
+  CLIENTS_READ: "clients.read",
+  CLIENTS_CREATE: "clients.create",
+  CLIENTS_UPDATE: "clients.update",
+  CLIENTS_DELETE: "clients.delete",
+
+  CATALOG_READ: "catalog.read",
+  CATALOG_CREATE: "catalog.create",
+  CATALOG_UPDATE: "catalog.update",
+  CATALOG_DELETE: "catalog.delete",
+  CATALOG_IMPORT: "catalog.import",
+
+  RESOURCES_READ: "resources.read",
+  RESOURCES_CREATE: "resources.create",
+  RESOURCES_UPDATE: "resources.update",
+  RESOURCES_DELETE: "resources.delete",
+  RESOURCES_IMPORT: "resources.import",
+
+  PACKS_READ: "packs.read",
+  PACKS_CREATE: "packs.create",
+  PACKS_UPDATE: "packs.update",
+  PACKS_DELETE: "packs.delete",
+
+  INVENTORY_READ: "inventory.read",
+  INVENTORY_ADJUST: "inventory.adjust",
+
+  QUOTES_READ: "quotes.read",
+  QUOTES_CREATE: "quotes.create",
+  QUOTES_UPDATE: "quotes.update",
+  QUOTES_DELETE: "quotes.delete",
+  QUOTES_APPROVE: "quotes.approve",
+
+  OPERATIONS_READ: "operations.read",
+  OPERATIONS_CREATE: "operations.create",
+  OPERATIONS_UPDATE: "operations.update",
+  OPERATIONS_DELETE: "operations.delete",
+  OPERATIONS_CONFIRM: "operations.confirm",
+
+  USERS_READ: "users.read",
+  USERS_INVITE: "users.invite",
+  USERS_MANAGE: "users.manage",
+
+  ROLES_READ: "roles.read",
+  ROLES_MANAGE: "roles.manage",
+} as const;
+
+export type PermissionKey = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
+
+export const PERMISSION_DEFINITIONS: ReadonlyArray<{
+  key: PermissionKey;
+  name: string;
+  description: string;
+}> = [
+  { key: PERMISSIONS.DASHBOARD_READ, name: "Ver dashboard", description: "Acceder al dashboard general de la empresa." },
+  { key: PERMISSIONS.CLIENTS_READ, name: "Ver clientes", description: "Consultar clientes." },
+  { key: PERMISSIONS.CLIENTS_CREATE, name: "Crear clientes", description: "Crear clientes." },
+  { key: PERMISSIONS.CLIENTS_UPDATE, name: "Editar clientes", description: "Modificar clientes." },
+  { key: PERMISSIONS.CLIENTS_DELETE, name: "Eliminar clientes", description: "Eliminar clientes cuando las reglas de negocio lo permitan." },
+  { key: PERMISSIONS.CATALOG_READ, name: "Ver catálogo", description: "Consultar productos, servicios y categorías." },
+  { key: PERMISSIONS.CATALOG_CREATE, name: "Crear catálogo", description: "Crear productos, servicios y categorías." },
+  { key: PERMISSIONS.CATALOG_UPDATE, name: "Editar catálogo", description: "Modificar productos y servicios." },
+  { key: PERMISSIONS.CATALOG_DELETE, name: "Eliminar catálogo", description: "Eliminar elementos del catálogo cuando corresponda." },
+  { key: PERMISSIONS.CATALOG_IMPORT, name: "Importar catálogo", description: "Ejecutar importaciones masivas de catálogo." },
+  { key: PERMISSIONS.RESOURCES_READ, name: "Ver recursos", description: "Consultar recursos." },
+  { key: PERMISSIONS.RESOURCES_CREATE, name: "Crear recursos", description: "Crear recursos." },
+  { key: PERMISSIONS.RESOURCES_UPDATE, name: "Editar recursos", description: "Modificar recursos." },
+  { key: PERMISSIONS.RESOURCES_DELETE, name: "Eliminar recursos", description: "Eliminar recursos cuando corresponda." },
+  { key: PERMISSIONS.RESOURCES_IMPORT, name: "Importar recursos", description: "Ejecutar importaciones masivas de recursos." },
+  { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
+  { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
+  { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
+  { key: PERMISSIONS.PACKS_DELETE, name: "Eliminar packs", description: "Eliminar packs cuando corresponda." },
+  { key: PERMISSIONS.INVENTORY_READ, name: "Ver stock", description: "Consultar stock y movimientos." },
+  { key: PERMISSIONS.INVENTORY_ADJUST, name: "Ajustar stock", description: "Registrar movimientos y ajustes de inventario." },
+  { key: PERMISSIONS.QUOTES_READ, name: "Ver presupuestos", description: "Consultar presupuestos." },
+  { key: PERMISSIONS.QUOTES_CREATE, name: "Crear presupuestos", description: "Crear presupuestos." },
+  { key: PERMISSIONS.QUOTES_UPDATE, name: "Editar presupuestos", description: "Modificar presupuestos y su composición." },
+  { key: PERMISSIONS.QUOTES_DELETE, name: "Eliminar presupuestos", description: "Eliminar borradores cuando corresponda." },
+  { key: PERMISSIONS.QUOTES_APPROVE, name: "Aprobar presupuestos", description: "Cambiar estados comerciales sensibles del presupuesto." },
+  { key: PERMISSIONS.OPERATIONS_READ, name: "Ver operaciones", description: "Consultar operaciones y necesidades." },
+  { key: PERMISSIONS.OPERATIONS_CREATE, name: "Crear operaciones", description: "Crear operaciones." },
+  { key: PERMISSIONS.OPERATIONS_UPDATE, name: "Editar operaciones", description: "Modificar operaciones y su composición." },
+  { key: PERMISSIONS.OPERATIONS_DELETE, name: "Eliminar operaciones", description: "Eliminar borradores cuando corresponda." },
+  { key: PERMISSIONS.OPERATIONS_CONFIRM, name: "Confirmar operaciones", description: "Confirmar operaciones y afectar reservas." },
+  { key: PERMISSIONS.USERS_READ, name: "Ver usuarios", description: "Consultar miembros e invitaciones de la empresa." },
+  { key: PERMISSIONS.USERS_INVITE, name: "Invitar usuarios", description: "Crear, reenviar y revocar invitaciones." },
+  { key: PERMISSIONS.USERS_MANAGE, name: "Administrar usuarios", description: "Activar, desactivar y administrar membresías." },
+  { key: PERMISSIONS.ROLES_READ, name: "Ver roles", description: "Consultar roles y permisos." },
+  { key: PERMISSIONS.ROLES_MANAGE, name: "Administrar roles", description: "Crear y editar roles personalizados y asignaciones." },
+];
+
+const ALL = PERMISSION_DEFINITIONS.map((item) => item.key);
+
+export const SYSTEM_ROLE_PERMISSIONS: Record<"OWNER" | "ADMIN" | "MEMBER", readonly PermissionKey[]> = {
+  OWNER: ALL,
+  ADMIN: ALL.filter((permission) => permission !== PERMISSIONS.ROLES_MANAGE),
+  MEMBER: [
+    PERMISSIONS.DASHBOARD_READ,
+    PERMISSIONS.CLIENTS_READ,
+    PERMISSIONS.CLIENTS_CREATE,
+    PERMISSIONS.CLIENTS_UPDATE,
+    PERMISSIONS.CATALOG_READ,
+    PERMISSIONS.RESOURCES_READ,
+    PERMISSIONS.PACKS_READ,
+    PERMISSIONS.INVENTORY_READ,
+    PERMISSIONS.QUOTES_READ,
+    PERMISSIONS.QUOTES_CREATE,
+    PERMISSIONS.QUOTES_UPDATE,
+    PERMISSIONS.OPERATIONS_READ,
+    PERMISSIONS.OPERATIONS_CREATE,
+    PERMISSIONS.OPERATIONS_UPDATE,
+  ],
+};
+
+export const SYSTEM_ROLE_LABELS = {
+  OWNER: "Owner",
+  ADMIN: "Administrador",
+  MEMBER: "Miembro",
+} as const;

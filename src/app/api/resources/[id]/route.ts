@@ -27,7 +27,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.read");
 
     const resource =
       await getResourceById(
@@ -77,7 +77,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.update");
 
     const body =
       await request.json();
@@ -338,7 +338,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.update");
 
     const body =
       await request.json();
@@ -410,7 +410,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("resources.delete");
 
     await deleteResource(company.id, id);
 

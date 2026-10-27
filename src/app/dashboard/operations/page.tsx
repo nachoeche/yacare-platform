@@ -13,7 +13,7 @@ import {
 
 export default async function OperationsPage() {
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("operations.read");
 
   const [
     operations,

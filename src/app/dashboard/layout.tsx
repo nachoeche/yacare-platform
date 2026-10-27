@@ -13,7 +13,7 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[#f5f8f6]">
-      <Sidebar />
+      <Sidebar permissions={tenant.permissions} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
@@ -21,6 +21,7 @@ export default async function DashboardLayout({
           companyName={tenant.company.name}
           activeCompanyId={tenant.companyId}
           role={tenant.role}
+          permissions={tenant.permissions}
           companies={companies.map((membership) => ({
             id: membership.company.id,
             name: membership.company.name,

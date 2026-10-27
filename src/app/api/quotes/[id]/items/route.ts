@@ -45,7 +45,7 @@ export async function POST(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     const body: AddQuoteItemBody =
       await request.json();

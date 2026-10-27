@@ -29,7 +29,7 @@ export async function PATCH(
   }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("inventory.adjust");
     const { id } = await context.params;
     const body = await request.json();
 

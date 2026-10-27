@@ -15,6 +15,7 @@ import {
   Search,
   UserRound,
   UserCog,
+  ShieldCheck,
   Users,
   Wrench,
   X,
@@ -31,6 +32,7 @@ type TopbarProps = {
   companyName: string;
   activeCompanyId: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
+  permissions: string[];
   companies: { id: string; name: string }[];
 };
 
@@ -62,6 +64,7 @@ export function Topbar({
   companyName,
   activeCompanyId,
   role,
+  permissions,
   companies,
 }: TopbarProps) {
   const router = useRouter();
@@ -427,7 +430,7 @@ export function Topbar({
                   </div>
                 ) : null}
 
-                {role === "OWNER" || role === "ADMIN" ? (
+                {permissions.includes("users.read") ? (
                   <Link
                     href="/dashboard/settings/users"
                     role="menuitem"
@@ -436,6 +439,18 @@ export function Topbar({
                   >
                     <UserCog size={17} className="text-slate-400" />
                     Administrar usuarios
+                  </Link>
+                ) : null}
+
+                {permissions.includes("roles.read") ? (
+                  <Link
+                    href="/dashboard/settings/roles"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+                  >
+                    <ShieldCheck size={17} className="text-slate-400" />
+                    Roles y permisos
                   </Link>
                 ) : null}
 
@@ -460,6 +475,7 @@ export function Topbar({
           pathname={pathname}
           companyName={companyName}
           onClose={() => setMobileNavOpen(false)}
+          permissions={permissions}
         />
       ) : null}
 
@@ -516,10 +532,12 @@ function MobileNavigation({
   pathname,
   companyName,
   onClose,
+  permissions,
 }: {
   pathname: string;
   companyName: string;
   onClose: () => void;
+  permissions: string[];
 }) {
   return (
     <div className="fixed inset-0 z-50 lg:hidden" onMouseDown={onClose}>
@@ -550,7 +568,7 @@ function MobileNavigation({
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          {dashboardNavigation.map((item) => {
+          {dashboardNavigation.filter((item) => permissions.includes(item.permission)).map((item) => {
             const Icon = item.icon;
             const active = isDashboardNavigationActive(pathname, item.href);
 

@@ -125,6 +125,7 @@ model Company {
   users                CompanyUser[]
   activeUsers          User[]              @relation("ActiveCompany")
   invitations         CompanyInvitation[]
+  roles               Role[]
   categories           Category[]
   catalogItems         CatalogItem[]
   stockMovements       StockMovement[]
@@ -149,12 +150,70 @@ model CompanyUser {
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignedRoles CompanyUserRole[]
 
   @@unique([userId, companyId])
+  @@unique([id, companyId])
   @@index([companyId])
   @@index([userId])
 }
 
+
+model Permission {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  roles RolePermission[]
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  companyId   String
+  key         String
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company     Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  members     CompanyUserRole[]
+
+  @@unique([companyId, key])
+  @@unique([id, companyId])
+  @@index([companyId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model CompanyUserRole {
+  companyUserId String
+  roleId        String
+  companyId     String
+  assignedAt    DateTime @default(now())
+
+  companyUser CompanyUser @relation(fields: [companyUserId, companyId], references: [id, companyId], onDelete: Cascade)
+  role        Role        @relation(fields: [roleId, companyId], references: [id, companyId], onDelete: Cascade)
+
+  @@id([companyUserId, roleId])
+  @@index([roleId, companyId])
+  @@index([companyId])
+}
 
 model CompanyInvitation {
   id          String           @id @default(cuid())

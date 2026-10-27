@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession } from "@/lib/session";
+import { getMembershipPermissions } from "@/modules/rbac/service";
 
 export type TenantContext = {
   userId: string;
@@ -93,6 +94,8 @@ export async function getTenantContext(): Promise<{
     redirect("/register");
   }
 
+  const permissions = await getMembershipPermissions(membership.id);
+
   return {
     session,
     membership,
@@ -102,7 +105,7 @@ export async function getTenantContext(): Promise<{
       membershipId: membership.id,
       membershipStatus: "ACTIVE",
       role: membership.role,
-      permissions: [],
+      permissions,
       company: {
         id: membership.company.id,
         name: membership.company.name,

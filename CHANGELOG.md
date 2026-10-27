@@ -8,6 +8,60 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Roles y permisos (RBAC)
+
+- Se agregaron los modelos `Role`, `Permission`, `RolePermission` y `CompanyUserRole`.
+- Se mantuvieron los roles base `OWNER`, `ADMIN` y `MEMBER`.
+- Se agregó soporte para roles personalizados por empresa.
+- Se incorporó un catálogo de permisos granulares con formato `recurso.accion`.
+- Se agregó el guard central `requirePermission(...)`.
+- El guard valida sesión, `TenantContext`, membresía activa, roles y permisos.
+- Las APIs y mutaciones sensibles pasan a validar permisos en backend.
+- La UI oculta módulos y acciones según permisos sin reemplazar la validación del servidor.
+- Se aplicaron permisos a Clientes, Catálogo, Recursos, Packs, Stock, Presupuestos, Operaciones, Usuarios, Invitaciones y búsqueda global.
+- Se agregó protección contra escalada cross-company en asignaciones de roles.
+- La base de datos impide asignar roles de una empresa a memberships de otra.
+- Se agregó migración automática de memberships existentes hacia sus roles base equivalentes.
+- Las nuevas empresas crean automáticamente sus roles y permisos base.
+- Las invitaciones asignan correctamente el rol base correspondiente al aceptarse.
+
+### Administración de roles
+
+- Se agregó la pantalla `Roles y permisos`.
+- Se reemplazó la vista inicial de tarjetas por una matriz de permisos tipo planilla.
+- Los grupos de permisos pueden expandirse y contraerse individualmente.
+- Se agregaron acciones `Expandir todo` y `Contraer todo`.
+- Se agregó búsqueda de roles.
+- Se agregó búsqueda de permisos.
+- Se agregó búsqueda de usuarios por nombre o email.
+- Se agregaron encabezados y primera columna sticky para facilitar la navegación.
+- `OWNER` permanece inmutable y conserva todos los permisos.
+- `ADMIN` y `MEMBER` pueden personalizarse por empresa.
+- Los roles personalizados pueden crearse, renombrarse, editarse y eliminarse.
+- Al eliminar un rol personalizado, se eliminan sus asignaciones sin afectar el rol base de los usuarios.
+- El modal de roles permite buscar permisos y seleccionar o quitar permisos por grupo.
+- Cada usuario mantiene un único rol base y puede acumular roles personalizados adicionales.
+
+### Base de datos RBAC
+
+- Se agregó la migración `20261027190000_add_rbac`.
+- Se agregó backfill de roles para memberships existentes.
+- Se agregaron restricciones de integridad para evitar asignaciones de roles entre empresas.
+
+### Validación RBAC
+
+- Se validó que `OWNER` conserve todos los permisos.
+- Se validó que `ADMIN` y `MEMBER` puedan personalizarse sin que sus cambios se sobrescriban posteriormente.
+- Se validó la creación, edición y eliminación de roles personalizados.
+- Se validó la acumulación de permisos mediante múltiples roles.
+- Se validó el reemplazo correcto entre roles base.
+- Se validó la protección backend frente a acceso directo sin permiso.
+- Se validó el bloqueo de asignaciones cross-company.
+- Se validaron filtros, búsqueda y comportamiento expandible de la matriz.
+- Se validó manualmente el flujo completo de administración de roles y usuarios.
+- Se ejecutó correctamente `npx tsc --noEmit`.
+
+
 ### Multiempresa y membresías
 
 - Se reemplazó la selección implícita de la primera empresa disponible por una empresa activa persistida y validada desde servidor.

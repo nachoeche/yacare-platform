@@ -12,7 +12,7 @@ export async function PUT(
   }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("catalog.update");
     const { id } = await context.params;
 
     const body = await request.json();
@@ -85,7 +85,7 @@ export async function PATCH(
   }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("catalog.update");
     const { id } = await context.params;
 
     const body = await request.json();
@@ -119,7 +119,7 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("catalog.delete");
     const { id } = await context.params;
 
     await deleteCatalogItem(company.id, id);

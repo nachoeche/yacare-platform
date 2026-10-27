@@ -22,7 +22,7 @@ export default async function QuoteDetailPage({
 }: Props) {
   const { id } = await params;
 
-  const { company } = await getActiveCompany();
+  const { company } = await getActiveCompany("quotes.read");
 
   const [quote, options] = await Promise.all([
     getQuoteById(company.id, id),

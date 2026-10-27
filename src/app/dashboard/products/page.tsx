@@ -6,7 +6,7 @@ import {
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 
 export default async function ProductsPage() {
-  const { company } = await getActiveCompany();
+  const { company } = await getActiveCompany("catalog.read");
 
   const [items, categories] = await Promise.all([
     getCatalogItems(company.id),

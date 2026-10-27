@@ -4,7 +4,7 @@ import type { ResourceImportRow } from "@/modules/resources/import-types";
 
 export async function POST(request: Request) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("resources.import");
     const body = await request.json();
     const rows = body.rows as ResourceImportRow[] | undefined;
 

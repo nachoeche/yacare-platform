@@ -44,11 +44,15 @@ type Invitation = {
 export function CompanyUsersClient({
   companyName,
   currentUserId,
+  canInvite,
+  canManage,
   members,
   invitations,
 }: {
   companyName: string;
   currentUserId: string;
+  canInvite: boolean;
+  canManage: boolean;
   members: Member[];
   invitations: Invitation[];
 }) {
@@ -197,14 +201,16 @@ export function CompanyUsersClient({
           <p className="mt-2 text-sm text-slate-500">Administrá quién puede acceder a {companyName}. Los permisos granulares se incorporarán en el próximo bloque de RBAC.</p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setInviteOpen(true)}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800"
-        >
-          <UserPlus size={18} />
-          Invitar usuario
-        </button>
+        {canInvite ? (
+          <button
+            type="button"
+            onClick={() => setInviteOpen(true)}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800"
+          >
+            <UserPlus size={18} />
+            Invitar usuario
+          </button>
+        ) : null}
       </div>
 
       {message ? (
@@ -252,7 +258,7 @@ export function CompanyUsersClient({
                     <td className="px-4 py-4"><StatusBadge status={member.status} /></td>
                     <td className="px-4 py-4 text-slate-500">{formatDate(lastAccess)}</td>
                     <td className="px-5 py-4 text-right">
-                      {!isSelf ? (
+                      {canManage && !isSelf ? (
                         member.status === "ACTIVE" ? (
                           <button type="button" disabled={actionId === member.id} onClick={() => updateMember(member.id, "INACTIVE")} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
                             <Ban size={15} /> Desactivar
@@ -292,10 +298,10 @@ export function CompanyUsersClient({
                   <p className="mt-1 text-xs text-slate-500">{invitation.role === "ADMIN" ? "Administrador" : "Miembro"} · vence {formatDate(invitation.expiresAt)}</p>
                 </div>
                 <div className="flex gap-2">
-                  <button type="button" disabled={actionId === invitation.id} onClick={() => resendInvitation(invitation.id)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-xs font-semibold text-slate-700 hover:bg-neutral-50 disabled:opacity-50">
+                  <button type="button" disabled={!canInvite || actionId === invitation.id} onClick={() => resendInvitation(invitation.id)} className="inline-flex h-9 items-center gap-2 rounded-lg border border-neutral-200 px-3 text-xs font-semibold text-slate-700 hover:bg-neutral-50 disabled:opacity-50">
                     <RefreshCw size={14} /> Reenviar
                   </button>
-                  <button type="button" disabled={actionId === invitation.id} onClick={() => revokeInvitation(invitation.id)} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
+                  <button type="button" disabled={!canInvite || actionId === invitation.id} onClick={() => revokeInvitation(invitation.id)} className="inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50">
                     <X size={14} /> Revocar
                   </button>
                 </div>
