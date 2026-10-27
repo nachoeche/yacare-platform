@@ -72,7 +72,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.read");
 
     const operation =
       await getOperationById(
@@ -149,7 +149,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.update");
 
     const body =
       await request.json();
@@ -264,11 +264,12 @@ export async function PATCH(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany();
-
     const body =
       await request.json();
+
+    const permission = body.action === "CONFIRM" ? "operations.confirm" : "operations.update";
+    const { company } =
+      await getActiveCompany(permission);
 
     if (
       body.action ===
@@ -420,7 +421,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("operations.delete");
 
     await deleteDraftOperation(company.id, id);
 

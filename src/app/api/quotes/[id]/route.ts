@@ -67,7 +67,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.read");
 
     const quote =
       await getQuoteById(
@@ -120,7 +120,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     const body: UpdateQuoteBody =
       await request.json();
@@ -318,7 +318,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.approve");
 
     const body: UpdateStatusBody =
       await request.json();
@@ -401,7 +401,7 @@ export async function DELETE(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.delete");
 
     await deleteDraftQuote(
       company.id,

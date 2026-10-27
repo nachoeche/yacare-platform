@@ -14,7 +14,7 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("users.manage");
     const body = await request.json();
 
     if (body.status !== "ACTIVE" && body.status !== "INACTIVE") {

@@ -36,7 +36,7 @@ type CreateQuoteBody = {
 export async function GET() {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.read");
 
     const quotes =
       await getQuotes(
@@ -85,7 +85,7 @@ export async function POST(
 ) {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.create");
 
     const body: CreateQuoteBody =
       await request.json();

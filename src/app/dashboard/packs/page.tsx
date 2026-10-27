@@ -17,7 +17,7 @@ import {
 
 export default async function PacksPage() {
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("packs.read");
 
   const [
     packs,

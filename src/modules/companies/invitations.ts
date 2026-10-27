@@ -2,7 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { prisma } from "@/lib/prisma";
 import { sendInvitationEmail } from "@/lib/email";
-import { requireCompanyManager } from "@/modules/companies/memberships";
+import { requirePermission } from "@/modules/rbac/authorization";
+import { PERMISSIONS } from "@/modules/rbac/permissions";
+import { assignSystemRoleToMembership } from "@/modules/rbac/service";
 
 const INVITATION_TTL_HOURS = 72;
 
@@ -66,7 +68,10 @@ export async function createCompanyInvitation(input: {
   email: string;
   role: "ADMIN" | "MEMBER";
 }) {
-  const actor = await requireCompanyManager(input.actorUserId, input.companyId);
+  const { session: actorSession, tenant } = await requirePermission(PERMISSIONS.USERS_INVITE);
+  if (actorSession.user.id !== input.actorUserId || tenant.companyId !== input.companyId) {
+    throw new Error("No tenés permisos para invitar usuarios en esta empresa.");
+  }
   const email = normalizeEmail(input.email);
 
   if (!email) {
@@ -119,7 +124,7 @@ export async function createCompanyInvitation(input: {
 
   const emailResult = await sendInvitationEmail({
     to: email,
-    inviterName: actor.user.name,
+    inviterName: actorSession.user.name,
     companyName: created.invitation.company.name,
     invitationUrl: created.invitationUrl,
     expiresAt: created.invitation.expiresAt,
@@ -137,7 +142,10 @@ export async function resendCompanyInvitation(input: {
   companyId: string;
   invitationId: string;
 }) {
-  await requireCompanyManager(input.actorUserId, input.companyId);
+  const { session, tenant } = await requirePermission(PERMISSIONS.USERS_INVITE);
+  if (session.user.id !== input.actorUserId || tenant.companyId !== input.companyId) {
+    throw new Error("No tenés permisos para administrar invitaciones de esta empresa.");
+  }
 
   const current = await prisma.companyInvitation.findFirst({
     where: {
@@ -172,7 +180,10 @@ export async function revokeCompanyInvitation(input: {
   companyId: string;
   invitationId: string;
 }) {
-  await requireCompanyManager(input.actorUserId, input.companyId);
+  const { session, tenant } = await requirePermission(PERMISSIONS.USERS_INVITE);
+  if (session.user.id !== input.actorUserId || tenant.companyId !== input.companyId) {
+    throw new Error("No tenés permisos para administrar invitaciones de esta empresa.");
+  }
 
   const result = await prisma.companyInvitation.updateMany({
     where: {
@@ -282,6 +293,13 @@ export async function acceptCompanyInvitation(input: {
         status: "ACTIVE",
         lastAccessedAt: new Date(),
       },
+    });
+
+    await assignSystemRoleToMembership({
+      companyUserId: membership.id,
+      companyId: invitation.companyId,
+      role: invitation.role,
+      db: tx,
     });
 
     await tx.user.update({

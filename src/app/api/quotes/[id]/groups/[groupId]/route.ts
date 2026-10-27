@@ -46,7 +46,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     const body: UpdateQuoteGroupBody =
       await request.json();
@@ -182,7 +182,7 @@ export async function DELETE(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     await deleteQuoteGroup(
       company.id,

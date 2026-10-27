@@ -14,7 +14,7 @@ export async function POST(
 
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("users.invite");
     const result = await resendCompanyInvitation({
       actorUserId: session.user.id,
       companyId: company.id,

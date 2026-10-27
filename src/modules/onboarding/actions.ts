@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { assignSystemRoleToMembership, ensureSystemRolesForCompany } from "@/modules/rbac/service";
 
 function normalizeSlug(value: string) {
   return value
@@ -63,6 +64,15 @@ export async function createInitialCompany(
           },
         },
       },
+      include: { users: true },
+    });
+
+    await ensureSystemRolesForCompany(company.id, tx);
+    await assignSystemRoleToMembership({
+      companyUserId: company.users[0].id,
+      companyId: company.id,
+      role: "OWNER",
+      db: tx,
     });
 
     await tx.user.update({

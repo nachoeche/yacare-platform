@@ -10,7 +10,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("users.invite");
     const body = await request.json();
     const email = typeof body.email === "string" ? body.email : "";
     const role = body.role === "ADMIN" ? "ADMIN" : "MEMBER";

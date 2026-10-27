@@ -4,7 +4,7 @@ import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { getStockManagementItems } from "@/modules/stock/queries";
 
 export default async function StockPage() {
-  const { company } = await getActiveCompany();
+  const { company } = await getActiveCompany("inventory.read");
 
   const [items, categories] = await Promise.all([
     getStockManagementItems(company.id),

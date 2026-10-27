@@ -14,7 +14,7 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("users.invite");
     await revokeCompanyInvitation({
       actorUserId: session.user.id,
       companyId: company.id,

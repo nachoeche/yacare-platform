@@ -25,7 +25,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("clients.read");
 
     const client =
       await getClientById(
@@ -69,7 +69,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("clients.update");
 
     const body = await request.json();
 
@@ -172,7 +172,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("clients.update");
 
     const body = await request.json();
 
@@ -235,7 +235,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("clients.delete");
 
     await deleteClient(company.id, id);
 

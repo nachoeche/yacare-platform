@@ -21,7 +21,7 @@ export async function POST(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.update");
 
     const body =
       await request.json();

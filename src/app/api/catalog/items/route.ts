@@ -3,7 +3,7 @@ import { getActiveCompany } from "@/modules/companies/get-active-company";
 
 export async function POST(request: Request) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("catalog.create");
 
     const body = await request.json();
 

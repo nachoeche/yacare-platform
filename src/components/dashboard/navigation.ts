@@ -14,6 +14,7 @@ export type DashboardNavigationItem = {
   name: string;
   href: string;
   icon: LucideIcon;
+  permission: string;
 };
 
 export const dashboardNavigation: DashboardNavigationItem[] = [
@@ -21,41 +22,49 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     name: "Inicio",
     href: "/dashboard",
     icon: Home,
+    permission: "dashboard.read",
   },
   {
     name: "Clientes",
     href: "/dashboard/clients",
     icon: Users,
+    permission: "clients.read",
   },
   {
     name: "Productos",
     href: "/dashboard/products",
     icon: Package,
+    permission: "catalog.read",
   },
   {
     name: "Recursos",
     href: "/dashboard/resources",
     icon: Wrench,
+    permission: "resources.read",
   },
   {
     name: "Menús / Packs",
     href: "/dashboard/packs",
     icon: Boxes,
+    permission: "packs.read",
   },
   {
     name: "Stock",
     href: "/dashboard/stock",
     icon: Warehouse,
+    permission: "inventory.read",
   },
   {
     name: "Presupuestos",
     href: "/dashboard/quotes",
     icon: FileText,
+    permission: "quotes.read",
   },
   {
     name: "Operaciones",
     href: "/dashboard/operations",
     icon: ClipboardCheck,
+    permission: "operations.read",
   },
 ];
 

@@ -28,7 +28,7 @@ const OPERATION_TYPES: OperationTypeValue[] = [
 export async function GET() {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.read");
 
     const operations =
       await getOperations(company.id);
@@ -59,7 +59,7 @@ export async function POST(
 ) {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.create");
 
     const body =
       await request.json();

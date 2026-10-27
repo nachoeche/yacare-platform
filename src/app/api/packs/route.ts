@@ -43,7 +43,7 @@ type PackRequestBody = {
 export async function GET() {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.read");
 
     const packs =
       await getPacks(
@@ -95,7 +95,7 @@ export async function POST(
 ) {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.create");
 
     const body: PackRequestBody =
       await request.json();

@@ -26,7 +26,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.update");
 
     const body =
       await request.json();
@@ -113,7 +113,7 @@ export async function DELETE(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.update");
 
     await deleteOperationGroup(
       company.id,
