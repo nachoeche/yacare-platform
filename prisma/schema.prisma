@@ -19,6 +19,12 @@ enum CompanyUserStatus {
   INACTIVE
 }
 
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -90,18 +96,22 @@ enum ResourceReservationStatus {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              String   @id @default(cuid())
+  email           String   @unique
+  name            String
+  activeCompanyId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  companies     CompanyUser[]
-  emailVerified Boolean       @default(false)
-  image         String?
-  sessions      Session[]
-  accounts      Account[]
+  companies          CompanyUser[]
+  activeCompany      Company?            @relation("ActiveCompany", fields: [activeCompanyId], references: [id], onDelete: SetNull)
+  invitationsSent    CompanyInvitation[] @relation("InvitationInvitedBy")
+  emailVerified      Boolean             @default(false)
+  image              String?
+  sessions           Session[]
+  accounts           Account[]
 
+  @@index([activeCompanyId])
   @@map("user")
 }
 
@@ -113,6 +123,8 @@ model Company {
   updatedAt DateTime @updatedAt
 
   users                CompanyUser[]
+  activeUsers          User[]              @relation("ActiveCompany")
+  invitations         CompanyInvitation[]
   categories           Category[]
   catalogItems         CatalogItem[]
   stockMovements       StockMovement[]
@@ -129,10 +141,11 @@ model CompanyUser {
   id        String            @id @default(cuid())
   userId    String
   companyId String
-  role      CompanyRole       @default(MEMBER)
-  status    CompanyUserStatus @default(ACTIVE)
-  createdAt DateTime          @default(now())
-  updatedAt DateTime          @updatedAt
+  role           CompanyRole       @default(MEMBER)
+  status         CompanyUserStatus @default(ACTIVE)
+  lastAccessedAt DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
 
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -140,6 +153,29 @@ model CompanyUser {
   @@unique([userId, companyId])
   @@index([companyId])
   @@index([userId])
+}
+
+
+model CompanyInvitation {
+  id          String           @id @default(cuid())
+  companyId   String
+  email       String
+  role        CompanyRole      @default(MEMBER)
+  tokenHash   String           @unique
+  status      InvitationStatus @default(PENDING)
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  revokedAt   DateTime?
+  invitedById String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy User    @relation("InvitationInvitedBy", fields: [invitedById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, status])
+  @@index([email, status])
+  @@index([invitedById])
 }
 
 model Session {

@@ -8,6 +8,45 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Multiempresa y membresías
+
+- Se reemplazó la selección implícita de la primera empresa disponible por una empresa activa persistida y validada desde servidor.
+- Se incorporó un `TenantContext` reutilizable para resolver usuario, empresa y membresía activa.
+- Un mismo usuario puede pertenecer a múltiples empresas sin duplicar su identidad.
+- Se agregó selector de empresa para usuarios con múltiples membresías activas.
+- Se agregó `CompanyInvitation` para incorporación segura de usuarios a empresas existentes.
+- Las invitaciones utilizan tokens aleatorios seguros almacenados como hash, con expiración, uso único y revocación.
+- Se agregó aceptación de invitaciones para usuarios nuevos y existentes.
+- Los usuarios existentes reciben una nueva membresía sin crear un segundo `User`.
+- Se agregó administración de miembros e invitaciones desde la empresa.
+- Se agregó activación y desactivación de membresías.
+- Se agregó protección para impedir desactivar al último `OWNER` activo de una empresa.
+- Se agregó persistencia de `User.activeCompanyId`.
+- Se agregó `CompanyUser.lastAccessedAt`.
+- Se impide que un usuario elija arbitrariamente una empresa existente durante el registro.
+- La creación de una nueva empresa continúa siendo un flujo controlado que crea el `OWNER` inicial.
+- La entrega real de emails de invitación queda diferida; el flujo puede completarse mediante enlace de invitación.
+
+### Base de datos
+
+- Se agregó la migración `20261027160000_add_tenant_membership`.
+- Se agregó el modelo `CompanyInvitation`.
+- Se agregaron campos para empresa activa y último acceso de membresía.
+
+### Validación multiempresa
+
+- Se validó la conexión PostgreSQL y la existencia de la estructura de invitaciones.
+- Se validó que un usuario pueda pertenecer a múltiples empresas.
+- Se validó la persistencia de empresa activa.
+- Se validó la protección contra membresías duplicadas.
+- Se validó el flujo de invitaciones con datos temporales y rollback.
+- Se validó el cambio de empresa y el aislamiento de datos entre tenants.
+- Se validó la aceptación de invitaciones para usuarios nuevos y existentes.
+- Se validó la activación y desactivación de membresías.
+- Se validó la protección del último `OWNER`.
+- Se ejecutaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit` y `npm run tenant:check`.
+
+
 ### Corregido
 
 - Se estabilizó el flujo de autenticación con Better Auth.

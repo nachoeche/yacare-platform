@@ -1,24 +1,12 @@
-import { redirect } from "next/navigation";
-
-import { getCurrentSession } from "@/lib/session";
-import { getUserCompanies } from "@/modules/companies/queries";
+import { getTenantContext } from "@/modules/companies/tenant-context";
 
 export async function getActiveCompany() {
-  const session = await getCurrentSession();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
-  const companies = await getUserCompanies(session.user.id);
-
-  if (companies.length === 0) {
-    redirect("/register");
-  }
+  const { session, membership, tenant } = await getTenantContext();
 
   return {
     session,
-    company: companies[0].company,
-    membership: companies[0],
+    company: tenant.company,
+    membership,
+    tenant,
   };
 }

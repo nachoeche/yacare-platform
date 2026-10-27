@@ -1,28 +1,15 @@
-import { redirect } from "next/navigation";
-
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
-import { getCurrentSession } from "@/lib/session";
 import { getUserCompanies } from "@/modules/companies/queries";
+import { getTenantContext } from "@/modules/companies/tenant-context";
 
 export default async function DashboardLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const session = await getCurrentSession();
-
-  if (!session?.user) {
-    redirect("/login");
-  }
-
+  const { session, tenant } = await getTenantContext();
   const companies = await getUserCompanies(session.user.id);
-
-  if (companies.length === 0) {
-    redirect("/register");
-  }
-
-  const activeCompany = companies[0];
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[#f5f8f6]">
@@ -31,7 +18,13 @@ export default async function DashboardLayout({
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
           userName={session.user.name}
-          companyName={activeCompany.company.name}
+          companyName={tenant.company.name}
+          activeCompanyId={tenant.companyId}
+          role={tenant.role}
+          companies={companies.map((membership) => ({
+            id: membership.company.id,
+            name: membership.company.name,
+          }))}
         />
 
         <main className="min-h-0 flex-1 overflow-y-auto p-5 md:p-6 lg:p-8">

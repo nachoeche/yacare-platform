@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -26,6 +26,38 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [inviteCompanyName, setInviteCompanyName] = useState<string | null>(null);
+  const [inviteLoading, setInviteLoading] = useState(true);
+
+  useEffect(() => {
+    const token = new URLSearchParams(window.location.search).get("invite");
+
+    if (!token) {
+      setInviteLoading(false);
+      return;
+    }
+
+    setInviteToken(token);
+
+    fetch(`/api/company/invitations/preview?token=${encodeURIComponent(token)}`, {
+      cache: "no-store",
+    })
+      .then(async (response) => {
+        const data = await response.json();
+
+        if (!response.ok || !data.valid) {
+          throw new Error(data.error || "La invitación no está disponible.");
+        }
+
+        setInviteCompanyName(data.company.name);
+        setEmail(data.email);
+      })
+      .catch((error) => {
+        setError(error instanceof Error ? error.message : "No se pudo validar la invitación.");
+      })
+      .finally(() => setInviteLoading(false));
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -49,25 +81,43 @@ export default function RegisterPage() {
         return;
       }
 
-      const response = await fetch("/api/onboarding/company", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          companyName: companyName.trim(),
-        }),
-      });
+      if (inviteToken) {
+        const invitationResponse = await fetch("/api/company/invitations/accept", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ token: inviteToken }),
+        });
 
-      if (!response.ok) {
-        const data = await response.json();
+        const invitationData = await invitationResponse.json();
 
-        setError(
-          data.error ??
-            "La cuenta fue creada, pero no se pudo crear la empresa."
-        );
+        if (!invitationResponse.ok) {
+          setError(
+            invitationData.error ??
+              "La cuenta fue creada, pero no se pudo aceptar la invitación."
+          );
+          return;
+        }
+      } else {
+        const response = await fetch("/api/onboarding/company", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            companyName: companyName.trim(),
+          }),
+        });
 
-        return;
+        if (!response.ok) {
+          const data = await response.json();
+
+          setError(
+            data.error ??
+              "La cuenta fue creada, pero no se pudo crear la empresa."
+          );
+
+          return;
+        }
       }
 
       router.push("/dashboard");
@@ -142,11 +192,17 @@ export default function RegisterPage() {
 
             <div className="mb-8">
               <h2 className="text-3xl font-semibold tracking-tight text-neutral-900">
-                Creá tu cuenta
+                {inviteToken ? "Creá tu cuenta" : "Creá tu cuenta"}
               </h2>
 
               <p className="mt-2 text-neutral-500">
-                Configurá tu empresa para comenzar
+                {inviteToken
+                  ? inviteLoading
+                    ? "Validando invitación..."
+                    : inviteCompanyName
+                      ? `Te vas a unir a ${inviteCompanyName}`
+                      : "Completá tus datos para aceptar la invitación"
+                  : "Configurá tu empresa para comenzar"}
               </p>
             </div>
 
@@ -180,7 +236,7 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              {/* Empresa */}
+              {!inviteToken ? (
               <div>
                 <label
                   htmlFor="companyName"
@@ -210,6 +266,8 @@ export default function RegisterPage() {
                 </div>
               </div>
 
+              ) : null}
+
               {/* Email */}
               <div>
                 <label
@@ -233,6 +291,7 @@ export default function RegisterPage() {
                     placeholder="tu@email.com"
                     autoComplete="email"
                     required
+                    readOnly={Boolean(inviteToken)}
                     className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
@@ -303,7 +362,7 @@ export default function RegisterPage() {
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || inviteLoading || Boolean(inviteToken && !inviteCompanyName)}
                 className="h-12 w-full rounded-xl bg-emerald-800 font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-900 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-emerald-700/20 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {loading ? "Creando cuenta..." : "Crear cuenta"}
@@ -313,7 +372,11 @@ export default function RegisterPage() {
             <p className="mt-7 text-center text-sm text-neutral-500">
               ¿Ya tenés una cuenta?{" "}
               <Link
-                href="/login"
+                href={
+                  inviteToken
+                    ? `/login?next=${encodeURIComponent(`/invite/${inviteToken}`)}`
+                    : "/login"
+                }
                 className="font-semibold text-emerald-700 transition hover:text-emerald-900 hover:underline"
               >
                 Iniciar sesión
