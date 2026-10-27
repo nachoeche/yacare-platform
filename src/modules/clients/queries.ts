@@ -1,9 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import type { ClientModuleDb } from "./db";
 
 export async function getClients(
-  companyId: string
+  companyId: string,
+  db: ClientModuleDb = prisma
 ) {
-  return prisma.client.findMany({
+  return db.client.findMany({
     where: {
       companyId,
     },
@@ -20,9 +22,10 @@ export async function getClients(
 
 export async function getClientById(
   companyId: string,
-  clientId: string
+  clientId: string,
+  db: ClientModuleDb = prisma
 ) {
-  return prisma.client.findFirst({
+  return db.client.findFirst({
     where: {
       id: clientId,
       companyId,

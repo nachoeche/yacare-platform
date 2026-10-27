@@ -1,6 +1,7 @@
 import { getTenantContext } from "@/modules/companies/tenant-context";
 import { requirePermission } from "@/modules/rbac/authorization";
 import type { PermissionKey } from "@/modules/rbac/permissions";
+import { getTenantDb } from "@/modules/tenancy/tenant-db";
 
 export async function getActiveCompany(permission?: PermissionKey) {
   const { session, membership, tenant } = permission
@@ -13,4 +14,16 @@ export async function getActiveCompany(permission?: PermissionKey) {
     membership,
     tenant,
   };
+}
+
+/**
+ * Business-data variant of getActiveCompany.
+ * Control-plane modules (memberships, RBAC, tenant registry) should keep using
+ * getActiveCompany so they remain available even if a tenant database is down.
+ */
+export async function getActiveTenant(permission?: PermissionKey) {
+  const context = await getActiveCompany(permission);
+  const db = await getTenantDb(context.tenant);
+
+  return { ...context, db };
 }

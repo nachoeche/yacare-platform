@@ -1,5 +1,5 @@
 import {
-  getActiveCompany,
+  getActiveTenant,
 } from "@/modules/companies/get-active-company";
 import {
   getClients,
@@ -10,11 +10,11 @@ import {
 } from "@/components/clients/clients-page-client";
 
 export default async function ClientsPage() {
-  const { company } =
-    await getActiveCompany("clients.read");
+  const { company, db } =
+    await getActiveTenant("clients.read");
 
   const clients =
-    await getClients(company.id);
+    await getClients(company.id, db);
 
   const serializedClients =
     clients.map((client) => ({

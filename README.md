@@ -816,6 +816,193 @@ La base de datos también impide asignar a un miembro de una empresa un rol pert
 
 ---
 
+## Fundación database-per-tenant
+
+Yacaré incorpora una frontera arquitectónica para soportar, de forma gradual, una base PostgreSQL independiente por empresa sin duplicar código ni reescribir los módulos de negocio.
+
+La arquitectura objetivo es:
+
+```text
+Control Database
+├── User
+├── Company
+├── CompanyUser
+├── Role
+├── Permission
+├── TenantConnection
+├── Subscription
+├── CompanyModule
+└── metadata de control
+        ↓
+   getTenantDb(context)
+        ↓
+Tenant Database
+├── Clients
+├── Catalog
+├── Resources
+├── Packs
+├── Quotes
+├── Operations
+├── Stock
+├── Logistics
+└── Finance
+```
+
+La fase actual no mueve físicamente los datos de negocio. Los tenants existentes se registran como:
+
+```text
+SHARED_DATABASE
+```
+
+y siguen utilizando la base PostgreSQL compartida actual.
+
+### Tenant registry
+
+Cada empresa posee un registro `TenantConnection` con información de infraestructura como:
+
+```text
+mode
+status
+provider
+schemaVersion
+migrationStatus
+secretRef
+lastMigrationAt
+lastHealthCheckAt
+lastBackupAt
+lastRestoreAt
+credentialsRotatedAt
+```
+
+Los estados permiten representar situaciones como:
+
+```text
+ACTIVE
+PROVISIONING
+MIGRATION_REQUIRED
+SUSPENDED
+ARCHIVED
+ERROR
+```
+
+y los modos:
+
+```text
+SHARED_DATABASE
+DEDICATED_DATABASE
+```
+
+### Resolución de base
+
+Los módulos de negocio deben resolver su base mediante:
+
+```text
+TenantContext
+↓
+getTenantDb(context)
+↓
+Prisma Client del tenant
+```
+
+Los módulos no conocen directamente la URL concreta de PostgreSQL.
+
+Si un tenant está suspendido, archivado, en error o posee una migración fallida, el acceso a su base de negocio se bloquea de manera fail-safe.
+
+Una base dedicada nunca realiza fallback automático hacia la base compartida.
+
+### Credenciales
+
+Las credenciales PostgreSQL de tenants dedicados no se almacenan en texto plano dentro de la base de control.
+
+`TenantConnection` conserva únicamente una referencia:
+
+```text
+secretRef
+```
+
+por ejemplo:
+
+```text
+env:TENANT_KAIROS_DATABASE_URL
+```
+
+La credencial real se resuelve externamente en runtime.
+
+### Pooling y cache
+
+La capa tenant queda preparada para reutilizar conexiones mediante cache de Prisma Client y connection pooling.
+
+La configuración puede controlarse mediante variables como:
+
+```text
+TENANT_DB_POOL_MAX
+TENANT_DB_POOL_IDLE_TIMEOUT_MS
+TENANT_DB_CACHE_TTL_MS
+TENANT_DB_CACHE_MAX
+```
+
+Esto permite limitar conexiones concurrentes y expulsar clientes inactivos.
+
+### Lifecycle de infraestructura
+
+Se define un contrato de infraestructura para operaciones como:
+
+```text
+provision
+migrate
+backup
+restore
+rotateCredentials
+archive
+```
+
+Estas acciones no se ejecutan directamente desde una request web. La implementación futura podrá delegarse a tooling, workers o proveedores de infraestructura.
+
+La capa de control mantiene el estado y metadata necesaria para coordinar estas operaciones.
+
+### Migraciones por tenant
+
+El lifecycle de migración queda preparado para estados como:
+
+```text
+PENDING
+RUNNING
+CURRENT
+FAILED
+```
+
+Esto permitirá aplicar y monitorear migraciones de forma independiente por tenant.
+
+### Nuevas empresas
+
+La creación de una nueva empresa también registra automáticamente:
+
+```text
+Company
+├── TenantConnection
+├── Subscription
+├── OWNER
+└── RBAC base
+```
+
+Actualmente el `TenantConnection` inicial utiliza `SHARED_DATABASE`.
+
+### Primer módulo sobre la nueva frontera
+
+Clientes funciona como módulo de referencia para la nueva arquitectura:
+
+```text
+getActiveTenant()
+↓
+getTenantDb(context)
+↓
+Clients
+```
+
+El resto de los módulos podrá migrarse progresivamente siguiendo el mismo patrón sin modificar su comportamiento funcional.
+
+---
+
 ## Principio multiempresa
 
 Toda información de negocio pertenece a una empresa.
@@ -876,23 +1063,20 @@ Gestión central de Stock
 
 ## Próximo bloque de desarrollo
 
-### Security Audit Logging
+### Consumable and returnable products
 
-El siguiente bloque P0 estará enfocado en registrar de manera confiable las acciones sensibles realizadas dentro de cada empresa.
+El siguiente bloque P0 estará enfocado en diferenciar correctamente productos consumibles de productos retornables/alquilables.
 
 Objetivos principales:
 
-- crear un modelo `AuditLog`;
-- registrar usuario, empresa, acción, entidad y timestamp;
-- conservar contexto relevante antes y después de cambios sensibles;
-- registrar eventos de autenticación, membresías, roles y permisos;
-- registrar acciones críticas de negocio;
-- evitar almacenar secretos o información sensible innecesaria;
-- asegurar que el registro de auditoría sea server-side;
-- permitir futuras consultas y filtros administrativos;
-- preparar la base para trazabilidad, soporte e investigación de incidentes.
+- extender el modelo de productos con comportamiento operativo;
+- distinguir productos consumibles, retornables y sin control físico;
+- evitar descontar definitivamente stock de elementos que deben regresar;
+- preparar el lifecycle de inventario retornable;
+- mantener compatibilidad con el modelo actual de stock y reservas;
+- preparar disponibilidad avanzada y subalquileres.
 
-Este bloque se implementará sobre la base actual de autenticación, `TenantContext`, memberships y RBAC.
+Este bloque será la base funcional para adaptar Yacaré a operaciones de alquiler y logística provenientes de Kairós sin romper los flujos actuales.
 
 ---
 

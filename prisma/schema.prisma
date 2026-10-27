@@ -25,6 +25,36 @@ enum InvitationStatus {
   REVOKED
 }
 
+
+enum TenantStorageMode {
+  SHARED_DATABASE
+  DEDICATED_DATABASE
+}
+
+enum TenantConnectionStatus {
+  PROVISIONING
+  ACTIVE
+  MIGRATION_REQUIRED
+  SUSPENDED
+  ARCHIVED
+  ERROR
+}
+
+enum TenantMigrationStatus {
+  CURRENT
+  PENDING
+  RUNNING
+  FAILED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  SUSPENDED
+  CANCELLED
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -126,6 +156,9 @@ model Company {
   activeUsers          User[]              @relation("ActiveCompany")
   invitations         CompanyInvitation[]
   roles               Role[]
+  tenantConnection    TenantConnection?
+  subscription        Subscription?
+  modules             CompanyModule[]
   categories           Category[]
   catalogItems         CatalogItem[]
   stockMovements       StockMovement[]
@@ -235,6 +268,69 @@ model CompanyInvitation {
   @@index([companyId, status])
   @@index([email, status])
   @@index([invitedById])
+}
+
+
+model TenantConnection {
+  id                  String                 @id @default(cuid())
+  companyId           String                 @unique
+  mode                TenantStorageMode      @default(SHARED_DATABASE)
+  status              TenantConnectionStatus @default(ACTIVE)
+  provider            String                 @default("postgresql")
+  host                String?
+  port                Int?
+  databaseName        String?
+  secretRef           String?
+  sslMode             String?
+  schemaVersion       String                 @default("shared-v1")
+  migrationStatus     TenantMigrationStatus  @default(CURRENT)
+  lastMigrationAt     DateTime?
+  lastHealthCheckAt   DateTime?
+  lastHealthCheckOk   Boolean?
+  lastBackupAt        DateTime?
+  lastRestoreAt       DateTime?
+  credentialsRotatedAt DateTime?
+  metadata            Json?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([mode])
+  @@index([migrationStatus])
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  companyId String             @unique
+  planKey   String             @default("starter")
+  status    SubscriptionStatus @default(TRIAL)
+  startsAt  DateTime           @default(now())
+  endsAt    DateTime?
+  metadata  Json?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([planKey])
+}
+
+model CompanyModule {
+  id        String   @id @default(cuid())
+  companyId String
+  key       String
+  enabled   Boolean  @default(true)
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, key])
+  @@index([companyId, enabled])
 }
 
 model AuditLog {

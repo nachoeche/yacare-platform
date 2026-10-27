@@ -1,4 +1,4 @@
-import { getActiveCompany } from "@/modules/companies/get-active-company";
+import { getActiveTenant } from "@/modules/companies/get-active-company";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
 import { recordAuditLogSafe } from "@/modules/audit/service";
 
@@ -26,13 +26,14 @@ export async function GET(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany("clients.read");
+    const { company, db } =
+      await getActiveTenant("clients.read");
 
     const client =
       await getClientById(
         company.id,
-        id
+        id,
+        db
       );
 
     if (!client) {
@@ -70,8 +71,8 @@ export async function PUT(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany("clients.update");
+    const { company, db } =
+      await getActiveTenant("clients.update");
 
     const body = await request.json();
 
@@ -93,7 +94,8 @@ export async function PUT(
     const existingClient =
       await getClientById(
         company.id,
-        id
+        id,
+        db
       );
 
     if (!existingClient) {
@@ -146,7 +148,7 @@ export async function PUT(
           "boolean"
             ? body.isActive
             : existingClient.isActive,
-      });
+      }, db);
 
     return Response.json(client);
   } catch (error) {
@@ -173,8 +175,8 @@ export async function PATCH(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany("clients.update");
+    const { company, db } =
+      await getActiveTenant("clients.update");
 
     const body = await request.json();
 
@@ -194,7 +196,8 @@ export async function PATCH(
     const existingClient =
       await getClientById(
         company.id,
-        id
+        id,
+        db
       );
 
     if (!existingClient) {
@@ -211,7 +214,8 @@ export async function PATCH(
       await toggleClientStatus(
         company.id,
         id,
-        body.isActive
+        body.isActive,
+        db
       );
 
     return Response.json(client);
@@ -237,11 +241,11 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("clients.delete");
+    const { company, session, db } = await getActiveTenant("clients.delete");
 
-    const before = await getClientById(company.id, id);
+    const before = await getClientById(company.id, id, db);
 
-    await deleteClient(company.id, id);
+    await deleteClient(company.id, id, db);
 
     await recordAuditLogSafe({
       companyId: company.id,
