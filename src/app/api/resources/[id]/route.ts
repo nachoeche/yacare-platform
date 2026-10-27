@@ -2,6 +2,9 @@ import {
   getActiveCompany,
 } from "@/modules/companies/get-active-company";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   deleteResource,
   toggleResourceStatus,
@@ -410,9 +413,20 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("resources.delete");
+    const { company, session } = await getActiveCompany("resources.delete");
+
+    const before = await getResourceById(company.id, id);
 
     await deleteResource(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Resource",
+      entityId: id,
+      before: before ? { id: before.id, name: before.name } : undefined,
+    });
 
     return Response.json({ success: true });
   } catch (error) {

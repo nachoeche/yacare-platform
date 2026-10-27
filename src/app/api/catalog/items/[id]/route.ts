@@ -4,6 +4,9 @@ import {
   updateCatalogItem,
 } from "@/modules/catalog/actions";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
+import { prisma } from "@/lib/prisma";
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
 
 export async function PUT(
   request: Request,
@@ -119,10 +122,24 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const { company } = await getActiveCompany("catalog.delete");
+    const { company, session } = await getActiveCompany("catalog.delete");
     const { id } = await context.params;
 
+    const before = await prisma.catalogItem.findFirst({
+      where: { id, companyId: company.id },
+      select: { id: true, name: true, type: true, sku: true },
+    });
+
     await deleteCatalogItem(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "CatalogItem",
+      entityId: id,
+      before: before ?? undefined,
+    });
 
     return Response.json({ success: true });
   } catch (error) {

@@ -1,5 +1,7 @@
 import { adjustStockToTarget } from "@/modules/stock/actions";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
 
 export async function POST(
   request: Request,
@@ -8,7 +10,7 @@ export async function POST(
   }
 ) {
   try {
-    const { company } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust");
     const { id } = await context.params;
     const body = await request.json();
 
@@ -46,6 +48,23 @@ export async function POST(
         ? body.note
         : undefined
     );
+
+    if (result.difference !== 0) {
+      await recordAuditLogSafe({
+        companyId: company.id,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.STOCK_ADJUSTMENT,
+        entityType: "CatalogItem",
+        entityId: id,
+        before: { stock: result.previousStock },
+        after: { stock: result.currentStock },
+        metadata: {
+          difference: result.difference,
+          movementId: result.movementId,
+          note: typeof body.note === "string" ? body.note : null,
+        },
+      });
+    }
 
     return Response.json(result);
   } catch (error) {

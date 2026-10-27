@@ -1,4 +1,6 @@
 import { getActiveCompany } from "@/modules/companies/get-active-company";
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
 
 import {
   deleteClient,
@@ -235,9 +237,22 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("clients.delete");
+    const { company, session } = await getActiveCompany("clients.delete");
+
+    const before = await getClientById(company.id, id);
 
     await deleteClient(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Client",
+      entityId: id,
+      before: before
+        ? { id: before.id, name: before.name, legalName: before.legalName }
+        : undefined,
+    });
 
     return Response.json({ success: true });
   } catch (error) {
