@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "auth:check": "node --env-file=.env scripts/check-auth.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",
