@@ -40,11 +40,18 @@ La versión `v0.1.0` consolida el primer MVP listo para demostración y validaci
 
 ### Autenticación y multiempresa
 
-- Inicio de sesión.
-- Gestión de sesión.
-- Soporte multiempresa.
-- Selección de empresa activa.
+- Inicio de sesión mediante Better Auth.
+- Gestión y recuperación de sesión.
+- Cierre de sesión.
+- Registro de usuarios.
+- Protección de rutas autenticadas.
+- Soporte multiempresa base mediante membresías `CompanyUser`.
 - Separación de información por `companyId`.
+- Validación explícita de orígenes confiables para los flujos de autenticación.
+
+La autenticación fue estabilizada para soportar correctamente los orígenes de desarrollo autorizados sin deshabilitar las protecciones CSRF de Better Auth.
+
+La gestión avanzada de membresías, invitaciones y selección segura de empresa activa forma parte del siguiente bloque de desarrollo.
 
 ---
 
@@ -665,6 +672,27 @@ Consumo de stock / liberación de recursos
 ↓
 Gestión central de Stock
 ```
+
+---
+
+## Próximo bloque de desarrollo
+
+### Tenant Membership, Invitations & Active Company
+
+El siguiente bloque P0 estará enfocado en completar la base multiempresa de Yacaré.
+
+Objetivos principales:
+
+- eliminar la dependencia de seleccionar implícitamente la primera empresa disponible;
+- permitir múltiples membresías por usuario;
+- incorporar invitaciones seguras por email;
+- impedir que un usuario pueda elegir arbitrariamente una empresa existente durante el registro;
+- persistir y validar la empresa activa desde servidor;
+- crear un `TenantContext` reutilizable;
+- preparar la base para RBAC y database-per-tenant;
+- agregar pruebas de aislamiento entre empresas.
+
+Este bloque se implementará antes de introducir permisos granulares y nuevos módulos provenientes de Kairós.
 
 ---
 

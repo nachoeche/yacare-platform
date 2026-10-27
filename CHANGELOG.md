@@ -6,6 +6,43 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ---
 
+## [Unreleased]
+
+### Corregido
+
+- Se estabilizó el flujo de autenticación con Better Auth.
+- Se corrigió la validación de origen para permitir únicamente orígenes de desarrollo explícitamente autorizados.
+- Se normaliza el email antes de ejecutar el inicio de sesión.
+- Se verificó el funcionamiento de login, registro, logout, recuperación de sesión y rutas protegidas.
+- Se preservan las protecciones CSRF de Better Auth sin habilitar orígenes dinámicos o inseguros.
+
+### Agregado
+
+- Variable `BETTER_AUTH_TRUSTED_ORIGINS` para configurar explícitamente los orígenes permitidos.
+- Archivo `.env.example` actualizado con la configuración esperada de autenticación.
+- Script de diagnóstico `auth:check` para validar:
+  - variables requeridas;
+  - conexión PostgreSQL;
+  - tablas de Better Auth;
+  - cuentas con credenciales;
+  - hashes de contraseña;
+  - sesiones;
+  - compatibilidad básica del esquema de autenticación.
+
+### Validación
+
+Se validaron correctamente:
+
+- login con usuario existente;
+- registro;
+- logout;
+- recuperación de sesión al refrescar;
+- acceso a rutas protegidas;
+- redirects de `/`, `/login`, `/register` y `/dashboard`;
+- acceso desde los orígenes de desarrollo configurados.
+
+---
+
 ## [v0.1.0] - First pilot-ready MVP
 
 ### Agregado
