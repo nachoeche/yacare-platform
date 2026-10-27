@@ -2,6 +2,9 @@ import {
   getActiveCompany,
 } from "@/modules/companies/get-active-company";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   deleteDraftQuote,
   updateQuote,
@@ -317,7 +320,7 @@ export async function PATCH(
     const { id } =
       await context.params;
 
-    const { company } =
+    const { company, session } =
       await getActiveCompany("quotes.approve");
 
     const body: UpdateStatusBody =
@@ -362,6 +365,21 @@ export async function PATCH(
         body.status as QuoteStatusValue
       );
 
+    if (
+      body.status === "ACCEPTED" &&
+      existingQuote.status !== "ACCEPTED"
+    ) {
+      await recordAuditLogSafe({
+        companyId: company.id,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.QUOTE_ACCEPT,
+        entityType: "Quote",
+        entityId: id,
+        before: { status: existingQuote.status },
+        after: { status: quote.status },
+      });
+    }
+
     const totals =
       await calculateQuoteTotals(
         company.id,
@@ -400,13 +418,26 @@ export async function DELETE(
     const { id } =
       await context.params;
 
-    const { company } =
+    const { company, session } =
       await getActiveCompany("quotes.delete");
+
+    const before = await getQuoteById(company.id, id);
 
     await deleteDraftQuote(
       company.id,
       id
     );
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Quote",
+      entityId: id,
+      before: before
+        ? { id: before.id, title: before.title, status: before.status }
+        : undefined,
+    });
 
     return Response.json({
       success: true,

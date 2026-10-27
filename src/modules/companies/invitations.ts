@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { prisma } from "@/lib/prisma";
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
 import { sendInvitationEmail } from "@/lib/email";
 import { requirePermission } from "@/modules/rbac/authorization";
 import { PERMISSIONS } from "@/modules/rbac/permissions";
@@ -128,6 +130,23 @@ export async function createCompanyInvitation(input: {
     companyName: created.invitation.company.name,
     invitationUrl: created.invitationUrl,
     expiresAt: created.invitation.expiresAt,
+  });
+
+  await recordAuditLogSafe({
+    companyId: input.companyId,
+    userId: input.actorUserId,
+    action: AUDIT_ACTIONS.USER_INVITE,
+    entityType: "CompanyInvitation",
+    entityId: created.invitation.id,
+    after: {
+      email: created.invitation.email,
+      role: created.invitation.role,
+      status: created.invitation.status,
+      expiresAt: created.invitation.expiresAt,
+    },
+    metadata: {
+      emailSent: emailResult.sent,
+    },
   });
 
   return {
