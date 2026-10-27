@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Boxes,
+  Building2,
+  Check,
   ChevronDown,
   FileText,
   LogOut,
@@ -12,6 +14,7 @@ import {
   Package,
   Search,
   UserRound,
+  UserCog,
   Users,
   Wrench,
   X,
@@ -26,6 +29,9 @@ import { authClient } from "@/lib/auth-client";
 type TopbarProps = {
   userName: string;
   companyName: string;
+  activeCompanyId: string;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  companies: { id: string; name: string }[];
 };
 
 type SearchResult = {
@@ -51,7 +57,13 @@ const typeLabels: Record<SearchResult["type"], string> = {
   OPERATION: "Operación",
 };
 
-export function Topbar({ userName, companyName }: TopbarProps) {
+export function Topbar({
+  userName,
+  companyName,
+  activeCompanyId,
+  role,
+  companies,
+}: TopbarProps) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -68,6 +80,8 @@ export function Topbar({ userName, companyName }: TopbarProps) {
   const [results, setResults] = useState<SearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [switchingCompanyId, setSwitchingCompanyId] = useState<string | null>(null);
+  const [companySwitchError, setCompanySwitchError] = useState<string | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -195,6 +209,39 @@ export function Topbar({ userName, companyName }: TopbarProps) {
       router.refresh();
     } finally {
       setLoggingOut(false);
+    }
+  }
+
+
+  async function handleCompanyChange(companyId: string) {
+    if (companyId === activeCompanyId || switchingCompanyId) {
+      return;
+    }
+
+    setSwitchingCompanyId(companyId);
+    setCompanySwitchError(null);
+
+    try {
+      const response = await fetch("/api/tenant/active", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "No se pudo cambiar de empresa.");
+      }
+
+      setUserMenuOpen(false);
+      router.push("/dashboard");
+      router.refresh();
+    } catch (error) {
+      setCompanySwitchError(
+        error instanceof Error ? error.message : "No se pudo cambiar de empresa."
+      );
+    } finally {
+      setSwitchingCompanyId(null);
     }
   }
 
@@ -345,6 +392,52 @@ export function Topbar({ userName, companyName }: TopbarProps) {
                     {companyName}
                   </p>
                 </div>
+
+                {companySwitchError ? (
+                  <div className="border-b border-red-100 bg-red-50 px-4 py-2.5 text-xs text-red-700">
+                    {companySwitchError}
+                  </div>
+                ) : null}
+
+                {companies.length > 1 ? (
+                  <div className="border-b border-neutral-100 py-2">
+                    <p className="px-4 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      Empresa activa
+                    </p>
+                    {companies.map((company) => {
+                      const active = company.id === activeCompanyId;
+                      const switching = switchingCompanyId === company.id;
+
+                      return (
+                        <button
+                          key={company.id}
+                          type="button"
+                          role="menuitem"
+                          disabled={Boolean(switchingCompanyId)}
+                          onClick={() => handleCompanyChange(company.id)}
+                          className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-slate-700 transition hover:bg-neutral-50 disabled:opacity-60"
+                        >
+                          <Building2 size={16} className="text-slate-400" />
+                          <span className="min-w-0 flex-1 truncate">{company.name}</span>
+                          {active ? <Check size={16} className="text-emerald-700" /> : null}
+                          {switching ? <span className="text-xs text-slate-400">Cambiando...</span> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+
+                {role === "OWNER" || role === "ADMIN" ? (
+                  <Link
+                    href="/dashboard/settings/users"
+                    role="menuitem"
+                    onClick={() => setUserMenuOpen(false)}
+                    className="flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+                  >
+                    <UserCog size={17} className="text-slate-400" />
+                    Administrar usuarios
+                  </Link>
+                ) : null}
 
                 <button
                   type="button"

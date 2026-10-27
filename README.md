@@ -45,13 +45,22 @@ La versión `v0.1.0` consolida el primer MVP listo para demostración y validaci
 - Cierre de sesión.
 - Registro de usuarios.
 - Protección de rutas autenticadas.
-- Soporte multiempresa base mediante membresías `CompanyUser`.
+- Soporte multiempresa mediante membresías `CompanyUser`.
+- Un mismo usuario puede pertenecer a múltiples empresas sin duplicar su identidad.
+- Empresa activa persistida y validada desde servidor.
+- Selector de empresa para usuarios con múltiples membresías activas.
+- Contexto de tenant reutilizable para resolver el alcance de empresa.
+- Invitaciones seguras para incorporar usuarios a empresas existentes.
+- Activación y desactivación de membresías sin eliminar al usuario global.
+- Protección del último `OWNER` activo de una empresa.
 - Separación de información por `companyId`.
 - Validación explícita de orígenes confiables para los flujos de autenticación.
 
 La autenticación fue estabilizada para soportar correctamente los orígenes de desarrollo autorizados sin deshabilitar las protecciones CSRF de Better Auth.
 
-La gestión avanzada de membresías, invitaciones y selección segura de empresa activa forma parte del siguiente bloque de desarrollo.
+La pertenencia a una empresa existente ya no se resuelve mediante selección libre durante el registro. Las nuevas membresías se crean a través de invitaciones autorizadas o mediante la creación controlada de un nuevo tenant con su `OWNER` inicial.
+
+La entrega real de emails para invitaciones queda preparada para una etapa posterior; actualmente el flujo puede completarse mediante enlace de invitación.
 
 ---
 
@@ -617,6 +626,51 @@ La lógica de negocio se mantiene separada de las vistas y de los endpoints.
 
 ---
 
+## Membresías, invitaciones y empresa activa
+
+La relación entre usuarios y empresas se resuelve mediante membresías:
+
+```text
+User
+├── CompanyUser → Empresa A
+├── CompanyUser → Empresa B
+└── activeCompanyId → Empresa activa
+```
+
+Un usuario puede pertenecer a múltiples empresas sin duplicar su identidad.
+
+Para empresas existentes, las nuevas membresías se crean mediante invitaciones autorizadas. El usuario no puede seleccionar arbitrariamente una empresa durante el registro.
+
+Las invitaciones:
+
+- pertenecen a una empresa específica;
+- están asociadas a un email;
+- utilizan tokens aleatorios seguros;
+- almacenan únicamente el hash del token;
+- expiran;
+- pueden revocarse;
+- solo pueden aceptarse una vez.
+
+La empresa activa se valida en servidor contra las membresías activas del usuario antes de utilizarse como contexto de negocio.
+
+La resolución de tenant sigue el flujo:
+
+```text
+Session
+↓
+Membership activa
+↓
+Empresa activa validada
+↓
+TenantContext
+↓
+Datos del tenant
+```
+
+Las membresías pueden desactivarse de manera independiente sin eliminar al usuario global. Yacaré evita además dejar una empresa sin ningún `OWNER` activo.
+
+---
+
 ## Principio multiempresa
 
 Toda información de negocio pertenece a una empresa.
@@ -677,22 +731,22 @@ Gestión central de Stock
 
 ## Próximo bloque de desarrollo
 
-### Tenant Membership, Invitations & Active Company
+### Role Based Access Control
 
-El siguiente bloque P0 estará enfocado en completar la base multiempresa de Yacaré.
+El siguiente bloque P0 estará enfocado en definir qué puede hacer cada usuario dentro de una empresa.
 
 Objetivos principales:
 
-- eliminar la dependencia de seleccionar implícitamente la primera empresa disponible;
-- permitir múltiples membresías por usuario;
-- incorporar invitaciones seguras por email;
-- impedir que un usuario pueda elegir arbitrariamente una empresa existente durante el registro;
-- persistir y validar la empresa activa desde servidor;
-- crear un `TenantContext` reutilizable;
-- preparar la base para RBAC y database-per-tenant;
-- agregar pruebas de aislamiento entre empresas.
+- crear roles y permisos granulares por empresa;
+- incorporar permisos con formato `recurso.accion`;
+- crear un guard backend reutilizable para autorización;
+- aplicar permisos a Server Actions, APIs y operaciones sensibles;
+- preparar administración de roles personalizados;
+- validar escalada horizontal y vertical;
+- asegurar que ocultar acciones en UI nunca reemplace la validación en servidor;
+- preparar la base para auditoría y database-per-tenant.
 
-Este bloque se implementará antes de introducir permisos granulares y nuevos módulos provenientes de Kairós.
+Este bloque se implementará sobre la nueva base de membresías, invitaciones, empresa activa y `TenantContext`.
 
 ---
 
