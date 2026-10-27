@@ -8,6 +8,63 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Fundación database-per-tenant
+
+- Se agregó `TenantConnection` como registro central de infraestructura por empresa.
+- Se agregaron los modelos `Subscription` y `CompanyModule`.
+- Se incorporó soporte para modos `SHARED_DATABASE` y `DEDICATED_DATABASE`.
+- Se agregaron estados de tenant como `ACTIVE`, `PROVISIONING`, `MIGRATION_REQUIRED`, `SUSPENDED`, `ARCHIVED` y `ERROR`.
+- Se agregó la abstracción `getTenantDb(context)` para resolver la base de negocio sin exponer URLs concretas a los módulos.
+- Se agregó `getActiveTenant()` como integración entre `TenantContext` y la capa de datos tenant.
+- Se separó conceptualmente el control plane de la base de negocio.
+- Los tenants existentes se registran inicialmente como `SHARED_DATABASE`.
+- Las nuevas empresas crean automáticamente su `TenantConnection` y `Subscription`.
+- Clientes se migró como primer módulo de referencia a la nueva frontera de datos.
+- Se agregó comportamiento fail-safe para tenants suspendidos, archivados, con error o migración fallida.
+- Una base dedicada no realiza fallback automático hacia la base compartida.
+
+### Credenciales y conexiones
+
+- Las URLs PostgreSQL con credenciales no se almacenan directamente en `TenantConnection`.
+- Se agregó `secretRef` para resolver credenciales externamente.
+- Se agregó protección para impedir guardar URLs PostgreSQL planas como referencia de secreto.
+- Se agregó cache de Prisma Clients por tenant.
+- Se agregó configuración de connection pooling y expiración de clientes cacheados.
+- Se agregaron variables para controlar pool máximo, idle timeout, TTL y cantidad máxima de tenants cacheados.
+
+### Lifecycle de infraestructura
+
+- Se agregó un contrato de infraestructura para:
+  - provisión;
+  - migraciones;
+  - backup;
+  - restore;
+  - rotación de credenciales;
+  - archivo.
+- Se agregaron estados de migración por tenant.
+- Se agregó metadata para registrar health checks, backups, restores, migraciones y rotación de credenciales.
+- Las operaciones de infraestructura quedan desacopladas de las requests web y preparadas para workers/tooling externos.
+
+### Base de datos
+
+- Se agregó la migración `20261027233000_add_database_per_tenant_foundation`.
+- Se realizó backfill de `TenantConnection` para empresas existentes.
+- Se realizó backfill de `Subscription` para empresas existentes.
+- Los tenants actuales quedan registrados como `SHARED_DATABASE`, `ACTIVE` y con migración `CURRENT`.
+
+### Validación database-per-tenant
+
+- Se validó que todas las empresas existentes posean `TenantConnection`.
+- Se validó que todas las empresas posean `Subscription`.
+- Se validó el modo `SHARED_DATABASE` para tenants actuales.
+- Se validó la resolución de Clientes mediante `getTenantDb(context)`.
+- Se validó la creación, edición, activación/desactivación y eliminación de Clientes bajo la nueva frontera.
+- Se validó el cambio de empresa sin mezcla de datos.
+- Se validó la creación automática de registry y subscription para nuevas empresas.
+- Se validó el bloqueo de acceso a tenants con estado `SUSPENDED`.
+- Se ejecutaron correctamente migración Prisma, generación del cliente, TypeScript y `npm run tenant-db:check`.
+
+
 ### Roles y permisos (RBAC)
 
 - Se agregaron los modelos `Role`, `Permission`, `RolePermission` y `CompanyUserRole`.

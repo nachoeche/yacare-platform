@@ -1,4 +1,4 @@
-import { getActiveCompany } from "@/modules/companies/get-active-company";
+import { getActiveTenant } from "@/modules/companies/get-active-company";
 
 import {
   createClient,
@@ -10,11 +10,11 @@ import {
 
 export async function GET() {
   try {
-    const { company } =
-      await getActiveCompany("clients.read");
+    const { company, db } =
+      await getActiveTenant("clients.read");
 
     const clients =
-      await getClients(company.id);
+      await getClients(company.id, db);
 
     return Response.json(clients);
   } catch (error) {
@@ -37,8 +37,8 @@ export async function POST(
   request: Request
 ) {
   try {
-    const { company } =
-      await getActiveCompany("clients.create");
+    const { company, db } =
+      await getActiveTenant("clients.create");
 
     const body = await request.json();
 
@@ -91,7 +91,7 @@ export async function POST(
           typeof body.notes === "string"
             ? body.notes
             : undefined,
-      });
+      }, db);
 
     return Response.json(
       client,

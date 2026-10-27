@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "auth:check": "node --env-file=.env scripts/check-auth.mjs",
-    "tenant:check": "node --env-file=.env scripts/check-tenant-membership.mjs"
+    "tenant:check": "node --env-file=.env scripts/check-tenant-membership.mjs",
+    "rbac:check": "node --env-file=.env scripts/check-rbac.mjs",
+    "audit:check": "node --env-file=.env scripts/check-audit-log.mjs",
+    "tenant-db:check": "node --env-file=.env scripts/check-database-per-tenant.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

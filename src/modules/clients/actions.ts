@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { ClientModuleDb } from "./db";
 
 import type {
   CreateClientInput,
@@ -6,9 +7,10 @@ import type {
 } from "./types";
 
 export async function createClient(
-  input: CreateClientInput
+  input: CreateClientInput,
+  db: ClientModuleDb = prisma
 ) {
-  return prisma.client.create({
+  return db.client.create({
     data: {
       companyId: input.companyId,
       name: input.name.trim(),
@@ -32,9 +34,10 @@ export async function createClient(
 }
 
 export async function updateClient(
-  input: UpdateClientInput
+  input: UpdateClientInput,
+  db: ClientModuleDb = prisma
 ) {
-  return prisma.client.update({
+  return db.client.update({
     where: {
       id: input.clientId,
       companyId: input.companyId,
@@ -64,9 +67,10 @@ export async function updateClient(
 export async function toggleClientStatus(
   companyId: string,
   clientId: string,
-  isActive: boolean
+  isActive: boolean,
+  db: ClientModuleDb = prisma
 ) {
-  return prisma.client.update({
+  return db.client.update({
     where: {
       id: clientId,
       companyId,
@@ -78,9 +82,10 @@ export async function toggleClientStatus(
 }
 export async function deleteClient(
   companyId: string,
-  clientId: string
+  clientId: string,
+  db: ClientModuleDb = prisma
 ) {
-  const client = await prisma.client.findFirst({
+  const client = await db.client.findFirst({
     where: { id: clientId, companyId },
     select: {
       id: true,
@@ -103,7 +108,7 @@ export async function deleteClient(
     );
   }
 
-  return prisma.client.delete({
+  return db.client.delete({
     where: { id: clientId, companyId },
   });
 }

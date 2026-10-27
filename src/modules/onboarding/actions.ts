@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { assignSystemRoleToMembership, ensureSystemRolesForCompany } from "@/modules/rbac/service";
+import { ensureTenantControlPlane } from "@/modules/tenancy/registry";
 
 function normalizeSlug(value: string) {
   return value
@@ -67,6 +68,7 @@ export async function createInitialCompany(
       include: { users: true },
     });
 
+    await ensureTenantControlPlane(company.id, tx);
     await ensureSystemRolesForCompany(company.id, tx);
     await assignSystemRoleToMembership({
       companyUserId: company.users[0].id,
