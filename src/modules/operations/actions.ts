@@ -340,6 +340,19 @@ export async function updateOperationStatus(
       new Date();
     return prisma.$transaction(
       async (tx) => {
+        const activeDeliveryNotes = await tx.deliveryNote.count({
+          where: {
+            companyId,
+            operationId,
+            status: { in: ["ISSUED", "DELIVERED"] },
+          },
+        });
+        if (activeDeliveryNotes > 0) {
+          throw new Error(
+            "La Operación tiene remitos activos o entregas confirmadas. Anule los remitos pendientes o registre el flujo físico correspondiente antes de cancelar."
+          );
+        }
+
         await cancelOperationReservations(
           tx,
           companyId,
@@ -383,6 +396,19 @@ export async function updateOperationStatus(
       new Date();
     return prisma.$transaction(
       async (tx) => {
+        const pendingDeliveryNotes = await tx.deliveryNote.count({
+          where: {
+            companyId,
+            operationId,
+            status: "ISSUED",
+          },
+        });
+        if (pendingDeliveryNotes > 0) {
+          throw new Error(
+            "La Operación tiene remitos emitidos pendientes de entrega o anulación."
+          );
+        }
+
         await completeOperationReservations(
           tx,
           companyId,

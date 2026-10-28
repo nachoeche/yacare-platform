@@ -9,6 +9,36 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Remitos y entregas
+
+- Se agregó el módulo `Delivery notes and deliveries`.
+- Se incorporaron los modelos `DeliveryNote`, `DeliveryNoteItem` y `Delivery`.
+- Se agregaron los estados de remito `DRAFT`, `ISSUED`, `DELIVERED` y `VOIDED`.
+- Los remitos se generan desde Operaciones preparadas/confirmadas sin modificar inventario al emitir o imprimir el documento.
+- La numeración es secuencial por empresa con protección transaccional para evitar duplicados concurrentes.
+- Se agregó soporte para impresión y exportación PDF de remitos.
+- Se agregaron cantidades remitidas, entregadas, propias y externas por línea.
+- Se agregó soporte para entregas parciales.
+- Se separó inventario propio de unidades provenientes de subalquileres.
+- Las unidades externas quedan documentadas sin incrementar ni alterar el inventario físico propio.
+- Para productos `RETURNABLE`, confirmar entrega mueve inventario físico `PREPARED → DELIVERED`.
+- Cuando es necesario reconciliar preparación física, se conserva trazabilidad mediante `WAREHOUSE → PREPARED → DELIVERED`.
+- Para productos `CONSUMABLE`, confirmar entrega genera `StockMovement OUT`.
+- El cierre de Operación descuenta únicamente el remanente todavía no entregado, evitando doble consumo de stock.
+- Se agregó `carrierName` como snapshot textual hasta incorporar el maestro formal de Transportistas.
+- Se registra fecha real de entrega y responsable.
+- La anulación requiere motivo y solo se permite antes de una entrega confirmada.
+- Un remito `DELIVERED` no puede anularse; las correcciones posteriores deben conservar trazabilidad mediante devoluciones o movimientos posteriores.
+- Se bloquea la cancelación de una Operación que posea remitos activos o entregados.
+- Se bloquea completar una Operación mientras exista un remito `ISSUED` pendiente.
+- Se agregó la pantalla `/dashboard/delivery-notes`.
+- Se agregó la migración `20261028220000_add_delivery_notes`.
+- Se agregó `npm run delivery-notes:check`.
+- El smoke test valida movimiento físico de retornables, estados y restricciones de cantidades.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run delivery-notes:check` y `npm run build`.
+
+
+
 ### Preparación logística
 
 - Se agregó el módulo `Logistics preparation`.

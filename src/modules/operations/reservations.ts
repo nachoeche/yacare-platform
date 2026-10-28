@@ -914,15 +914,32 @@ export async function completeOperationReservations(
       continue;
     }
 
-    await tx.stockMovement.create({
-      data: {
-        companyId,
+    const delivered = await tx.deliveryNoteItem.aggregate({
+      where: {
         catalogItemId: reservation.catalogItemId,
-        type: "OUT",
-        quantity: reservation.quantity.negated(),
-        note: `Consumo automático - Operación: ${operationName}`,
+        deliveryNote: {
+          companyId,
+          operationId,
+          status: "DELIVERED",
+        },
       },
+      _sum: { deliveredQuantity: true },
     });
+
+    const deliveredQuantity = Number(delivered._sum.deliveredQuantity ?? 0);
+    const remainingQuantity = Math.max(0, Number(reservation.quantity) - deliveredQuantity);
+
+    if (remainingQuantity > 0.000001) {
+      await tx.stockMovement.create({
+        data: {
+          companyId,
+          catalogItemId: reservation.catalogItemId,
+          type: "OUT",
+          quantity: new Prisma.Decimal(remainingQuantity).negated(),
+          note: `Consumo automático - Operación: ${operationName}`,
+        },
+      });
+    }
 
     await tx.productReservation.update({
       where: { id: reservation.id },
