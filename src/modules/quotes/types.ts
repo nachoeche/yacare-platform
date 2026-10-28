@@ -16,6 +16,9 @@ export type CreateQuoteInput = {
 
   currency?: string;
 
+  priceListId?: string | null;
+  pricingDate?: Date | null;
+
   finalPrice?: number | null;
 
   internalNotes?: string;
@@ -34,6 +37,9 @@ export type UpdateQuoteInput = {
   validUntil?: Date | null;
 
   currency?: string;
+
+  priceListId?: string | null;
+  pricingDate?: Date | null;
 
   finalPrice?: number | null;
 
@@ -91,6 +97,8 @@ export type UpdateQuoteItemInput = {
 
   unitCost: number;
   unitPrice: number;
+  pricingModeSnapshot?: "PER_UNIT" | "PER_DAY" | "PER_PERSON" | "PER_SERVICE" | "FIXED" | null;
+  pricingMultiplierSnapshot?: number;
 
   position?: number;
 };

@@ -93,6 +93,14 @@ enum SubrentalStatus {
   COMPLETED
 }
 
+enum PricingMode {
+  PER_UNIT
+  PER_DAY
+  PER_PERSON
+  PER_SERVICE
+  FIXED
+}
+
 enum QuoteStatus {
   DRAFT
   SENT
@@ -203,6 +211,8 @@ model Company {
   productReservations  ProductReservation[]
   resourceReservations ResourceReservation[]
   subrentals           Subrental[]
+  priceLists           PriceList[]
+
 }
 
 model CompanyUser {
@@ -487,6 +497,7 @@ model CatalogItem {
   operationItems      OperationItem[]
   productReservations ProductReservation[]
   subrentals           Subrental[]
+  priceListItems       PriceListItem[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -613,6 +624,7 @@ model Resource {
   quoteItems           QuoteItem[]
   operationItems       OperationItem[]
   resourceReservations ResourceReservation[]
+  priceListItems       PriceListItem[]
 
   @@index([companyId])
   @@index([name])
@@ -696,6 +708,67 @@ model PackPack {
   @@index([childPackId])
 }
 
+model PriceList {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  description String?
+  currency    String   @default("ARS")
+  isDefault   Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  items   PriceListItem[]
+  periods PricePeriod[]
+  quotes  Quote[]
+
+  @@unique([companyId, name])
+  @@index([companyId, isActive])
+  @@index([companyId, isDefault])
+}
+
+model PricePeriod {
+  id          String   @id @default(cuid())
+  priceListId String
+  name        String
+  startsAt    DateTime
+  endsAt      DateTime
+  priority    Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  priceList PriceList       @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  items     PriceListItem[]
+
+  @@index([priceListId, startsAt, endsAt])
+  @@index([priceListId, isActive, priority])
+}
+
+model PriceListItem {
+  id            String      @id @default(cuid())
+  priceListId   String
+  pricePeriodId String?
+  catalogItemId String?
+  resourceId    String?
+  pricingMode   PricingMode @default(PER_UNIT)
+  price         Decimal     @db.Decimal(12, 2)
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  priceList   PriceList    @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  pricePeriod PricePeriod? @relation(fields: [pricePeriodId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+  resource    Resource?    @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+
+  @@index([priceListId, pricePeriodId])
+  @@index([catalogItemId])
+  @@index([resourceId])
+}
+
 model Quote {
   id        String @id @default(cuid())
   companyId String
@@ -710,6 +783,9 @@ model Quote {
 
   currency String @default("ARS")
 
+  priceListId String?
+  pricingDate DateTime?
+
   finalPrice Decimal? @db.Decimal(12, 2)
 
   internalNotes   String?
@@ -720,6 +796,7 @@ model Quote {
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   client  Client  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  priceList PriceList? @relation(fields: [priceListId], references: [id], onDelete: SetNull)
 
   groups     QuoteGroup[]
   items      QuoteItem[]
@@ -727,6 +804,7 @@ model Quote {
 
   @@index([companyId])
   @@index([clientId])
+  @@index([priceListId])
   @@index([status])
   @@index([createdAt])
 }
@@ -784,6 +862,11 @@ model QuoteItem {
 
   unitCost  Decimal @default(0) @db.Decimal(12, 2)
   unitPrice Decimal @default(0) @db.Decimal(12, 2)
+
+  pricingModeSnapshot       PricingMode?
+  pricingMultiplierSnapshot Decimal      @default(1) @db.Decimal(12, 3)
+  priceListNameSnapshot     String?
+  pricePeriodNameSnapshot   String?
 
   position Int @default(0)
 

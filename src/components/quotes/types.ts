@@ -78,11 +78,14 @@ export type QuotePackOption = {
   description: string | null;
 };
 
+export type QuotePriceListOption = { id: string; name: string; currency: string; isDefault: boolean };
+
 export type QuoteBuilderOptions = {
   clients: QuoteClientOption[];
   catalogItems?: QuoteCatalogOption[];
   resources?: QuoteResourceOption[];
   packs?: QuotePackOption[];
+  priceLists?: QuotePriceListOption[];
 };
 
 export type QuoteGroupView = {
@@ -115,6 +118,10 @@ export type QuoteItemView = {
 
   unitCost: number;
   unitPrice: number;
+  pricingModeSnapshot?: "PER_UNIT" | "PER_DAY" | "PER_PERSON" | "PER_SERVICE" | "FIXED" | null;
+  pricingMultiplierSnapshot?: number;
+  priceListNameSnapshot?: string | null;
+  pricePeriodNameSnapshot?: string | null;
 
   position: number;
 };
@@ -132,6 +139,8 @@ export type QuoteDetailView = {
   finalPrice: number | null;
 
   validUntil: string | null;
+  priceListId?: string | null;
+  pricingDate?: string | null;
 
   internalNotes: string | null;
   commercialNotes: string | null;

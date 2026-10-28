@@ -60,6 +60,7 @@ export default async function QuotesPage() {
       taxId: client.taxId,
       email: client.email,
     })),
+    priceLists: options.priceLists,
   };
 
   return (

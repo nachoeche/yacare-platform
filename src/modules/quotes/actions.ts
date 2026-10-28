@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import {
   createPackSnapshot,
 } from "./snapshot";
+import { resolveRate } from "@/modules/pricing/service";
 
 import type {
   AddPackToQuoteInput,
@@ -63,6 +64,13 @@ async function assertQuoteBelongsToCompany(
   return quote;
 }
 
+
+async function assertPriceListBelongsToCompany(companyId: string, priceListId?: string | null) {
+  if (!priceListId) return;
+  const list = await prisma.priceList.findFirst({ where: { id: priceListId, companyId, isActive: true }, select: { id: true } });
+  if (!list) throw new Error("Lista de precios no encontrada o inactiva.");
+}
+
 export async function createQuote(
   input: CreateQuoteInput
 ) {
@@ -70,6 +78,7 @@ export async function createQuote(
     input.companyId,
     input.clientId
   );
+  await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -102,6 +111,9 @@ export async function createQuote(
         input.currency?.trim() ||
         "ARS",
 
+      priceListId: input.priceListId ?? null,
+      pricingDate: input.pricingDate ?? null,
+
       finalPrice:
         input.finalPrice ??
         null,
@@ -129,6 +141,7 @@ export async function updateQuote(
     input.companyId,
     input.clientId
   );
+  await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -161,6 +174,9 @@ export async function updateQuote(
       currency:
         input.currency?.trim() ||
         "ARS",
+
+      priceListId: input.priceListId ?? null,
+      pricingDate: input.pricingDate ?? null,
 
       finalPrice:
         input.finalPrice ??
@@ -283,6 +299,17 @@ export async function addCatalogItemToQuote(
     );
   }
 
+  const quotePricing = await prisma.quote.findUnique({
+    where: { id: input.quoteId },
+    select: { priceListId: true, pricingDate: true },
+  });
+  const resolvedRate = await resolveRate({
+    companyId: input.companyId,
+    priceListId: quotePricing?.priceListId,
+    pricingDate: quotePricing?.pricingDate,
+    target: { catalogItemId: input.catalogItemId },
+  });
+
   return prisma.quoteItem.create({
     data: {
       quoteId:
@@ -322,7 +349,14 @@ export async function addCatalogItemToQuote(
         item.cost ?? 0,
 
       unitPrice:
-        item.price ?? 0,
+        resolvedRate?.price ?? Number(item.price ?? 0),
+
+      pricingModeSnapshot:
+        resolvedRate?.pricingMode ?? "PER_UNIT",
+
+      pricingMultiplierSnapshot: 1,
+      priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+      pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
       position:
         input.position ?? 0,
@@ -368,6 +402,17 @@ export async function addResourceToQuote(
     );
   }
 
+  const quotePricing = await prisma.quote.findUnique({
+    where: { id: input.quoteId },
+    select: { priceListId: true, pricingDate: true },
+  });
+  const resolvedRate = await resolveRate({
+    companyId: input.companyId,
+    priceListId: quotePricing?.priceListId,
+    pricingDate: quotePricing?.pricingDate,
+    target: { resourceId: input.resourceId },
+  });
+
   return prisma.quoteItem.create({
     data: {
       quoteId:
@@ -399,7 +444,14 @@ export async function addResourceToQuote(
         resource.cost ?? 0,
 
       unitPrice:
-        resource.price ?? 0,
+        resolvedRate?.price ?? Number(resource.price ?? 0),
+
+      pricingModeSnapshot:
+        resolvedRate?.pricingMode ?? "PER_UNIT",
+
+      pricingMultiplierSnapshot: 1,
+      priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+      pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
       position:
         input.position ?? 0,
@@ -572,6 +624,12 @@ export async function updateQuoteItem(
 
       unitPrice:
         input.unitPrice,
+
+      pricingModeSnapshot:
+        input.pricingModeSnapshot ?? undefined,
+
+      pricingMultiplierSnapshot:
+        input.pricingMultiplierSnapshot ?? undefined,
 
       position:
         input.position,

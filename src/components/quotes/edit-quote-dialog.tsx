@@ -30,6 +30,8 @@ export function EditQuoteDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [validUntil, setValidUntil] = useState("");
+  const [priceListId, setPriceListId] = useState("");
+  const [pricingDate, setPricingDate] = useState("");
   const [internalNotes, setInternalNotes] = useState("");
   const [commercialNotes, setCommercialNotes] = useState("");
 
@@ -50,6 +52,9 @@ export function EditQuoteDialog({
         ? quote.validUntil.slice(0, 10)
         : ""
     );
+
+    setPriceListId(quote.priceListId ?? "");
+    setPricingDate(quote.pricingDate ? quote.pricingDate.slice(0, 10) : new Date().toISOString().slice(0, 10));
 
     setInternalNotes(quote.internalNotes ?? "");
     setCommercialNotes(quote.commercialNotes ?? "");
@@ -109,6 +114,8 @@ export function EditQuoteDialog({
             description,
             validUntil: validUntil || null,
             currency: quote.currency,
+            priceListId: priceListId || null,
+            pricingDate: pricingDate ? new Date(pricingDate + "T12:00:00").toISOString() : null,
 
             finalPrice:
               quote.finalPrice,
@@ -245,6 +252,17 @@ export function EditQuoteDialog({
           </div>
 
           <div className="grid gap-5 md:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Lista de precios</label>
+              <select value={priceListId} onChange={(event)=>setPriceListId(event.target.value)} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100">
+                <option value="">Predeterminada / precio maestro</option>
+                {(options.priceLists ?? []).map((item)=><option key={item.id} value={item.id}>{item.name}{item.isDefault ? " · Default" : ""}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Fecha de tarifación</label>
+              <input type="date" value={pricingDate} onChange={(event)=>setPricingDate(event.target.value)} className="h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"/>
+            </div>
             <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Notas internas

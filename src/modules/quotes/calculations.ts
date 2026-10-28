@@ -40,6 +40,8 @@ export async function calculateQuoteTotals(
             quantity: true,
             unitCost: true,
             unitPrice: true,
+            pricingModeSnapshot: true,
+            pricingMultiplierSnapshot: true,
           },
         },
       },
@@ -152,9 +154,15 @@ export async function calculateQuoteTotals(
       Number(item.unitCost) *
       effectiveQuantity;
 
-    basePrice +=
-      Number(item.unitPrice) *
-      effectiveQuantity;
+    const mode = item.pricingModeSnapshot ?? "PER_UNIT";
+    const rateMultiplier = Number(item.pricingMultiplierSnapshot ?? 1);
+    if (mode === "FIXED") {
+      basePrice += Number(item.unitPrice) * groupMultiplier;
+    } else if (mode === "PER_DAY") {
+      basePrice += Number(item.unitPrice) * effectiveQuantity * rateMultiplier;
+    } else {
+      basePrice += Number(item.unitPrice) * effectiveQuantity;
+    }
   }
 
   const finalPrice =
