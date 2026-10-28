@@ -32,6 +32,7 @@ type CatalogItem = {
   name: string;
   description: string | null;
   type: "PRODUCT" | "SERVICE";
+  operationalType: "CONSUMABLE" | "RETURNABLE" | "NON_STOCK" | null;
   sku: string | null;
   unit: string | null;
   cost: string | number | null;
@@ -59,6 +60,7 @@ export function CatalogPageClient({
   const router = useRouter();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [operationalFilter, setOperationalFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
 
   const [showCategoryDialog, setShowCategoryDialog] = useState(false);
@@ -82,16 +84,23 @@ export function CatalogPageClient({
       const matchesType =
         typeFilter === "ALL" || item.type === typeFilter;
 
+      const matchesOperational =
+        operationalFilter === "ALL" ||
+        (operationalFilter === "SERVICE"
+          ? item.type === "SERVICE"
+          : item.operationalType === operationalFilter);
+
       const matchesCategory =
         categoryFilter === "ALL" ||
         item.category?.id === categoryFilter;
 
-      return matchesSearch && matchesType && matchesCategory;
+      return matchesSearch && matchesType && matchesOperational && matchesCategory;
     });
   }, [
     initialItems,
     search,
     typeFilter,
+    operationalFilter,
     categoryFilter,
   ]);
 
@@ -221,6 +230,18 @@ export function CatalogPageClient({
             </div>
 
             <select
+              value={operationalFilter}
+              onChange={(event) => setOperationalFilter(event.target.value)}
+              className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
+            >
+              <option value="ALL">Todos los comportamientos</option>
+              <option value="CONSUMABLE">Consumibles</option>
+              <option value="RETURNABLE">Retornables</option>
+              <option value="NON_STOCK">Sin stock</option>
+              <option value="SERVICE">Servicios</option>
+            </select>
+
+            <select
               value={categoryFilter}
               onChange={(event) =>
                 setCategoryFilter(event.target.value)
@@ -269,7 +290,7 @@ export function CatalogPageClient({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1000px]">
+            <table className="w-full min-w-[1160px]">
               <thead className="bg-neutral-50">
                 <tr className="border-b border-neutral-200 text-left text-xs font-medium uppercase tracking-wide text-neutral-400">
                   <th className="px-5 py-4">
@@ -278,6 +299,10 @@ export function CatalogPageClient({
 
                   <th className="px-5 py-4">
                     Tipo
+                  </th>
+
+                  <th className="px-5 py-4">
+                    Comportamiento
                   </th>
 
                   <th className="px-5 py-4">
@@ -330,6 +355,26 @@ export function CatalogPageClient({
                           ? "Producto"
                           : "Servicio"}
                       </span>
+                    </td>
+
+                    <td className="px-5 py-4">
+                      {item.type === "SERVICE" ? (
+                        <span className="text-sm text-neutral-400">No aplica</span>
+                      ) : (
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                          item.operationalType === "RETURNABLE"
+                            ? "bg-sky-50 text-sky-700"
+                            : item.operationalType === "CONSUMABLE"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-neutral-100 text-neutral-600"
+                        }`}>
+                          {item.operationalType === "RETURNABLE"
+                            ? "Retornable"
+                            : item.operationalType === "CONSUMABLE"
+                              ? "Consumible"
+                              : "Sin stock"}
+                        </span>
+                      )}
                     </td>
 
                     <td className="px-5 py-4 text-sm text-neutral-600">

@@ -11,7 +11,8 @@
     "tenant:check": "node --env-file=.env scripts/check-tenant-membership.mjs",
     "rbac:check": "node --env-file=.env scripts/check-rbac.mjs",
     "audit:check": "node --env-file=.env scripts/check-audit-log.mjs",
-    "tenant-db:check": "node --env-file=.env scripts/check-database-per-tenant.mjs"
+    "tenant-db:check": "node --env-file=.env scripts/check-database-per-tenant.mjs",
+    "returnable:check": "node --env-file=.env scripts/check-returnable-products.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

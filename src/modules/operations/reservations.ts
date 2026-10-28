@@ -13,6 +13,7 @@ import {
 export type ProductReservationPlanItem = {
   catalogItemId: string;
   quantity: number;
+  operationalType: "CONSUMABLE" | "RETURNABLE";
 };
 
 export type ResourceReservationPlanItem = {
@@ -133,7 +134,6 @@ export async function buildOperationReservationPlan(
 
           select: {
             id: true,
-            trackStock: true,
           },
         })
       : [];
@@ -180,10 +180,9 @@ export async function buildOperationReservationPlan(
             }
 
             return (
-              catalogItemMap.get(
-                catalogItemId
-              )?.trackStock ===
-              true
+              catalogItemMap.has(catalogItemId) &&
+              (requirement.operationalTypeSnapshot === "CONSUMABLE" ||
+                requirement.operationalTypeSnapshot === "RETURNABLE")
             );
           }
         )
@@ -194,6 +193,9 @@ export async function buildOperationReservationPlan(
 
             quantity:
               requirement.quantity,
+
+            operationalType:
+              requirement.operationalTypeSnapshot as "CONSUMABLE" | "RETURNABLE",
           })
         );
 
@@ -651,6 +653,7 @@ export async function syncOperationReservations(
 
 export type OperationReservationLifecycleResult = {
   consumedProducts: number;
+  releasedReturnableProducts: number;
   releasedResources: number;
   pendingReleaseResources: number;
   cancelledProducts: number;
@@ -660,8 +663,11 @@ export type OperationReservationLifecycleResult = {
 /**
  * Cierra las reservas de una operación completada.
  *
- * Productos:
+ * Productos consumibles:
  * RESERVED -> CONSUMED + StockMovement OUT.
+ *
+ * Productos retornables:
+ * RESERVED -> RELEASED sin descontar stock físico.
  *
  * Recursos:
  * AUTO   -> RELEASED.
@@ -694,45 +700,93 @@ export async function completeOperationReservations(
       },
     });
 
-  for (
-    const reservation
-    of productReservations
-  ) {
+  const operationProductItems =
+    await tx.operationItem.findMany({
+      where: {
+        operationId,
+        type: "PRODUCT",
+        sourceCatalogItemId: {
+          in: productReservations.map((reservation) => reservation.catalogItemId),
+        },
+      },
+      select: {
+        sourceCatalogItemId: true,
+        operationalTypeSnapshot: true,
+      },
+    });
+
+  const behaviorByCatalogItem = new Map<string, "CONSUMABLE" | "RETURNABLE">();
+
+  for (const item of operationProductItems) {
+    if (!item.sourceCatalogItemId) continue;
+
+    if (
+      item.operationalTypeSnapshot !== "CONSUMABLE" &&
+      item.operationalTypeSnapshot !== "RETURNABLE"
+    ) {
+      continue;
+    }
+
+    const existing = behaviorByCatalogItem.get(item.sourceCatalogItemId);
+
+    if (existing && existing !== item.operationalTypeSnapshot) {
+      throw new Error(
+        "La operación contiene el mismo producto con comportamientos operativos incompatibles."
+      );
+    }
+
+    behaviorByCatalogItem.set(
+      item.sourceCatalogItemId,
+      item.operationalTypeSnapshot
+    );
+  }
+
+  let consumedProducts = 0;
+  let releasedReturnableProducts = 0;
+
+  for (const reservation of productReservations) {
+    const operationalType = behaviorByCatalogItem.get(reservation.catalogItemId);
+
+    if (!operationalType) {
+      throw new Error(
+        "No se pudo determinar el comportamiento operativo de un producto reservado."
+      );
+    }
+
+    if (operationalType === "RETURNABLE") {
+      await tx.productReservation.update({
+        where: { id: reservation.id },
+        data: {
+          status: "RELEASED",
+          releasedAt: completedAt,
+          consumedAt: null,
+        },
+      });
+
+      releasedReturnableProducts += 1;
+      continue;
+    }
+
     await tx.stockMovement.create({
       data: {
         companyId,
-
-        catalogItemId:
-          reservation.catalogItemId,
-
-        type:
-          "OUT",
-
-        quantity:
-          reservation.quantity.negated(),
-
-        note:
-          `Consumo automático - Operación: ${operationName}`,
+        catalogItemId: reservation.catalogItemId,
+        type: "OUT",
+        quantity: reservation.quantity.negated(),
+        note: `Consumo automático - Operación: ${operationName}`,
       },
     });
 
     await tx.productReservation.update({
-      where: {
-        id:
-          reservation.id,
-      },
-
+      where: { id: reservation.id },
       data: {
-        status:
-          "CONSUMED",
-
-        consumedAt:
-          completedAt,
-
-        releasedAt:
-          null,
+        status: "CONSUMED",
+        consumedAt: completedAt,
+        releasedAt: null,
       },
     });
+
+    consumedProducts += 1;
   }
 
   const autoResources =
@@ -776,8 +830,9 @@ export async function completeOperationReservations(
     });
 
   return {
-    consumedProducts:
-      productReservations.length,
+    consumedProducts,
+
+    releasedReturnableProducts,
 
     releasedResources:
       autoResources.count,
@@ -844,6 +899,7 @@ export async function cancelOperationReservations(
 
   return {
     consumedProducts: 0,
+    releasedReturnableProducts: 0,
     releasedResources: 0,
     pendingReleaseResources: 0,
 

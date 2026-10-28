@@ -1,5 +1,32 @@
 import { prisma } from "@/lib/prisma";
 
+type CatalogOperationalTypeValue =
+  | "CONSUMABLE"
+  | "RETURNABLE"
+  | "NON_STOCK";
+
+function normalizeCatalogOperationalState(input: {
+  type: "PRODUCT" | "SERVICE";
+  operationalType?: CatalogOperationalTypeValue;
+  trackStock?: boolean;
+}) {
+  if (input.type === "SERVICE") {
+    return {
+      operationalType: null,
+      trackStock: false,
+    } as const;
+  }
+
+  const operationalType =
+    input.operationalType ??
+    (input.trackStock ? "CONSUMABLE" : "NON_STOCK");
+
+  return {
+    operationalType,
+    trackStock: operationalType !== "NON_STOCK",
+  } as const;
+}
+
 function normalizeSlug(value: string) {
   return value
     .trim()
@@ -46,6 +73,7 @@ type CreateCatalogItemInput = {
   companyId: string;
   categoryId?: string;
   type: "PRODUCT" | "SERVICE";
+  operationalType?: CatalogOperationalTypeValue;
   name: string;
   description?: string;
   sku?: string;
@@ -61,16 +89,20 @@ export async function createCatalogItem(
   input: CreateCatalogItemInput
 ) {
   return prisma.$transaction(async (tx) => {
-    const trackStock =
-      input.type === "PRODUCT"
-        ? input.trackStock ?? false
-        : false;
+    const operationalState =
+      normalizeCatalogOperationalState(input);
+
+    const {
+      operationalType,
+      trackStock,
+    } = operationalState;
 
     const item = await tx.catalogItem.create({
       data: {
         companyId: input.companyId,
         categoryId: input.categoryId || null,
         type: input.type,
+        operationalType,
         name: input.name,
         description: input.description || null,
         sku: input.sku || null,
@@ -109,6 +141,7 @@ type UpdateCatalogItemInput = {
   itemId: string;
   categoryId?: string;
   type: "PRODUCT" | "SERVICE";
+  operationalType?: CatalogOperationalTypeValue;
   name: string;
   description?: string;
   sku?: string;
@@ -123,6 +156,9 @@ type UpdateCatalogItemInput = {
 export async function updateCatalogItem(
   input: UpdateCatalogItemInput
 ) {
+  const { operationalType, trackStock } =
+    normalizeCatalogOperationalState(input);
+
   return prisma.catalogItem.update({
     where: {
       id: input.itemId,
@@ -131,6 +167,7 @@ export async function updateCatalogItem(
     data: {
       categoryId: input.categoryId || null,
       type: input.type,
+      operationalType,
       name: input.name,
       description: input.description || null,
       sku: input.sku || null,
@@ -138,13 +175,10 @@ export async function updateCatalogItem(
       cost: input.cost,
       price: input.price,
       minStock:
-        input.type === "PRODUCT" && (input.trackStock ?? false)
+        input.type === "PRODUCT" && trackStock
           ? input.minStock ?? null
           : null,
-      trackStock:
-        input.type === "SERVICE"
-          ? false
-          : input.trackStock ?? false,
+      trackStock,
       isActive: input.isActive ?? true,
     },
   });
@@ -231,6 +265,7 @@ export async function adjustCatalogItemStock(
 type ImportCatalogRowInput = {
   name: string;
   type: "PRODUCT" | "SERVICE";
+  operationalType: CatalogOperationalTypeValue | null;
   category: string;
   sku: string;
   unit: string;
@@ -333,10 +368,12 @@ export async function importCatalogItems(
             })
           : null;
 
-      const trackStock =
-        row.type === "PRODUCT"
-          ? row.trackStock
-          : false;
+      const { operationalType, trackStock } =
+        normalizeCatalogOperationalState({
+          type: row.type,
+          operationalType: row.operationalType ?? undefined,
+          trackStock: row.trackStock,
+        });
 
       if (existingItem) {
         /*
@@ -355,6 +392,7 @@ export async function importCatalogItems(
           data: {
             categoryId,
             type: row.type,
+            operationalType,
             name: row.name.trim(),
             description:
               row.description.trim() || null,
@@ -383,6 +421,7 @@ export async function importCatalogItems(
             companyId,
             categoryId,
             type: row.type,
+            operationalType,
             name: row.name.trim(),
             description:
               row.description.trim() || null,

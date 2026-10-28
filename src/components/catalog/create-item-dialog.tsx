@@ -4,7 +4,7 @@ import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
-import { PackageOpen, X } from "lucide-react";
+import { PackageOpen, RotateCcw, ShoppingBasket, X } from "lucide-react";
 
 type Category = {
   id: string;
@@ -33,7 +33,9 @@ export function CreateItemDialog({
   const [unit, setUnit] = useState("");
   const [cost, setCost] = useState("");
   const [price, setPrice] = useState("");
-  const [trackStock, setTrackStock] = useState(false);
+  const [operationalType, setOperationalType] =
+    useState<"CONSUMABLE" | "RETURNABLE" | "NON_STOCK">("NON_STOCK");
+  const trackStock = operationalType !== "NON_STOCK";
   const [initialStock, setInitialStock] = useState("");
   const [minStock, setMinStock] = useState("");
 
@@ -73,6 +75,7 @@ export function CreateItemDialog({
           unit,
           cost,
           price,
+          operationalType: type === "PRODUCT" ? operationalType : undefined,
           trackStock,
           initialStock,
           minStock,
@@ -94,7 +97,7 @@ export function CreateItemDialog({
       setUnit("");
       setCost("");
       setPrice("");
-      setTrackStock(false);
+      setOperationalType("NON_STOCK");
       setInitialStock("");
       setMinStock("");
 
@@ -148,7 +151,7 @@ export function CreateItemDialog({
                     active={type === "SERVICE"}
                     onClick={() => {
                       setType("SERVICE");
-                      setTrackStock(false);
+                      setOperationalType("NON_STOCK");
                       setInitialStock("");
                       setMinStock("");
                     }}
@@ -244,28 +247,38 @@ export function CreateItemDialog({
 
             {type === "PRODUCT" ? (
               <Section title="Inventario">
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-neutral-200 p-4">
-                  <input
-                    type="checkbox"
-                    checked={trackStock}
-                    onChange={(event) => {
-                      setTrackStock(event.target.checked);
-                      if (!event.target.checked) {
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-neutral-700">
+                    Comportamiento operativo
+                  </label>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <OperationalTypeButton
+                      active={operationalType === "CONSUMABLE"}
+                      icon={<ShoppingBasket size={18} />}
+                      title="Consumible"
+                      description="Se descuenta definitivamente al completar una operación."
+                      onClick={() => setOperationalType("CONSUMABLE")}
+                    />
+                    <OperationalTypeButton
+                      active={operationalType === "RETURNABLE"}
+                      icon={<RotateCcw size={18} />}
+                      title="Retornable"
+                      description="Se reserva para la operación y vuelve a estar disponible al finalizar."
+                      onClick={() => setOperationalType("RETURNABLE")}
+                    />
+                    <OperationalTypeButton
+                      active={operationalType === "NON_STOCK"}
+                      icon={<PackageOpen size={18} />}
+                      title="Sin stock"
+                      description="Producto comercial sin control de existencias físicas."
+                      onClick={() => {
+                        setOperationalType("NON_STOCK");
                         setInitialStock("");
                         setMinStock("");
-                      }
-                    }}
-                    className="mt-1 h-4 w-4 accent-emerald-700"
-                  />
-                  <div>
-                    <p className="text-sm font-medium text-neutral-800">
-                      Controlar stock
-                    </p>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      Este producto será administrado desde Stock y sus movimientos quedarán trazados.
-                    </p>
+                      }}
+                    />
                   </div>
-                </label>
+                </div>
 
                 {trackStock ? (
                   <div className="grid gap-5 sm:grid-cols-2">
@@ -302,7 +315,7 @@ export function CreateItemDialog({
                 ) : (
                   <div className="flex items-center gap-3 rounded-xl bg-neutral-50 px-4 py-3 text-sm text-neutral-500">
                     <PackageOpen size={18} className="shrink-0" />
-                    Activá el control de stock para definir existencias y mínimo.
+                    Este producto no controla existencias físicas.
                   </div>
                 )}
               </Section>
@@ -394,6 +407,36 @@ function TypeButton({
       }`}
     >
       {children}
+    </button>
+  );
+}
+
+function OperationalTypeButton({
+  active,
+  icon,
+  title,
+  description,
+  onClick,
+}: {
+  active: boolean;
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border p-4 text-left transition ${
+        active
+          ? "border-emerald-700 bg-emerald-50"
+          : "border-neutral-200 bg-white hover:bg-neutral-50"
+      }`}
+    >
+      <div className={active ? "text-emerald-700" : "text-neutral-500"}>{icon}</div>
+      <p className="mt-3 text-sm font-semibold text-slate-900">{title}</p>
+      <p className="mt-1 text-xs leading-5 text-neutral-500">{description}</p>
     </button>
   );
 }

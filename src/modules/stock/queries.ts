@@ -111,6 +111,7 @@ export async function getStockManagementItems(
       cost: item.cost === null ? null : Number(item.cost),
       price: item.price === null ? null : Number(item.price),
       minStock,
+      operationalType: item.operationalType,
       isActive: item.isActive,
       category: item.category
         ? {

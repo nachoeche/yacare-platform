@@ -751,7 +751,7 @@ function ImportPreview({
       </div>
 
       <div className="mt-5 overflow-x-auto rounded-xl border border-neutral-200">
-        <table className="w-full min-w-[1000px]">
+        <table className="w-full min-w-[1140px]">
           <thead className="bg-neutral-50">
             <tr className="text-left text-xs font-medium uppercase tracking-wide text-neutral-400">
               <th className="px-4 py-3">
@@ -764,6 +764,10 @@ function ImportPreview({
 
               <th className="px-4 py-3">
                 Tipo
+              </th>
+
+              <th className="px-4 py-3">
+                Comportamiento
               </th>
 
               <th className="px-4 py-3">
@@ -865,6 +869,12 @@ function ImportPreview({
                     <td className="px-4 py-3 text-sm text-neutral-600">
                       {row.type ||
                         "—"}
+                    </td>
+
+                    <td className="px-4 py-3 text-sm text-neutral-600">
+                      {row.type === "PRODUCT"
+                        ? row.operationalType || "—"
+                        : "No aplica"}
                     </td>
 
                     <td className="px-4 py-3 text-sm text-neutral-600">

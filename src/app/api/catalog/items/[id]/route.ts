@@ -34,6 +34,21 @@ export async function PUT(
       );
     }
 
+    const operationalType =
+      body.type === "PRODUCT"
+        ? body.operationalType
+        : undefined;
+
+    if (
+      body.type === "PRODUCT" &&
+      !["CONSUMABLE", "RETURNABLE", "NON_STOCK"].includes(operationalType)
+    ) {
+      return Response.json(
+        { error: "El comportamiento operativo es inválido." },
+        { status: 400 }
+      );
+    }
+
     if (
       body.minStock !== undefined &&
       body.minStock !== "" &&
@@ -50,6 +65,7 @@ export async function PUT(
       itemId: id,
       categoryId: body.categoryId,
       type: body.type,
+      operationalType,
       name: body.name.trim(),
       description: body.description?.trim(),
       sku: body.sku?.trim(),

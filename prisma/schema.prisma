@@ -404,6 +404,12 @@ enum CatalogItemType {
   SERVICE
 }
 
+enum CatalogOperationalType {
+  CONSUMABLE
+  RETURNABLE
+  NON_STOCK
+}
+
 model Category {
   id        String   @id @default(cuid())
   name      String
@@ -423,8 +429,9 @@ model CatalogItem {
   id          String          @id @default(cuid())
   companyId   String
   categoryId  String?
-  type        CatalogItemType
-  name        String
+  type            CatalogItemType
+  operationalType CatalogOperationalType?
+  name            String
   description String?
   sku         String?
   unit        String?
@@ -448,6 +455,7 @@ model CatalogItem {
   @@index([companyId])
   @@index([categoryId])
   @@index([type])
+  @@index([operationalType])
   @@index([isActive])
 }
 
@@ -686,7 +694,8 @@ model QuoteItem {
   sourceCatalogItemId String?
   sourceResourceId    String?
 
-  type QuoteItemType
+  type                    QuoteItemType
+  operationalTypeSnapshot CatalogOperationalType?
 
   name        String
   description String?
@@ -809,7 +818,8 @@ model OperationItem {
   sourceCatalogItemId String?
   sourceResourceId    String?
 
-  type OperationItemType
+  type                    OperationItemType
+  operationalTypeSnapshot CatalogOperationalType?
 
   name        String
   description String?

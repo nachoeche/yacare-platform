@@ -52,6 +52,30 @@ export async function POST(request: Request) {
       }
 
       if (
+        row.type === "PRODUCT" &&
+        !["CONSUMABLE", "RETURNABLE", "NON_STOCK"].includes(row.operationalType)
+      ) {
+        return Response.json(
+          {
+            error: `La fila ${row.rowNumber} tiene un comportamiento operativo inválido.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
+        row.type === "SERVICE" &&
+        row.operationalType
+      ) {
+        return Response.json(
+          {
+            error: `La fila ${row.rowNumber} no puede definir comportamiento operativo para un servicio.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      if (
         row.cost !== null &&
         row.cost < 0
       ) {
@@ -91,6 +115,10 @@ export async function POST(request: Request) {
     const validRows = rows.map((row) => ({
       name: row.name,
       type: row.type as "PRODUCT" | "SERVICE",
+      operationalType:
+        row.type === "PRODUCT"
+          ? row.operationalType as "CONSUMABLE" | "RETURNABLE" | "NON_STOCK"
+          : null,
       category: row.category,
       sku: row.sku,
       unit: row.unit,

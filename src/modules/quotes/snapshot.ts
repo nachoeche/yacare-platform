@@ -152,6 +152,11 @@ async function createPackSnapshotRecursive(
             ? "PRODUCT"
             : "SERVICE",
 
+        operationalTypeSnapshot:
+          catalogItem.type === "PRODUCT"
+            ? catalogItem.operationalType
+            : null,
+
         name:
           catalogItem.name,
 

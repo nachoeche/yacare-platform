@@ -179,6 +179,9 @@ export async function createOperationFromQuoteSnapshot(
         type:
           item.type,
 
+        operationalTypeSnapshot:
+          item.operationalTypeSnapshot,
+
         name:
           item.name,
 
@@ -314,6 +317,11 @@ export async function createPackOperationSnapshot(
 
         type:
           item.type,
+
+        operationalTypeSnapshot:
+          item.type === "PRODUCT"
+            ? item.operationalType
+            : null,
 
         name:
           item.name,

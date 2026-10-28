@@ -15,6 +15,12 @@ export type OperationRequirement = {
     | string
     | null;
 
+  operationalTypeSnapshot:
+    | "CONSUMABLE"
+    | "RETURNABLE"
+    | "NON_STOCK"
+    | null;
+
   name: string;
 
   description:
@@ -171,6 +177,9 @@ export async function calculateOperationRequirements(
         sourceResourceId:
           item.sourceResourceId,
 
+        operationalTypeSnapshot:
+          item.operationalTypeSnapshot,
+
         name:
           item.name,
 
@@ -202,6 +211,9 @@ export async function calculateOperationRequirements(
 
         sourceResourceId:
           item.sourceResourceId,
+
+        operationalTypeSnapshot:
+          item.operationalTypeSnapshot,
 
         name:
           item.name,
@@ -275,6 +287,12 @@ function buildRequirementKey(
       | string
       | null;
 
+    operationalTypeSnapshot:
+      | "CONSUMABLE"
+      | "RETURNABLE"
+      | "NON_STOCK"
+      | null;
+
     name: string;
 
     unit:
@@ -289,6 +307,7 @@ function buildRequirementKey(
       input.type,
       "catalog",
       input.sourceCatalogItemId,
+      input.operationalTypeSnapshot ?? "NONE",
     ].join(":");
   }
 

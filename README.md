@@ -1003,6 +1003,105 @@ El resto de los módulos podrá migrarse progresivamente siguiendo el mismo patr
 
 ---
 
+## Productos consumibles y retornables
+
+Yacaré separa el tipo comercial de un ítem de su comportamiento operativo.
+
+El tipo comercial continúa siendo:
+
+```text
+PRODUCT
+SERVICE
+```
+
+Para productos se incorpora además:
+
+```text
+CONSUMABLE
+RETURNABLE
+NON_STOCK
+```
+
+Ejemplos:
+
+```text
+Coca-Cola
+→ PRODUCT + CONSUMABLE
+
+Silla Tiffany
+→ PRODUCT + RETURNABLE
+
+Producto sin gestión física
+→ PRODUCT + NON_STOCK
+
+Bartender
+→ SERVICE
+```
+
+Los productos existentes se migran preservando el comportamiento previo:
+
+```text
+PRODUCT + trackStock=true
+→ CONSUMABLE
+
+PRODUCT + trackStock=false
+→ NON_STOCK
+```
+
+Los servicios continúan sin comportamiento operativo de inventario.
+
+### Stock y Operaciones
+
+`CONSUMABLE` y `RETURNABLE` participan del control de stock. `NON_STOCK` no participa del inventario físico.
+
+Al completar una Operación:
+
+```text
+CONSUMABLE
+RESERVED
+→ CONSUMED
+→ StockMovement OUT
+```
+
+```text
+RETURNABLE
+RESERVED
+→ RELEASED
+```
+
+Los retornables no generan un `StockMovement OUT` definitivo al completar la Operación.
+
+### Snapshots
+
+El comportamiento operativo se conserva en:
+
+```text
+QuoteItem.operationalTypeSnapshot
+OperationItem.operationalTypeSnapshot
+```
+
+Así, modificar posteriormente el maestro no cambia el significado operativo de Presupuestos u Operaciones existentes.
+
+### Importación masiva
+
+La importación de Catálogo incorpora:
+
+```text
+Comportamiento Operativo
+```
+
+con valores:
+
+```text
+CONSUMABLE
+RETURNABLE
+NON_STOCK
+```
+
+Los archivos anteriores siguen siendo compatibles. Si la columna no existe, el comportamiento se deriva desde `Controla Stock`.
+
+---
+
 ## Principio multiempresa
 
 Toda información de negocio pertenece a una empresa.
@@ -1063,20 +1162,19 @@ Gestión central de Stock
 
 ## Próximo bloque de desarrollo
 
-### Consumable and returnable products
+### Returnable inventory lifecycle
 
-El siguiente bloque P0 estará enfocado en diferenciar correctamente productos consumibles de productos retornables/alquilables.
+El siguiente bloque P0 estará enfocado en modelar el ciclo físico completo de los productos retornables.
 
 Objetivos principales:
 
-- extender el modelo de productos con comportamiento operativo;
-- distinguir productos consumibles, retornables y sin control físico;
-- evitar descontar definitivamente stock de elementos que deben regresar;
-- preparar el lifecycle de inventario retornable;
-- mantener compatibilidad con el modelo actual de stock y reservas;
+- incorporar estados físicos/logísticos del inventario retornable;
+- distinguir depósito, reservado, preparado, entregado y devuelto;
+- contemplar dañados, reparación, pérdida y baja;
+- mantener consistencia entre Stock, reservas y Operaciones;
+- preparar entregas y devoluciones parciales;
+- excluir de disponibilidad unidades dañadas, perdidas o en reparación;
 - preparar disponibilidad avanzada y subalquileres.
-
-Este bloque será la base funcional para adaptar Yacaré a operaciones de alquiler y logística provenientes de Kairós sin romper los flujos actuales.
 
 ---
 

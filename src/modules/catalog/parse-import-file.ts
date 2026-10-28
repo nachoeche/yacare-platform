@@ -199,6 +199,22 @@ export async function parseCatalogImportFile(
         ? typeRaw
         : "";
 
+    const operationalTypeRaw = normalizeText(
+      getValue(raw, [
+        "comportamiento operativo",
+        "comportamiento",
+        "operational type",
+        "operational behavior",
+      ])
+    ).toUpperCase();
+
+    const operationalType =
+      operationalTypeRaw === "CONSUMABLE" ||
+      operationalTypeRaw === "RETURNABLE" ||
+      operationalTypeRaw === "NON_STOCK"
+        ? operationalTypeRaw
+        : "";
+
     const category = normalizeText(
       getValue(raw, [
         "categoria",
@@ -297,6 +313,24 @@ export async function parseCatalogImportFile(
       });
     }
 
+    if (operationalTypeRaw && !operationalType) {
+      errors.push({
+        rowNumber,
+        field: "Comportamiento operativo",
+        message:
+          "El comportamiento debe ser CONSUMABLE, RETURNABLE o NON_STOCK.",
+      });
+    }
+
+    if (type === "SERVICE" && operationalTypeRaw) {
+      errors.push({
+        rowNumber,
+        field: "Comportamiento operativo",
+        message:
+          "Los servicios no utilizan comportamiento operativo de producto.",
+      });
+    }
+
     if (
       cost !== null &&
       cost < 0
@@ -345,10 +379,16 @@ export async function parseCatalogImportFile(
       });
     }
 
+    const resolvedOperationalType =
+      type === "PRODUCT"
+        ? operationalType || (trackStock ? "CONSUMABLE" : "NON_STOCK")
+        : "";
+
     rows.push({
       rowNumber,
       name,
       type,
+      operationalType: resolvedOperationalType,
       category,
       sku,
       unit,
@@ -356,11 +396,11 @@ export async function parseCatalogImportFile(
       price,
       trackStock:
         type === "PRODUCT"
-          ? trackStock
+          ? resolvedOperationalType !== "NON_STOCK"
           : false,
       initialStock:
         type === "PRODUCT" &&
-        trackStock
+        resolvedOperationalType !== "NON_STOCK"
           ? initialStock
           : null,
       isActive,

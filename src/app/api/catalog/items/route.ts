@@ -21,6 +21,21 @@ export async function POST(request: Request) {
       );
     }
 
+    const operationalType =
+      body.type === "PRODUCT"
+        ? body.operationalType
+        : undefined;
+
+    if (
+      body.type === "PRODUCT" &&
+      !["CONSUMABLE", "RETURNABLE", "NON_STOCK"].includes(operationalType)
+    ) {
+      return Response.json(
+        { error: "El comportamiento operativo es inválido." },
+        { status: 400 }
+      );
+    }
+
     if (
       body.initialStock !== undefined &&
       body.initialStock !== "" &&
@@ -47,6 +62,7 @@ export async function POST(request: Request) {
       companyId: company.id,
       categoryId: body.categoryId,
       type: body.type,
+      operationalType,
       name: body.name.trim(),
       description: body.description?.trim(),
       sku: body.sku?.trim(),
