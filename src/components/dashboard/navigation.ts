@@ -11,6 +11,7 @@ import {
   Tags,
   PackageCheck,
   FileCheck2,
+  RotateCcw,
   type LucideIcon,
 } from "lucide-react";
 
@@ -80,6 +81,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     name: "Remitos",
     href: "/dashboard/delivery-notes",
     icon: FileCheck2,
+    permission: "operations.read",
+  },
+  {
+    name: "Devoluciones",
+    href: "/dashboard/returns",
+    icon: RotateCcw,
     permission: "operations.read",
   },
   {

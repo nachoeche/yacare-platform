@@ -137,6 +137,11 @@ enum DeliveryNoteStatus {
   VOIDED
 }
 
+enum ReturnInventorySource {
+  OWNED
+  EXTERNAL
+}
+
 enum OperationType {
   EVENT
   SALE
@@ -228,6 +233,7 @@ model Company {
   logisticsPreparationItems LogisticsPreparationItem[]
   deliveryNotes             DeliveryNote[]
   deliveries               Delivery[]
+  returnRecords            ReturnRecord[]
 
 }
 
@@ -516,6 +522,7 @@ model CatalogItem {
   priceListItems       PriceListItem[]
   logisticsPreparationItems LogisticsPreparationItem[]
   deliveryNoteItems         DeliveryNoteItem[]
+  returnRecordItems         ReturnRecordItem[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -948,6 +955,7 @@ model Operation {
   logisticsPreparationItems     LogisticsPreparationItem[]
   deliveryNotes                 DeliveryNote[]
   deliveries                   Delivery[]
+  returnRecords                ReturnRecord[]
 
   @@index([companyId])
   @@index([quoteId])
@@ -1115,6 +1123,47 @@ model Delivery {
   @@index([companyId])
   @@index([operationId])
   @@index([deliveredAt])
+}
+
+model ReturnRecord {
+  id              String   @id @default(cuid())
+  companyId       String
+  operationId     String
+  returnedAt      DateTime @default(now())
+  responsibleName String
+  notes            String?
+  createdAt        DateTime @default(now())
+
+  company   Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation Operation          @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  items     ReturnRecordItem[]
+
+  @@index([companyId])
+  @@index([operationId])
+  @@index([returnedAt])
+}
+
+model ReturnRecordItem {
+  id             String                @id @default(cuid())
+  returnRecordId String
+  catalogItemId  String
+  source         ReturnInventorySource
+
+  nameSnapshot String
+  unitSnapshot String?
+
+  returnedOkQuantity Decimal @default(0) @db.Decimal(14, 3)
+  damagedQuantity    Decimal @default(0) @db.Decimal(14, 3)
+  lostQuantity       Decimal @default(0) @db.Decimal(14, 3)
+
+  createdAt DateTime @default(now())
+
+  returnRecord ReturnRecord @relation(fields: [returnRecordId], references: [id], onDelete: Cascade)
+  catalogItem  CatalogItem  @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@unique([returnRecordId, catalogItemId, source])
+  @@index([catalogItemId])
+  @@index([source])
 }
 
 model LogisticsPreparationItem {
