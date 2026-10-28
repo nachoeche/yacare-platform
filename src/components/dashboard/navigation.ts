@@ -13,6 +13,7 @@ import {
   FileCheck2,
   RotateCcw,
   CalendarDays,
+  UserRoundCog,
   type LucideIcon,
 } from "lucide-react";
 
@@ -47,6 +48,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/resources",
     icon: Wrench,
     permission: "resources.read",
+  },
+  {
+    name: "Empleados",
+    href: "/dashboard/employees",
+    icon: UserRoundCog,
+    permission: "employees.read",
   },
   {
     name: "Menús / Packs",

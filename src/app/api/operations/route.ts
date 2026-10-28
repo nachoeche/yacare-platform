@@ -153,6 +153,11 @@ export async function POST(
               body.responsibleName
             ),
 
+          responsibleEmployeeId:
+            normalizeOptionalString(
+              body.responsibleEmployeeId
+            ),
+
           location:
             normalizeOptionalString(
               body.location

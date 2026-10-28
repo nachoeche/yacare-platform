@@ -55,6 +55,20 @@ enum SubscriptionStatus {
   CANCELLED
 }
 
+
+enum EmployeeStatus {
+  ACTIVE
+  INACTIVE
+  TERMINATED
+}
+
+enum EmploymentType {
+  EMPLOYEE
+  CONTRACTOR
+  TEMPORARY
+  OTHER
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -234,6 +248,7 @@ model Company {
   deliveryNotes             DeliveryNote[]
   deliveries               Delivery[]
   returnRecords            ReturnRecord[]
+  employees                Employee[]
 
 }
 
@@ -650,12 +665,73 @@ model Resource {
   operationItems       OperationItem[]
   resourceReservations ResourceReservation[]
   priceListItems       PriceListItem[]
+  employee             Employee?
 
   @@index([companyId])
   @@index([name])
   @@index([type])
   @@index([isActive])
   @@index([releasePolicy])
+}
+
+
+model Employee {
+  id        String @id @default(cuid())
+  companyId String
+  resourceId String? @unique
+
+  name           String
+  documentType   String?
+  documentNumber String?
+  position       String?
+  hireDate       DateTime?
+  terminationDate DateTime?
+  employmentType EmploymentType @default(EMPLOYEE)
+
+  bankName          String?
+  bankAccountType   String?
+  bankAccountNumber String?
+  bankCbu            String?
+  bankAlias          String?
+
+  cost   Decimal? @db.Decimal(12, 2)
+  status EmployeeStatus @default(ACTIVE)
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  resource Resource?  @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  documents EmployeeDocument[]
+  responsibleOperations Operation[]
+
+  @@unique([companyId, documentType, documentNumber])
+  @@index([companyId])
+  @@index([name])
+  @@index([position])
+  @@index([status])
+  @@index([employmentType])
+}
+
+model EmployeeDocument {
+  id         String @id @default(cuid())
+  employeeId String
+
+  name       String
+  type       String?
+  fileName   String?
+  fileUrl    String?
+  expiresAt  DateTime?
+  notes      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([employeeId])
+  @@index([expiresAt])
 }
 
 model Pack {
@@ -935,7 +1011,8 @@ model Operation {
   deliveryAt DateTime?
   pickupAt   DateTime?
 
-  responsibleName String?
+  responsibleName       String?
+  responsibleEmployeeId String?
   location        String?
   internalNotes String?
 
@@ -947,6 +1024,7 @@ model Operation {
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   quote   Quote?  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   client  Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  responsibleEmployee Employee? @relation(fields: [responsibleEmployeeId], references: [id], onDelete: SetNull)
 
   groups OperationGroup[]
   items  OperationItem[]
@@ -971,6 +1049,7 @@ model Operation {
   @@index([deliveryAt])
   @@index([pickupAt])
   @@index([responsibleName])
+  @@index([responsibleEmployeeId])
   @@index([confirmedAt])
   @@index([createdAt])
 }

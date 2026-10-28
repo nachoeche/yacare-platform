@@ -38,6 +38,7 @@ export type CreateManualOperationInput = {
   pickupAt?: string | null;
 
   responsibleName?: string | null;
+  responsibleEmployeeId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };
@@ -54,6 +55,7 @@ export type CreateOperationFromQuoteInput = {
   pickupAt?: string | null;
 
   responsibleName?: string | null;
+  responsibleEmployeeId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };
@@ -72,6 +74,7 @@ export type UpdateOperationInput = {
   pickupAt?: string | null;
 
   responsibleName?: string | null;
+  responsibleEmployeeId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };
