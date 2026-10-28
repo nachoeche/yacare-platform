@@ -16,7 +16,8 @@
     "returnable-inventory:check": "node --env-file=.env scripts/check-returnable-inventory.mjs",
     "advanced-availability:check": "node --env-file=.env scripts/check-advanced-availability.mjs",
     "subrentals:check": "node --env-file=.env scripts/check-subrentals.mjs",
-    "pricing:check": "node --env-file=.env scripts/check-pricing-rate-lists.mjs"
+    "pricing:check": "node --env-file=.env scripts/check-pricing-rate-lists.mjs",
+    "logistics:check": "node --env-file=.env scripts/check-logistics-preparation.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

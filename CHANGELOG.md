@@ -9,6 +9,31 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Preparación logística
+
+- Se agregó el módulo `Logistics preparation`.
+- Se separó explícitamente `OperationStatus` de `LogisticsStatus`.
+- Se incorporaron los estados logísticos `PENDING`, `IN_PREPARATION` y `PREPARED`.
+- El estado logístico puede avanzar de forma independiente al estado operativo de la Operación.
+- Se agregó `LogisticsPreparationItem` para registrar cantidades preparadas por producto.
+- La necesidad continúa calculándose desde la composición real de la Operación, evitando duplicar `neededQuantity`.
+- Se agregó cálculo automático de `Pendiente = Necesario - Preparado`.
+- Se agregó soporte para preparación parcial.
+- El estado logístico pasa a `PREPARED` cuando todos los productos alcanzan la cantidad necesaria.
+- Se impide preparar cantidades negativas o superiores a la necesidad actual.
+- La preparación queda limitada a Operaciones confirmadas y no terminales.
+- Las Operaciones `COMPLETED` y `CANCELLED` no admiten cambios de preparación.
+- Se agregó la pantalla `/dashboard/logistics`.
+- La vista de depósito muestra Producto, Necesario, Preparado y Pendiente.
+- La lectura utiliza `operations.read` y las modificaciones `operations.update`.
+- Se agregaron eventos de auditoría para cambios de preparación logística.
+- Se agregó la migración `20261028210000_add_logistics_preparation`.
+- Se agregó `npm run logistics:check`.
+- El smoke test valida preparación parcial, finalización automática y separación respecto de `OperationStatus`.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run logistics:check` y `npm run build`.
+
+
+
 ### Tarifas y listas de precios
 
 - Se agregó el módulo `Pricing and rate lists`.
