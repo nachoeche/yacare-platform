@@ -30,7 +30,7 @@ export async function getStockManagementItems(
 
   const itemIds = items.map((item) => item.id);
 
-  const [movementTotals, reservations] = await Promise.all([
+  const [movementTotals, reservations, returnableBalances] = await Promise.all([
     prisma.stockMovement.groupBy({
       by: ["catalogItemId"],
       where: {
@@ -57,6 +57,18 @@ export async function getStockManagementItems(
         quantity: true,
       },
     }),
+
+    prisma.returnableInventoryBalance.findMany({
+      where: {
+        companyId,
+        catalogItemId: { in: itemIds },
+      },
+      select: {
+        catalogItemId: true,
+        state: true,
+        quantity: true,
+      },
+    }),
   ]);
 
   const physicalByItem = new Map<string, number>();
@@ -80,10 +92,40 @@ export async function getStockManagementItems(
     );
   }
 
+  const returnableByItem = new Map<
+    string,
+    Record<string, number>
+  >();
+
+  for (const balance of returnableBalances) {
+    const current = returnableByItem.get(balance.catalogItemId) ?? {};
+    current[balance.state] = Number(balance.quantity);
+    returnableByItem.set(balance.catalogItemId, current);
+  }
+
   return items.map((item) => {
     const physicalStock = physicalByItem.get(item.id) ?? 0;
     const reserved = reservedByItem.get(item.id) ?? 0;
-    const available = physicalStock - reserved;
+    const returnableStates = item.operationalType === "RETURNABLE"
+      ? {
+          warehouse: returnableByItem.get(item.id)?.WAREHOUSE ?? 0,
+          prepared: returnableByItem.get(item.id)?.PREPARED ?? 0,
+          delivered: returnableByItem.get(item.id)?.DELIVERED ?? 0,
+          returned: returnableByItem.get(item.id)?.RETURNED ?? 0,
+          damaged: returnableByItem.get(item.id)?.DAMAGED ?? 0,
+          inRepair: returnableByItem.get(item.id)?.IN_REPAIR ?? 0,
+          lost: returnableByItem.get(item.id)?.LOST ?? 0,
+          writtenOff: returnableByItem.get(item.id)?.WRITTEN_OFF ?? 0,
+        }
+      : null;
+
+    const serviceableStock = returnableStates
+      ? returnableStates.warehouse +
+        returnableStates.prepared +
+        returnableStates.delivered
+      : physicalStock;
+
+    const available = serviceableStock - reserved;
     const minStock =
       item.minStock === null ? null : Number(item.minStock);
 
@@ -121,6 +163,8 @@ export async function getStockManagementItems(
           }
         : null,
       physicalStock,
+      serviceableStock,
+      returnableStates,
       reserved,
       available,
       missing: available < 0 ? Math.abs(available) : 0,

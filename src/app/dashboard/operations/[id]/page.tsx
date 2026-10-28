@@ -26,7 +26,7 @@ export default async function OperationPage({
 }: PageProps) {
   const { id } = await params;
 
-  const { company } =
+  const { company, tenant } =
     await getActiveCompany("operations.read");
 
   const operation =
@@ -278,6 +278,9 @@ export default async function OperationPage({
       }
       requirements={
         requirements
+      }
+      canManageInventory={
+        tenant.permissions.includes("inventory.adjust")
       }
     />
   );

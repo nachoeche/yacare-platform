@@ -181,6 +181,7 @@ export async function calculateOperationAvailability(
     catalogItems,
     stockMovements,
     productReservations,
+    returnableBalances,
     resources,
     resourceReservations,
   ] =
@@ -263,6 +264,20 @@ export async function calculateOperationAvailability(
         : Promise.resolve(
             []
           ),
+
+      productIds.length > 0
+        ? prisma.returnableInventoryBalance.findMany({
+            where: {
+              companyId,
+              catalogItemId: { in: productIds },
+              state: { in: ["WAREHOUSE", "PREPARED", "DELIVERED"] },
+            },
+            select: {
+              catalogItemId: true,
+              quantity: true,
+            },
+          })
+        : Promise.resolve([]),
 
       resourceIds.length >
       0
@@ -379,6 +394,17 @@ export async function calculateOperationAvailability(
     physicalStockMap.set(
       movement.catalogItemId,
       current + quantity
+    );
+  }
+
+  const returnableServiceableMap =
+    new Map<string, number>();
+
+  for (const balance of returnableBalances) {
+    const current = returnableServiceableMap.get(balance.catalogItemId) ?? 0;
+    returnableServiceableMap.set(
+      balance.catalogItemId,
+      current + Number(balance.quantity)
     );
   }
 
@@ -595,9 +621,14 @@ export async function calculateOperationAvailability(
               catalogItemId
             ) ?? 0;
 
+          const serviceableStock =
+            requirement.operationalTypeSnapshot === "RETURNABLE"
+              ? returnableServiceableMap.get(catalogItemId) ?? 0
+              : physicalStock;
+
           const available =
             Math.max(
-              physicalStock -
+              serviceableStock -
                 reserved,
               0
             );

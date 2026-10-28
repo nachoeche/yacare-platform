@@ -1052,9 +1052,9 @@ Los servicios continúan sin comportamiento operativo de inventario.
 
 ### Stock y Operaciones
 
-`CONSUMABLE` y `RETURNABLE` participan del control de stock. `NON_STOCK` no participa del inventario físico.
+`CONSUMABLE` y `RETURNABLE` participan del control de stock, pero siguen ciclos físicos diferentes. `NON_STOCK` no participa del inventario físico.
 
-Al completar una Operación:
+Para consumibles, el flujo existente se mantiene:
 
 ```text
 CONSUMABLE
@@ -1063,13 +1063,17 @@ RESERVED
 → StockMovement OUT
 ```
 
+Para retornables, la reserva comercial y el movimiento físico se modelan por separado:
+
 ```text
-RETURNABLE
-RESERVED
-→ RELEASED
+Reserva comercial
+≠
+Movimiento físico
 ```
 
-Los retornables no generan un `StockMovement OUT` definitivo al completar la Operación.
+Reservar una unidad retornable reduce su disponibilidad comercial, pero no implica que haya salido del depósito. La salida física se registra cuando ocurre una entrega real mediante el lifecycle de inventario retornable.
+
+Los retornables utilizan balances físicos y movimientos auditables propios, sin generar un `StockMovement OUT` definitivo como si fueran consumibles.
 
 ### Snapshots
 
@@ -1160,21 +1164,82 @@ Gestión central de Stock
 
 ---
 
-## Próximo bloque de desarrollo
+## Inventario físico avanzado para retornables
 
 ### Returnable inventory lifecycle
 
-El siguiente bloque P0 estará enfocado en modelar el ciclo físico completo de los productos retornables.
+Yacaré incorpora un modelo específico para representar el ciclo físico de los productos `RETURNABLE` sin confundirlo con las reservas comerciales de una Operación.
 
-Objetivos principales:
+La regla central es:
 
-- incorporar estados físicos/logísticos del inventario retornable;
-- distinguir depósito, reservado, preparado, entregado y devuelto;
-- contemplar dañados, reparación, pérdida y baja;
-- mantener consistencia entre Stock, reservas y Operaciones;
-- preparar entregas y devoluciones parciales;
-- excluir de disponibilidad unidades dañadas, perdidas o en reparación;
-- preparar disponibilidad avanzada y subalquileres.
+```text
+Reserva comercial
+≠
+Movimiento físico
+```
+
+Reservar una silla, mesa, equipo u otro activo retornable compromete disponibilidad, pero no significa que ese activo haya salido físicamente del depósito. La salida física se registra únicamente cuando existe un movimiento real, por ejemplo una entrega.
+
+### Estados físicos
+
+El inventario retornable permite representar cantidades según su situación física/logística:
+
+- en depósito;
+- reservado;
+- preparado;
+- entregado;
+- devuelto;
+- dañado;
+- en reparación;
+- perdido;
+- dado de baja.
+
+Estos estados permiten distinguir inventario disponible en depósito de unidades comprometidas, preparadas, entregadas, devueltas, dañadas, en reparación, perdidas o dadas de baja.
+
+### Movimientos físicos
+
+Los cambios del inventario retornable se registran mediante movimientos auditables:
+
+```text
+INITIAL
+PURCHASE
+ADJUSTMENT
+DELIVERY
+RETURN
+DAMAGED_RETURN
+LOSS
+REPAIR
+WRITE_OFF
+```
+
+Cada movimiento representa un hecho físico del inventario y conserva trazabilidad independiente de la reserva comercial.
+
+### Persistencia y aislamiento multiempresa
+
+El lifecycle utiliza balances físicos y movimientos de inventario retornable vinculados exclusivamente a productos `RETURNABLE`.
+
+Los registros se encuentran aislados por tenant y los balances físicos no pueden quedar en valores negativos.
+
+La implementación queda preparada para evolucionar hacia flujos de preparación, entrega, devolución, daños, reparación, pérdida y baja sin tratar un retornable como un consumible.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npm run returnable-inventory:check
+```
+
+El chequeo transaccional valida:
+
+- existencia de balances y movimientos de inventario retornable;
+- catálogo completo de estados físicos y tipos de movimiento;
+- balances físicos no negativos;
+- aislamiento por tenant;
+- asociación exclusiva con productos `RETURNABLE`;
+- ejecución de datos de smoke test con rollback transaccional.
 
 ---
 
