@@ -42,6 +42,7 @@ type StockItem = {
   cost: number | null;
   price: number | null;
   minStock: number | null;
+  operationalType: "CONSUMABLE" | "RETURNABLE" | "NON_STOCK" | null;
   isActive: boolean;
   category: Category | null;
   physicalStock: number;
@@ -100,6 +101,7 @@ export function StockPageClient({
   const [items, setItems] = useState(initialItems);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | StockStatus>("ALL");
+  const [operationalFilter, setOperationalFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
   const [pendingCell, setPendingCell] = useState<string | null>(null);
@@ -141,12 +143,15 @@ export function StockPageClient({
       const matchesStatus =
         statusFilter === "ALL" || item.status === statusFilter;
 
+      const matchesOperational =
+        operationalFilter === "ALL" || item.operationalType === operationalFilter;
+
       const matchesCategory =
         categoryFilter === "ALL" || item.category?.id === categoryFilter;
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesStatus && matchesOperational && matchesCategory;
     });
-  }, [items, search, statusFilter, categoryFilter]);
+  }, [items, search, statusFilter, operationalFilter, categoryFilter]);
 
   const summary = useMemo(() => {
     return {
@@ -394,6 +399,16 @@ export function StockPageClient({
             </div>
 
             <select
+              value={operationalFilter}
+              onChange={(event) => setOperationalFilter(event.target.value)}
+              className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
+            >
+              <option value="ALL">Todos los comportamientos</option>
+              <option value="CONSUMABLE">Consumibles</option>
+              <option value="RETURNABLE">Retornables</option>
+            </select>
+
+            <select
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
               className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
@@ -456,12 +471,13 @@ export function StockPageClient({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1280px] border-collapse">
+            <table className="w-full min-w-[1400px] border-collapse">
               <thead className="bg-neutral-50">
                 <tr className="border-b border-neutral-200 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
                   <th className="sticky left-0 z-10 bg-neutral-50 px-5 py-4">
                     Producto
                   </th>
+                  <th className="px-4 py-4">Comportamiento</th>
                   <th className="px-4 py-4">Categoría</th>
                   <th className="px-4 py-4">Unidad</th>
                   <th className="px-4 py-4 text-right">Físico</th>
@@ -489,6 +505,16 @@ export function StockPageClient({
                           {item.sku || "Sin SKU"}
                         </p>
                       </div>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        item.operationalType === "RETURNABLE"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {item.operationalType === "RETURNABLE" ? "Retornable" : "Consumible"}
+                      </span>
                     </td>
 
                     <td className="px-4 py-3 text-slate-600">

@@ -362,9 +362,11 @@ export async function updateOperationStatus(
   /*
    * COMPLETED
    *
-   * Productos:
-   * RESERVED -> CONSUMED
-   * + StockMovement OUT.
+   * Productos consumibles:
+   * RESERVED -> CONSUMED + StockMovement OUT.
+   *
+   * Productos retornables:
+   * RESERVED -> RELEASED sin consumo físico.
    *
    * Recursos:
    * AUTO   -> RELEASED
@@ -584,6 +586,10 @@ export async function addCatalogItemToOperation(
               catalogItem.id,
             type:
               catalogItem.type,
+            operationalTypeSnapshot:
+              catalogItem.type === "PRODUCT"
+                ? catalogItem.operationalType
+                : null,
             name:
               catalogItem.name,
             description:

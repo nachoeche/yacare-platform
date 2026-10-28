@@ -2,6 +2,7 @@ export type CatalogImportRow = {
   rowNumber: number;
   name: string;
   type: "PRODUCT" | "SERVICE" | "";
+  operationalType: "CONSUMABLE" | "RETURNABLE" | "NON_STOCK" | "";
   category: string;
   sku: string;
   unit: string;

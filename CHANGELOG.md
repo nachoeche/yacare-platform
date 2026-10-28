@@ -8,6 +8,25 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Productos consumibles y retornables
+
+- Se agregó una dimensión operativa independiente de `PRODUCT` / `SERVICE`.
+- Se incorporaron `CONSUMABLE`, `RETURNABLE` y `NON_STOCK`.
+- Los productos existentes con stock se migran a `CONSUMABLE`.
+- Los productos existentes sin stock se migran a `NON_STOCK`.
+- Catálogo permite crear, editar, visualizar y filtrar por comportamiento operativo.
+- Stock distingue consumibles y retornables.
+- `NON_STOCK` no participa del inventario físico.
+- `CONSUMABLE` mantiene `RESERVED → CONSUMED → StockMovement OUT`.
+- `RETURNABLE` utiliza `RESERVED → RELEASED` sin descuento físico definitivo.
+- Se agregaron `QuoteItem.operationalTypeSnapshot` y `OperationItem.operationalTypeSnapshot`.
+- Se mantiene el significado histórico de Presupuestos y Operaciones aunque cambie el maestro.
+- La importación de Catálogo incorpora `Comportamiento Operativo`.
+- Se mantiene compatibilidad con archivos legacy sin la nueva columna.
+- Se agregó la migración `20261028013000_add_returnable_products`.
+- Se validaron migración, Prisma Client, TypeScript y `npm run returnable:check`.
+
+
 ### Fundación database-per-tenant
 
 - Se agregó `TenantConnection` como registro central de infraestructura por empresa.

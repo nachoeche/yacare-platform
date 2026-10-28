@@ -301,6 +301,11 @@ export async function addCatalogItemToQuote(
           ? "PRODUCT"
           : "SERVICE",
 
+      operationalTypeSnapshot:
+        item.type === "PRODUCT"
+          ? item.operationalType
+          : null,
+
       name:
         item.name,
 

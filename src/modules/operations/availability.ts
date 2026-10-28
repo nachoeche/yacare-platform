@@ -199,7 +199,6 @@ export async function calculateOperationAvailability(
 
             select: {
               id: true,
-              trackStock: true,
             },
           })
         : Promise.resolve(
@@ -547,7 +546,8 @@ export async function calculateOperationAvailability(
           }
 
           if (
-            !catalogItem.trackStock
+            requirement.operationalTypeSnapshot === "NON_STOCK" ||
+            requirement.operationalTypeSnapshot === null
           ) {
             return {
               type:
