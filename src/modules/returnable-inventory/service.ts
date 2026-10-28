@@ -925,6 +925,37 @@ export async function getReturnableInventoryItem(
     operationStates.set(movement.operationId, current);
   }
 
+  const returnRows =
+    reservationOperationIds.length > 0
+      ? await db.returnRecordItem.findMany({
+          where: {
+            catalogItemId,
+            returnRecord: {
+              companyId,
+              operationId: { in: reservationOperationIds },
+            },
+          },
+          select: {
+            returnedOkQuantity: true,
+            damagedQuantity: true,
+            lostQuantity: true,
+            returnRecord: { select: { operationId: true } },
+          },
+        })
+      : [];
+
+  const resolvedByOperation = new Map<string, number>();
+  for (const row of returnRows) {
+    const operationId = row.returnRecord.operationId;
+    resolvedByOperation.set(
+      operationId,
+      (resolvedByOperation.get(operationId) ?? 0) +
+        toNumber(row.returnedOkQuantity) +
+        toNumber(row.damagedQuantity) +
+        toNumber(row.lostQuantity)
+    );
+  }
+
   const reserved = reservations.reduce((sum, reservation) => {
     const allocated = operationStates.get(reservation.operationId);
     const physicallyAllocated = allocated
@@ -933,7 +964,12 @@ export async function getReturnableInventoryItem(
 
     return (
       sum +
-      Math.max(toNumber(reservation.quantity) - physicallyAllocated, 0)
+      Math.max(
+        toNumber(reservation.quantity) -
+          physicallyAllocated -
+          (resolvedByOperation.get(reservation.operationId) ?? 0),
+        0
+      )
     );
   }, 0);
 

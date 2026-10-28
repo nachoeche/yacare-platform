@@ -898,7 +898,45 @@ export async function completeOperationReservations(
           reservation.catalogItemId
         );
 
-      if (!outstandingPhysicalFlow) {
+      const delivered = await tx.deliveryNoteItem.aggregate({
+        where: {
+          catalogItemId: reservation.catalogItemId,
+          operationalTypeSnapshot: "RETURNABLE",
+          deliveryNote: {
+            companyId,
+            operationId,
+            status: "DELIVERED",
+          },
+        },
+        _sum: {
+          ownedDeliveredQuantity: true,
+          externalDeliveredQuantity: true,
+        },
+      });
+
+      const resolved = await tx.returnRecordItem.aggregate({
+        where: {
+          catalogItemId: reservation.catalogItemId,
+          returnRecord: { companyId, operationId },
+        },
+        _sum: {
+          returnedOkQuantity: true,
+          damagedQuantity: true,
+          lostQuantity: true,
+        },
+      });
+
+      const deliveredQuantity =
+        Number(delivered._sum.ownedDeliveredQuantity ?? 0) +
+        Number(delivered._sum.externalDeliveredQuantity ?? 0);
+      const resolvedQuantity =
+        Number(resolved._sum.returnedOkQuantity ?? 0) +
+        Number(resolved._sum.damagedQuantity ?? 0) +
+        Number(resolved._sum.lostQuantity ?? 0);
+      const outstandingReturns =
+        deliveredQuantity - resolvedQuantity > 0.000001;
+
+      if (!outstandingPhysicalFlow && !outstandingReturns) {
         await tx.productReservation.update({
           where: { id: reservation.id },
           data: {

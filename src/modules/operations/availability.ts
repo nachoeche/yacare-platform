@@ -449,6 +449,39 @@ export async function calculateOperationAvailability(
         })
       : [];
 
+  const returnResolutionRows =
+    returnableReservationOperationIds.length > 0
+      ? await db.returnRecordItem.findMany({
+          where: {
+            catalogItemId: { in: productIds },
+            returnRecord: {
+              companyId,
+              operationId: { in: returnableReservationOperationIds },
+            },
+          },
+          select: {
+            catalogItemId: true,
+            returnedOkQuantity: true,
+            damagedQuantity: true,
+            lostQuantity: true,
+            returnRecord: { select: { operationId: true } },
+          },
+        })
+      : [];
+
+  const returnResolvedMap = new Map<string, number>();
+
+  for (const row of returnResolutionRows) {
+    const key = `${row.returnRecord.operationId}:${row.catalogItemId}`;
+    returnResolvedMap.set(
+      key,
+      (returnResolvedMap.get(key) ?? 0) +
+        Number(row.returnedOkQuantity) +
+        Number(row.damagedQuantity) +
+        Number(row.lostQuantity)
+    );
+  }
+
   const catalogItemMap =
     new Map(
       catalogItems.map(
@@ -845,9 +878,15 @@ export async function calculateOperationAvailability(
                   0
                 );
 
+              const resolved =
+                returnResolvedMap.get(
+                  `${reservation.operationId}:${catalogItemId}`
+                ) ?? 0;
+
               reserved += Math.max(
                 Number(reservation.quantity) -
-                  physicallyAllocated,
+                  physicallyAllocated -
+                  resolved,
                 0
               );
             }
