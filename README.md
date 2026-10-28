@@ -434,19 +434,36 @@ Las cantidades consideran Packs y Subpacks de forma recursiva.
 
 #### Disponibilidad y reservas
 
-Antes de confirmar una Operación, Yacaré calcula disponibilidad de productos y recursos.
+Antes de confirmar una Operación, Yacaré calcula disponibilidad de productos y recursos dentro del intervalo operativo correspondiente.
 
-Para productos:
+Para productos `CONSUMABLE`, se mantiene el cálculo sobre stock físico y reservas activas:
 
 ```text
 Stock físico
-- Reservado
+- Reservas activas
 = Disponible
 
 Necesario
 - Disponible
 = Faltante
 ```
+
+Para productos `RETURNABLE`, la disponibilidad considera el intervalo de alquiler y el estado físico del inventario:
+
+```text
+Stock propio utilizable
++ Subalquiler disponible
+- Reservas solapadas
+- Unidades todavía afuera
+- Unidades fuera de servicio
+= Disponible
+```
+
+Actualmente el componente de subalquiler queda preparado en el motor con valor base `0`; la entidad y gestión de subalquileres se incorporarán en el módulo específico posterior.
+
+Las reservas de retornables conservan `startsAt` y `endsAt`, permitiendo reutilizar la misma capacidad en intervalos que no se solapan.
+
+Las unidades `PREPARED`, `DELIVERED`, `RETURNED`, `DAMAGED`, `IN_REPAIR`, `LOST` o `WRITTEN_OFF` no se consideran disponibles como unidades libres de depósito.
 
 Para recursos:
 
@@ -460,11 +477,11 @@ Necesario
 = Faltante
 ```
 
-Los faltantes no bloquean la confirmación.
+Cuando una Operación utiliza retornables o recursos sujetos a disponibilidad temporal, debe contar con un intervalo válido para poder confirmar sus reservas.
 
-Cuando una Operación utiliza recursos, debe tener fecha y hora de inicio y fin para poder confirmarse.
+La confirmación queda bloqueada cuando la capacidad requerida supera la disponibilidad real. La validación se ejecuta nuevamente en backend dentro de la misma transacción que crea o sincroniza las reservas.
 
-Las reservas de recursos consideran solapamiento horario.
+Para evitar sobrerreserva por concurrencia, Yacaré utiliza locks transaccionales de PostgreSQL por empresa y producto/recurso antes de recalcular y persistir capacidad.
 
 #### Lifecycle operativo
 
@@ -1240,6 +1257,122 @@ El chequeo transaccional valida:
 - aislamiento por tenant;
 - asociación exclusiva con productos `RETURNABLE`;
 - ejecución de datos de smoke test con rollback transaccional.
+
+---
+
+## Disponibilidad avanzada y concurrencia
+
+### Advanced availability and concurrency
+
+Yacaré extiende el motor existente de disponibilidad para representar correctamente alquileres por intervalo y proteger la capacidad frente a confirmaciones concurrentes.
+
+La implementación mantiene la lógica previa de Operaciones, Stock y reservas, incorporando reglas específicas para productos retornables y recursos temporales.
+
+### Intervalos de reserva
+
+Las reservas de productos retornables almacenan el intervalo operativo mediante:
+
+```text
+startsAt
+endsAt
+```
+
+La capacidad se descuenta únicamente frente a otras reservas activas cuyo intervalo se superpone. Esto permite reutilizar las mismas unidades en operaciones que ocurren en fechas diferentes.
+
+Ejemplo:
+
+```text
+Operación A: 10/11 → 12/11
+Operación B: 10/11 → 12/11
+→ compiten por la misma capacidad
+
+Operación C: 15/11 → 17/11
+→ puede reutilizar las mismas unidades
+```
+
+### Disponibilidad física de retornables
+
+Para inventario `RETURNABLE`, una unidad solo se considera libre cuando está disponible físicamente en depósito.
+
+La disponibilidad conceptual queda preparada como:
+
+```text
+Stock propio utilizable
++ Subalquiler disponible
+- Reservas solapadas
+- Unidades todavía afuera
+- Unidades fuera de servicio
+= Disponible
+```
+
+Las unidades preparadas o entregadas continúan comprometidas; las unidades dañadas, en reparación, perdidas o dadas de baja quedan fuera de servicio. Las unidades retornadas permanecen fuera de la capacidad libre hasta completar su reingreso al depósito utilizable.
+
+### Protección contra sobrerreserva
+
+La validación de capacidad se realiza dentro de la misma transacción que crea o actualiza las reservas.
+
+Antes de recalcular disponibilidad, el sistema toma un lock transaccional PostgreSQL asociado a la empresa y al producto o recurso involucrado. De esta manera, dos confirmaciones simultáneas no pueden aprobarse sobre la misma capacidad obsoleta.
+
+Ejemplo validado:
+
+```text
+Stock disponible: 100
+
+Usuario A intenta reservar 80
+Usuario B intenta reservar 80
+al mismo tiempo
+
+Resultado:
+solo una reserva puede confirmarse
+```
+
+La segunda transacción espera el lock, vuelve a calcular la disponibilidad y es rechazada si ya no existe capacidad suficiente.
+
+### Integridad y multiempresa
+
+La disponibilidad y los locks se resuelven dentro del tenant correspondiente. Las reservas continúan vinculadas a su `companyId`, Operación y producto/recurso, evitando mezclar capacidad entre empresas.
+
+### Base para subalquileres
+
+El motor incorpora el componente conceptual de capacidad proveniente de subalquileres sin crear todavía la entidad de negocio correspondiente.
+
+```text
+subrentalAvailable = 0
+```
+
+El módulo de Subalquileres podrá sumar capacidad temporal sobre este mismo motor sin reemplazar el cálculo de disponibilidad.
+
+### Migraciones
+
+Se incorporaron las migraciones:
+
+```text
+20261028150000_add_advanced_availability
+20261028175803_align_advanced_availability_schema
+```
+
+La segunda alinea el estado real de PostgreSQL con el esquema Prisma, incluyendo la normalización del índice utilizado por las reservas temporales.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run advanced-availability:check
+npm run build
+```
+
+El smoke test contra PostgreSQL valida:
+
+- existencia de `startsAt` y `endsAt` en `ProductReservation`;
+- existencia del índice compuesto utilizado por disponibilidad;
+- concurrencia real con dos conexiones PostgreSQL;
+- bloqueo del caso `80 + 80` sobre una capacidad de `100`;
+- reutilización de capacidad en intervalos no solapados;
+- limpieza de los datos temporales utilizados por la prueba.
 
 ---
 

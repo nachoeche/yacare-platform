@@ -934,6 +934,9 @@ model ProductReservation {
 
   status ProductReservationStatus @default(RESERVED)
 
+  startsAt DateTime?
+  endsAt   DateTime?
+
   reservedAt DateTime  @default(now())
   consumedAt DateTime?
   releasedAt DateTime?
@@ -950,6 +953,7 @@ model ProductReservation {
   @@index([catalogItemId])
   @@index([status])
   @@index([reservedAt])
+  @@index([companyId, catalogItemId, status, startsAt, endsAt])
 }
 
 model ResourceReservation {

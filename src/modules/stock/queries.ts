@@ -53,6 +53,7 @@ export async function getStockManagementItems(
         status: "RESERVED",
       },
       select: {
+        operationId: true,
         catalogItemId: true,
         quantity: true,
       },
@@ -71,6 +72,33 @@ export async function getStockManagementItems(
     }),
   ]);
 
+  const reservationOperationIds =
+    Array.from(
+      new Set(
+        reservations.map(
+          (reservation) => reservation.operationId
+        )
+      )
+    );
+
+  const returnableOperationMovements =
+    reservationOperationIds.length > 0
+      ? await prisma.returnableInventoryMovement.findMany({
+          where: {
+            companyId,
+            catalogItemId: { in: itemIds },
+            operationId: { in: reservationOperationIds },
+          },
+          select: {
+            operationId: true,
+            catalogItemId: true,
+            quantity: true,
+            fromState: true,
+            toState: true,
+          },
+        })
+      : [];
+
   const physicalByItem = new Map<string, number>();
 
   for (const movement of movementTotals) {
@@ -80,15 +108,65 @@ export async function getStockManagementItems(
     );
   }
 
+  const returnableOperationStateMap =
+    new Map<string, Record<string, number>>();
+
+  for (const movement of returnableOperationMovements) {
+    if (!movement.operationId) continue;
+
+    const key =
+      `${movement.operationId}:${movement.catalogItemId}`;
+    const states =
+      returnableOperationStateMap.get(key) ?? {};
+    const quantity = Number(movement.quantity);
+
+    if (movement.fromState) {
+      states[movement.fromState] =
+        (states[movement.fromState] ?? 0) - quantity;
+    }
+
+    if (movement.toState) {
+      states[movement.toState] =
+        (states[movement.toState] ?? 0) + quantity;
+    }
+
+    returnableOperationStateMap.set(key, states);
+  }
+
   const reservedByItem = new Map<string, number>();
 
   for (const reservation of reservations) {
+    const states =
+      returnableOperationStateMap.get(
+        `${reservation.operationId}:${reservation.catalogItemId}`
+      ) ?? {};
+
+    const allocated =
+      Math.max(
+        (states.PREPARED ?? 0) +
+          (states.DELIVERED ?? 0),
+        0
+      );
+
+    const item = items.find(
+      (candidate) =>
+        candidate.id === reservation.catalogItemId
+    );
+
+    const quantity =
+      item?.operationalType === "RETURNABLE"
+        ? Math.max(
+            Number(reservation.quantity) - allocated,
+            0
+          )
+        : Number(reservation.quantity);
+
     const current =
       reservedByItem.get(reservation.catalogItemId) ?? 0;
 
     reservedByItem.set(
       reservation.catalogItemId,
-      current + Number(reservation.quantity)
+      current + quantity
     );
   }
 
@@ -120,9 +198,7 @@ export async function getStockManagementItems(
       : null;
 
     const serviceableStock = returnableStates
-      ? returnableStates.warehouse +
-        returnableStates.prepared +
-        returnableStates.delivered
+      ? returnableStates.warehouse
       : physicalStock;
 
     const available = serviceableStock - reserved;

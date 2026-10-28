@@ -8,6 +8,26 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Disponibilidad avanzada y concurrencia
+
+- Se extendió el motor existente de disponibilidad sin reemplazar la lógica actual de Operaciones, Stock y reservas.
+- Se agregaron intervalos `startsAt` y `endsAt` a `ProductReservation` para modelar reservas temporales de productos retornables.
+- Las reservas retornables pasan a competir únicamente cuando sus intervalos se superponen.
+- Los intervalos no solapados pueden reutilizar la misma capacidad física.
+- La disponibilidad de retornables distingue capacidad física libre de unidades preparadas, entregadas, retornadas pendientes de reingreso, dañadas, en reparación, perdidas o dadas de baja.
+- Se dejó preparado el componente `subrentalAvailable` para incorporar capacidad temporal proveniente de subalquileres en el módulo siguiente.
+- La confirmación deja de permitir sobrerreserva cuando la capacidad requerida supera la disponibilidad real.
+- La validación de capacidad se ejecuta nuevamente en backend dentro de la misma transacción que crea o sincroniza reservas.
+- Se agregó protección contra race conditions mediante `pg_advisory_xact_lock`, utilizando una clave por empresa y producto/recurso.
+- Dos transacciones concurrentes ya no pueden confirmar reservas utilizando simultáneamente la misma capacidad previa.
+- Se agregó un índice compuesto sobre empresa, producto, estado e intervalo para acelerar la evaluación de reservas solapadas.
+- Se agregó la migración `20261028150000_add_advanced_availability`.
+- Se agregó la migración correctiva `20261028175803_align_advanced_availability_schema` para alinear Prisma y PostgreSQL.
+- Se agregó `npm run advanced-availability:check`.
+- El smoke test abre conexiones PostgreSQL concurrentes reales y valida que dos reservas de `80` sobre una capacidad de `100` no puedan terminar reservando `160`.
+- El mismo test valida que una reserva equivalente en un intervalo no solapado sí pueda reutilizar la capacidad.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run advanced-availability:check` y `npm run build`.
+
 ### Inventario físico avanzado para retornables
 
 - Se implementó `Returnable inventory lifecycle` para representar físicamente el ciclo de los productos `RETURNABLE`.
