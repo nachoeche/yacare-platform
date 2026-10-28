@@ -124,6 +124,12 @@ enum OperationStatus {
   CANCELLED
 }
 
+enum LogisticsStatus {
+  PENDING
+  IN_PREPARATION
+  PREPARED
+}
+
 enum OperationType {
   EVENT
   SALE
@@ -212,6 +218,7 @@ model Company {
   resourceReservations ResourceReservation[]
   subrentals           Subrental[]
   priceLists           PriceList[]
+  logisticsPreparationItems LogisticsPreparationItem[]
 
 }
 
@@ -498,6 +505,7 @@ model CatalogItem {
   productReservations ProductReservation[]
   subrentals           Subrental[]
   priceListItems       PriceListItem[]
+  logisticsPreparationItems LogisticsPreparationItem[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -902,7 +910,8 @@ model Operation {
 
   type   OperationType
   origin OperationOrigin @default(MANUAL)
-  status OperationStatus @default(DRAFT)
+  status          OperationStatus @default(DRAFT)
+  logisticsStatus LogisticsStatus @default(PENDING)
 
   startsAt DateTime?
   endsAt   DateTime?
@@ -926,6 +935,7 @@ model Operation {
   resourceReservations ResourceReservation[]
   returnableInventoryMovements ReturnableInventoryMovement[]
   subrentals                    Subrental[]
+  logisticsPreparationItems     LogisticsPreparationItem[]
 
   @@index([companyId])
   @@index([quoteId])
@@ -933,6 +943,7 @@ model Operation {
   @@index([type])
   @@index([origin])
   @@index([status])
+  @@index([logisticsStatus])
   @@index([startsAt])
   @@index([confirmedAt])
   @@index([createdAt])
@@ -1015,6 +1026,27 @@ model OperationItem {
   @@index([sourceResourceId])
   @@index([type])
   @@index([position])
+}
+
+
+model LogisticsPreparationItem {
+  id            String @id @default(cuid())
+  companyId     String
+  operationId   String
+  catalogItemId String
+
+  preparedQuantity Decimal @default(0) @db.Decimal(14, 3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation   Operation   @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@unique([operationId, catalogItemId])
+  @@index([companyId])
+  @@index([catalogItemId])
 }
 
 model Subrental {

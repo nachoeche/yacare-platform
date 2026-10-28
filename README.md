@@ -416,6 +416,8 @@ Completada
 
 Los estados `COMPLETED` y `CANCELLED` se consideran terminales dentro del flujo operativo actual.
 
+El estado operativo de una Operación se mantiene separado de su estado logístico. `OperationStatus` representa la ejecución general, mientras que `LogisticsStatus` representa exclusivamente el avance de preparación del depósito.
+
 #### Composición
 
 Una Operación puede contener:
@@ -1187,6 +1189,8 @@ Confirmación
 ↓
 Reservas
 ↓
+Preparación logística
+↓
 Ejecución
 ↓
 Completada / Cancelada
@@ -1733,6 +1737,187 @@ El smoke test valida, entre otros casos:
 - cálculo `cantidad × precio × días`;
 - preservación de snapshots frente a cambios posteriores de tarifa;
 - integridad multiempresa.
+
+---
+
+## Preparación logística
+
+### Logistics preparation
+
+Yacaré incorpora un flujo específico de preparación de materiales para Operaciones confirmadas, separado del estado operativo general de la Operación.
+
+La separación conceptual es:
+
+```text
+OperationStatus
+→ estado general de ejecución
+
+LogisticsStatus
+→ estado de preparación de depósito
+```
+
+Esto permite que una Operación permanezca, por ejemplo, en `PLANNED` mientras el depósito avanza de forma independiente en su preparación.
+
+### Estados logísticos
+
+Se incorpora:
+
+```text
+PENDING
+IN_PREPARATION
+PREPARED
+```
+
+Flujo:
+
+```text
+PENDING
+↓
+IN_PREPARATION
+↓
+PREPARED
+```
+
+El cambio de estado logístico no modifica automáticamente `OperationStatus`.
+
+### Preparación parcial
+
+La preparación se registra por producto mediante `LogisticsPreparationItem`.
+
+Cada línea conserva:
+
+```text
+companyId
+operationId
+catalogItemId
+preparedQuantity
+```
+
+La cantidad necesaria no se duplica en logística. Se calcula desde la composición real de la Operación.
+
+La fórmula es:
+
+```text
+Necesario
+- Preparado
+= Pendiente
+```
+
+Ejemplo:
+
+```text
+Producto: Copas
+
+Necesario: 120
+Preparado: 40
+Pendiente: 80
+```
+
+Esto permite preparar materiales de forma progresiva sin marcar la Operación completa como preparada antes de tiempo.
+
+### Recalculo de necesidades
+
+`neededQuantity` no se persiste como una segunda fuente de verdad.
+
+Si cambia la composición de una Operación confirmada y sus necesidades se resincronizan, logística utiliza nuevamente la necesidad actual de la Operación para calcular el pendiente.
+
+### Finalización automática
+
+Cuando todos los productos alcanzan la cantidad necesaria:
+
+```text
+LogisticsStatus
+→ PREPARED
+```
+
+Si todavía existe al menos una línea pendiente, la Operación permanece en `IN_PREPARATION`.
+
+### Reglas
+
+La preparación logística solo aplica sobre Operaciones confirmadas y no terminales.
+
+No se permite preparar una cantidad negativa ni superior a la necesidad actual:
+
+```text
+preparedQuantity >= 0
+preparedQuantity <= requiredQuantity
+```
+
+Las Operaciones `COMPLETED` o `CANCELLED` no admiten modificaciones de preparación.
+
+### Interfaz de depósito
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/logistics
+```
+
+La vista de depósito muestra:
+
+```text
+Producto
+Necesario
+Preparado
+Pendiente
+```
+
+y permite actualizar cantidades de forma parcial.
+
+### Autorización y auditoría
+
+La lectura utiliza el permiso:
+
+```text
+operations.read
+```
+
+y las modificaciones:
+
+```text
+operations.update
+```
+
+Las acciones continúan protegidas en backend mediante el sistema RBAC existente.
+
+Los cambios relevantes de preparación quedan auditados mediante eventos de logística, incluyendo inicio de preparación y modificaciones de cantidades preparadas.
+
+### Migración y validación
+
+La implementación incorpora la migración:
+
+```text
+20261028210000_add_logistics_preparation
+```
+
+y fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run logistics:check
+npm run build
+```
+
+El smoke test valida, entre otros casos:
+
+```text
+Necesario: 10
+Preparado: 4
+Pendiente: 6
+```
+
+y luego:
+
+```text
+Preparado: 10
+LogisticsStatus = PREPARED
+```
+
+sin modificar `OperationStatus`.
+
+También valida estructura, aislamiento multiempresa y reglas de cantidades preparadas.
 
 ---
 
