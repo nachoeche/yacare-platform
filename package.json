@@ -19,7 +19,8 @@
     "pricing:check": "node --env-file=.env scripts/check-pricing-rate-lists.mjs",
     "logistics:check": "node --env-file=.env scripts/check-logistics-preparation.mjs",
     "delivery-notes:check": "node --env-file=.env scripts/check-delivery-notes.mjs",
-    "returns:check": "node --env-file=.env scripts/check-returns-damages.mjs"
+    "returns:check": "node --env-file=.env scripts/check-returns-damages.mjs",
+    "agenda:check": "node --env-file=.env scripts/check-operations-agenda.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

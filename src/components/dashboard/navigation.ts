@@ -12,6 +12,7 @@ import {
   PackageCheck,
   FileCheck2,
   RotateCcw,
+  CalendarDays,
   type LucideIcon,
 } from "lucide-react";
 
@@ -87,6 +88,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     name: "Devoluciones",
     href: "/dashboard/returns",
     icon: RotateCcw,
+    permission: "operations.read",
+  },
+  {
+    name: "Agenda",
+    href: "/dashboard/agenda",
+    icon: CalendarDays,
     permission: "operations.read",
   },
   {

@@ -930,10 +930,13 @@ model Operation {
   status          OperationStatus @default(DRAFT)
   logisticsStatus LogisticsStatus @default(PENDING)
 
-  startsAt DateTime?
-  endsAt   DateTime?
+  startsAt   DateTime?
+  endsAt     DateTime?
+  deliveryAt DateTime?
+  pickupAt   DateTime?
 
-  location      String?
+  responsibleName String?
+  location        String?
   internalNotes String?
 
   confirmedAt DateTime?
@@ -965,6 +968,9 @@ model Operation {
   @@index([status])
   @@index([logisticsStatus])
   @@index([startsAt])
+  @@index([deliveryAt])
+  @@index([pickupAt])
+  @@index([responsibleName])
   @@index([confirmedAt])
   @@index([createdAt])
 }

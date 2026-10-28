@@ -77,6 +77,19 @@ export default async function OperationPage({
         ? operation.endsAt.toISOString()
         : null,
 
+    deliveryAt:
+      operation.deliveryAt
+        ? operation.deliveryAt.toISOString()
+        : null,
+
+    pickupAt:
+      operation.pickupAt
+        ? operation.pickupAt.toISOString()
+        : null,
+
+    responsibleName:
+      operation.responsibleName,
+
     location:
       operation.location,
 

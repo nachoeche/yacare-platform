@@ -150,6 +150,18 @@ type OperationView = {
     | string
     | null;
 
+  deliveryAt:
+    | string
+    | null;
+
+  pickupAt:
+    | string
+    | null;
+
+  responsibleName:
+    | string
+    | null;
+
   location:
     | string
     | null;
@@ -3524,6 +3536,10 @@ function EditOperationDialog({
       )
     );
 
+  const [deliveryAt, setDeliveryAt] = useState(toDateTimeLocal(operation.deliveryAt));
+  const [pickupAt, setPickupAt] = useState(toDateTimeLocal(operation.pickupAt));
+  const [responsibleName, setResponsibleName] = useState(operation.responsibleName ?? "");
+
   const [
     location,
     setLocation,
@@ -3589,6 +3605,18 @@ function EditOperationDialog({
 
                 endsAt:
                   endsAt ||
+                  null,
+
+                deliveryAt:
+                  deliveryAt ||
+                  null,
+
+                pickupAt:
+                  pickupAt ||
+                  null,
+
+                responsibleName:
+                  responsibleName.trim() ||
                   null,
 
                 location:
@@ -3798,6 +3826,35 @@ function EditOperationDialog({
             />
           </Field>
         </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Entrega planificada">
+            <input
+              type="datetime-local"
+              value={deliveryAt}
+              onChange={(event) => setDeliveryAt(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+
+          <Field label="Retiro planificado">
+            <input
+              type="datetime-local"
+              value={pickupAt}
+              onChange={(event) => setPickupAt(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+
+        <Field label="Responsable">
+          <input
+            value={responsibleName}
+            onChange={(event) => setResponsibleName(event.target.value)}
+            placeholder="Responsable operativo"
+            className={inputClass}
+          />
+        </Field>
 
         <Field label="Ubicación">
           <input

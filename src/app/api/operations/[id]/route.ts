@@ -218,6 +218,21 @@ export async function PUT(
               body.endsAt
             ),
 
+          deliveryAt:
+            normalizeOptionalString(
+              body.deliveryAt
+            ),
+
+          pickupAt:
+            normalizeOptionalString(
+              body.pickupAt
+            ),
+
+          responsibleName:
+            normalizeOptionalString(
+              body.responsibleName
+            ),
+
           location:
             normalizeOptionalString(
               body.location

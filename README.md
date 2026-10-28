@@ -1183,6 +1183,8 @@ Aceptación
 ↓
 Operación
 ↓
+Agenda operativa / planificación
+↓
 Necesidades y disponibilidad
 ↓
 Confirmación
@@ -2202,6 +2204,250 @@ DELIVERED = 6
 ```
 
 También valida estructura, estados, reglas de cantidad y que una entrega no pueda registrar más unidades que las incluidas en su remito.
+
+---
+
+## Agenda operativa
+
+### Operations agenda
+
+Yacaré incorpora un calendario central para visualizar la planificación operativa de la empresa sin crear una segunda fuente de verdad.
+
+La regla central es:
+
+```text
+Operation
+↓
+Operations Agenda
+↓
+proyección visual
+```
+
+La Agenda no persiste eventos propios. Se alimenta directamente desde las Operaciones y sus datos relacionados.
+
+### Vistas
+
+La pantalla permite navegar mediante:
+
+```text
+Día
+Semana
+Mes
+```
+
+y acciones temporales:
+
+```text
+Anterior
+Hoy
+Siguiente
+```
+
+Esto permite revisar tanto la operación inmediata como la planificación semanal o mensual.
+
+### Eventos
+
+La agenda representa:
+
+```text
+Inicio operación
+Entrega
+Evento
+Retiro
+```
+
+La lógica se deriva desde los datos de `Operation`.
+
+Para Operaciones generales:
+
+```text
+Operation.startsAt
+→ Inicio operación
+```
+
+Para Operaciones de tipo `EVENT`:
+
+```text
+Operation.startsAt
+→ Evento
+```
+
+evitando mostrar simultáneamente `Inicio operación` y `Evento` sobre la misma fecha.
+
+### Entrega y retiro planificados
+
+Se incorporan a `Operation`:
+
+```text
+deliveryAt
+pickupAt
+```
+
+Estos campos representan planificación operativa.
+
+Ejemplo:
+
+```text
+Entrega planificada: 15/11 12:00
+Inicio operación:    15/11 18:00
+Retiro planificado:  16/11 03:00
+```
+
+La entrega planificada se mantiene separada de la entrega física realmente confirmada.
+
+```text
+Operation.deliveryAt
+→ cuándo se planifica entregar
+
+Delivery.deliveredAt
+→ cuándo se entregó realmente
+```
+
+De esta forma, la Agenda puede mostrar planificación sin reemplazar el historial real de entregas.
+
+### Responsable
+
+Se incorpora temporalmente:
+
+```text
+responsibleName
+```
+
+en `Operation`.
+
+Este valor funciona como snapshot textual hasta incorporar el maestro formal de Empleados.
+
+La Agenda utiliza este dato para visualización y filtrado sin crear una entidad paralela de responsables.
+
+### Filtros
+
+La Agenda permite filtrar por:
+
+- estado;
+- tipo;
+- cliente;
+- responsable.
+
+Todos los filtros operan sobre las Operaciones del tenant activo.
+
+### Fuente única de verdad
+
+No se incorpora una entidad `AgendaEvent`.
+
+Esto evita escenarios como:
+
+```text
+Operation.startsAt = 18:00
+
+AgendaEvent.startsAt = 19:00
+```
+
+con información contradictoria.
+
+Modificar una Operación actualiza automáticamente su representación en Agenda.
+
+### Integración con entregas reales
+
+Cuando existe una entrega confirmada, la Agenda puede utilizar el dato real:
+
+```text
+Delivery.deliveredAt
+```
+
+como contexto adicional sobre la planificación.
+
+Esto permite distinguir claramente:
+
+```text
+Planificado
+vs.
+Real
+```
+
+sin duplicar lógica logística.
+
+### Integración con Operaciones
+
+Los nuevos campos de planificación forman parte del flujo normal de Operaciones:
+
+- creación manual;
+- creación desde Presupuesto;
+- edición de Operación existente.
+
+La planificación admite:
+
+```text
+deliveryAt
+pickupAt
+responsibleName
+```
+
+Se aplican validaciones temporales para evitar secuencias inconsistentes, por ejemplo un retiro anterior a la entrega o al inicio operativo.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/agenda
+```
+
+Las tarjetas del calendario muestran información proveniente de la Operación y permiten navegar hacia su detalle.
+
+### Seguridad y multiempresa
+
+La Agenda reutiliza el permiso:
+
+```text
+operations.read
+```
+
+y todas las consultas se limitan al `companyId` de la empresa activa.
+
+No introduce permisos ni estructuras de tenant adicionales.
+
+### Base de datos
+
+La implementación no crea una tabla específica para eventos de calendario.
+
+La migración agrega únicamente a `Operation`:
+
+```text
+deliveryAt
+pickupAt
+responsibleName
+```
+
+junto con índices orientados a las consultas de agenda.
+
+La migración incorporada es:
+
+```text
+20261028233000_add_operations_agenda
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run agenda:check
+npm run build
+```
+
+El smoke test valida:
+
+- existencia de `deliveryAt`;
+- existencia de `pickupAt`;
+- existencia de `responsibleName`;
+- persistencia de planificación;
+- índices de consulta;
+- inexistencia de una tabla `AgendaEvent`.
+
+Esto garantiza que la Agenda continúe siendo una vista derivada de Operaciones y no una segunda fuente de datos.
 
 ---
 
