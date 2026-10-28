@@ -459,7 +459,7 @@ Stock propio utilizable
 = Disponible
 ```
 
-Actualmente el componente de subalquiler queda preparado en el motor con valor base `0`; la entidad y gestión de subalquileres se incorporarán en el módulo específico posterior.
+Los subalquileres confirmados pueden aportar capacidad temporal adicional cuando su producto, tenant e intervalo corresponden. La capacidad subalquilada se integra al mismo motor de disponibilidad y no modifica el stock físico propio.
 
 Las reservas de retornables conservan `startsAt` y `endsAt`, permitiendo reutilizar la misma capacidad en intervalos que no se solapan.
 
@@ -1332,15 +1332,28 @@ La segunda transacción espera el lock, vuelve a calcular la disponibilidad y es
 
 La disponibilidad y los locks se resuelven dentro del tenant correspondiente. Las reservas continúan vinculadas a su `companyId`, Operación y producto/recurso, evitando mezclar capacidad entre empresas.
 
-### Base para subalquileres
+### Integración con subalquileres
 
-El motor incorpora el componente conceptual de capacidad proveniente de subalquileres sin crear todavía la entidad de negocio correspondiente.
+El motor de disponibilidad incorpora capacidad temporal proveniente de subalquileres confirmados sin modificar el stock físico propio.
 
 ```text
-subrentalAvailable = 0
+Stock propio utilizable
++ Subalquiler confirmado y vigente
+- Reservas solapadas
+- Unidades todavía afuera
+- Unidades fuera de servicio
+= Disponible
 ```
 
-El módulo de Subalquileres podrá sumar capacidad temporal sobre este mismo motor sin reemplazar el cálculo de disponibilidad.
+Los subalquileres solo suman capacidad cuando:
+
+- pertenecen al mismo tenant;
+- corresponden al mismo producto `RETURNABLE`;
+- se encuentran en estado `CONFIRMED`;
+- su intervalo se superpone con el intervalo de la Operación;
+- cuando están asociados a una Operación específica, esa capacidad se reserva conceptualmente para dicha Operación.
+
+Los cambios de estado relevantes reutilizan el mismo lock transaccional por empresa y producto utilizado por la confirmación de Operaciones, evitando inconsistencias entre capacidad externa y reservas concurrentes.
 
 ### Migraciones
 
@@ -1373,6 +1386,148 @@ El smoke test contra PostgreSQL valida:
 - bloqueo del caso `80 + 80` sobre una capacidad de `100`;
 - reutilización de capacidad en intervalos no solapados;
 - limpieza de los datos temporales utilizados por la prueba.
+
+---
+
+## Subalquileres
+
+### Subrentals
+
+Yacaré permite cubrir faltantes temporales de inventario retornable incorporando capacidad alquilada a terceros durante un período determinado.
+
+La entidad `Subrental` registra:
+
+- producto;
+- proveedor como snapshot textual (`providerName`);
+- cantidad;
+- fecha/hora desde;
+- fecha/hora hasta;
+- costo total;
+- estado;
+- Operación relacionada opcional;
+- notas.
+
+El maestro formal de proveedores queda reservado para una etapa posterior. El nombre del proveedor se conserva como snapshot histórico para no bloquear el uso del módulo actual.
+
+### Estados
+
+Los subalquileres utilizan:
+
+```text
+DRAFT
+CONFIRMED
+CANCELLED
+COMPLETED
+```
+
+Reglas principales:
+
+```text
+DRAFT
+→ CONFIRMED
+→ COMPLETED
+
+o
+
+CONFIRMED
+→ CANCELLED
+```
+
+Los borradores pueden editarse o eliminarse. Los registros confirmados pasan a formar parte del cálculo de disponibilidad temporal.
+
+### Impacto en disponibilidad
+
+Un subalquiler `CONFIRMED` aumenta temporalmente la capacidad disponible sin modificar el stock físico propio.
+
+Ejemplo:
+
+```text
+Stock propio:        80
+Subalquiler:         40
+-----------------------
+Disponible temporal: 120
+```
+
+La capacidad adicional solo se considera durante el intervalo correspondiente.
+
+Cuando un subalquiler está asociado a una Operación específica, su capacidad adicional se utiliza únicamente para esa Operación. Cuando no tiene Operación asociada, funciona como capacidad temporal compartida durante el intervalo.
+
+### Concurrencia
+
+La confirmación y cancelación de subalquileres reutiliza el mismo lock transaccional PostgreSQL por empresa y producto que utiliza el motor de disponibilidad avanzada.
+
+Esto evita inconsistencias entre:
+
+```text
+confirmación de Operación
+y
+alta/baja de capacidad subalquilada
+```
+
+El cálculo de capacidad continúa realizándose dentro de la transacción protegida.
+
+### Integridad
+
+La implementación valida:
+
+- cantidad mayor a cero;
+- costo no negativo;
+- intervalo válido;
+- producto perteneciente al tenant;
+- producto con comportamiento operativo `RETURNABLE`;
+- Operación relacionada perteneciente al mismo tenant;
+- aislamiento multiempresa.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/subrentals
+```
+
+La pantalla permite:
+
+- listar y buscar subalquileres;
+- filtrar por estado;
+- crear y editar borradores;
+- eliminar borradores;
+- confirmar;
+- cancelar;
+- completar;
+- vincular una Operación;
+- consultar capacidad confirmada;
+- consultar costo comprometido.
+
+### Migración y validación
+
+La implementación incorpora la migración:
+
+```text
+20261028190000_add_subrentals
+```
+
+y fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run subrentals:check
+npm run build
+```
+
+El smoke test valida, entre otros casos:
+
+```text
+80 unidades propias
++
+40 unidades subalquiladas confirmadas
+=
+120 unidades disponibles
+```
+
+También valida que los subalquileres en `DRAFT` no aporten capacidad, que la capacidad vinculada a una Operación no se reutilice indebidamente desde otra y que las reglas de integridad se respeten.
 
 ---
 

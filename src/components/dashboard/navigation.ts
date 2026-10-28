@@ -6,6 +6,7 @@ import {
   Package,
   Users,
   Warehouse,
+  Truck,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
@@ -52,6 +53,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     name: "Stock",
     href: "/dashboard/stock",
     icon: Warehouse,
+    permission: "inventory.read",
+  },
+  {
+    name: "Subalquileres",
+    href: "/dashboard/subrentals",
+    icon: Truck,
     permission: "inventory.read",
   },
   {

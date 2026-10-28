@@ -288,6 +288,7 @@ type ProductAvailability = {
   available:
     | number
     | null;
+  subrentalAvailable?: number;
   missing:
     | number
     | null;
@@ -2463,6 +2464,9 @@ function ProductAvailabilityRow({
         metrics={[
           ["Necesario", item.required],
           ["Físico", item.physicalStock],
+          ...(item.subrentalAvailable && item.subrentalAvailable > 0
+            ? [["Subalquiler", item.subrentalAvailable] as [string, number | null]]
+            : []),
           ["Reservado", item.reserved],
           ["Disponible", item.available],
         ]}

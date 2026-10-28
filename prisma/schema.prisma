@@ -86,6 +86,13 @@ enum ReturnableInventoryMovementType {
   WRITE_OFF
 }
 
+enum SubrentalStatus {
+  DRAFT
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
 enum QuoteStatus {
   DRAFT
   SENT
@@ -195,6 +202,7 @@ model Company {
   operations           Operation[]
   productReservations  ProductReservation[]
   resourceReservations ResourceReservation[]
+  subrentals           Subrental[]
 }
 
 model CompanyUser {
@@ -478,6 +486,7 @@ model CatalogItem {
   quoteItems          QuoteItem[]
   operationItems      OperationItem[]
   productReservations ProductReservation[]
+  subrentals           Subrental[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -833,6 +842,7 @@ model Operation {
   productReservations  ProductReservation[]
   resourceReservations ResourceReservation[]
   returnableInventoryMovements ReturnableInventoryMovement[]
+  subrentals                    Subrental[]
 
   @@index([companyId])
   @@index([quoteId])
@@ -922,6 +932,36 @@ model OperationItem {
   @@index([sourceResourceId])
   @@index([type])
   @@index([position])
+}
+
+model Subrental {
+  id            String @id @default(cuid())
+  companyId     String
+  catalogItemId String
+  operationId   String?
+
+  providerName String
+  quantity     Decimal @db.Decimal(14, 3)
+  startsAt     DateTime
+  endsAt       DateTime
+  totalCost    Decimal @default(0) @db.Decimal(12, 2)
+  status       SubrentalStatus @default(DRAFT)
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+  operation   Operation?  @relation(fields: [operationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([catalogItemId])
+  @@index([operationId])
+  @@index([status])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([companyId, catalogItemId, status, startsAt, endsAt], map: "Subrental_availability_idx")
 }
 
 model ProductReservation {
