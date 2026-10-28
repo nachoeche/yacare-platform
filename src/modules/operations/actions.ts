@@ -31,6 +31,18 @@ import type {
   UpdateOperationItemInput,
 } from "./types";
 
+
+async function resolveResponsibleEmployee(companyId: string, employeeId?: string | null) {
+  if (!employeeId) return null;
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId },
+    select: { id: true, name: true, status: true },
+  });
+  if (!employee) throw new Error("El empleado responsable no pertenece a la empresa activa.");
+  if (employee.status !== "ACTIVE") throw new Error("El empleado responsable debe estar activo.");
+  return employee;
+}
+
 export async function createManualOperation(
   companyId: string,
   input: CreateManualOperationInput
@@ -49,6 +61,7 @@ export async function createManualOperation(
       input.clientId
     );
   }
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
   return prisma.operation.create({
     data: {
       companyId,
@@ -83,10 +96,10 @@ export async function createManualOperation(
         parseOptionalDate(
           input.pickupAt
         ),
-      responsibleName:
-        normalizeOptionalText(
-          input.responsibleName
-        ),
+      responsibleEmployeeId: responsibleEmployee?.id ?? null,
+      responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+        input.responsibleName
+      ),
       location:
         normalizeOptionalText(
           input.location
@@ -135,6 +148,7 @@ export async function createOperationFromQuote(
   const operationName =
     input.name?.trim() ||
     quote.title;
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
   return prisma.$transaction(
     async (tx) => {
       const operation =
@@ -171,10 +185,10 @@ export async function createOperationFromQuote(
               parseOptionalDate(
                 input.pickupAt
               ),
-            responsibleName:
-              normalizeOptionalText(
-                input.responsibleName
-              ),
+            responsibleEmployeeId: responsibleEmployee?.id ?? null,
+            responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+              input.responsibleName
+            ),
             location:
               normalizeOptionalText(
                 input.location
@@ -224,6 +238,7 @@ export async function updateOperation(
       input.clientId
     );
   }
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
 
   return prisma.$transaction(
     async (tx) => {
@@ -260,10 +275,10 @@ export async function updateOperation(
               parseOptionalDate(
                 input.pickupAt
               ),
-            responsibleName:
-              normalizeOptionalText(
-                input.responsibleName
-              ),
+            responsibleEmployeeId: responsibleEmployee?.id ?? null,
+            responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+              input.responsibleName
+            ),
             location:
               normalizeOptionalText(
                 input.location

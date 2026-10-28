@@ -21,6 +21,8 @@ Catálogo
 ↓
 Recursos
 ↓
+Empleados / legajos
+↓
 Packs
 ↓
 Presupuestos
@@ -2448,6 +2450,298 @@ El smoke test valida:
 - inexistencia de una tabla `AgendaEvent`.
 
 Esto garantiza que la Agenda continúe siendo una vista derivada de Operaciones y no una segunda fuente de datos.
+
+---
+
+## Empleados y legajos
+
+### Employee management
+
+Yacaré incorpora gestión operativa de empleados sin mezclar el concepto de persona/legajo con el concepto genérico de capacidad operativa.
+
+La separación conceptual es:
+
+```text
+Employee
+→ persona / legajo / RRHH
+
+Resource
+→ capacidad operativa
+```
+
+Un empleado puede estar vinculado opcionalmente a un `Resource`, pero ambos conceptos continúan siendo independientes.
+
+### Modelo de empleado
+
+Se incorpora:
+
+```text
+Employee
+```
+
+con información de legajo como:
+
+- nombre;
+- documento;
+- puesto;
+- fecha de ingreso;
+- fecha de egreso;
+- forma de contratación;
+- datos bancarios;
+- costo;
+- estado;
+- notas;
+- documentación;
+- Resource vinculado opcionalmente.
+
+### Estados
+
+Los empleados utilizan:
+
+```text
+ACTIVE
+INACTIVE
+TERMINATED
+```
+
+Esto permite conservar legajos históricos sin eliminar físicamente empleados que ya participaron de Operaciones.
+
+### Formas de contratación
+
+Se incorporan:
+
+```text
+EMPLOYEE
+CONTRACTOR
+TEMPORARY
+OTHER
+```
+
+El módulo representa RRHH operativo y no incluye liquidación de sueldos, recibos, novedades salariales ni payroll.
+
+### Employee y Resource
+
+La relación es opcional:
+
+```text
+Employee
+   │
+   └── Resource?
+```
+
+Ejemplos válidos:
+
+```text
+Employee: Juan Pérez
+Resource: Mozo Juan Pérez
+```
+
+```text
+Employee: Administrativo
+Resource: ninguno
+```
+
+```text
+Resource: Camioneta
+Employee: ninguno
+```
+
+Un mismo `Resource` no puede estar asociado simultáneamente a múltiples empleados.
+
+Esto preserva a `Resource` como una abstracción general para personas, equipos, vehículos, espacios u otros activos operativos.
+
+### Documentación del legajo
+
+Se incorpora:
+
+```text
+EmployeeDocument
+```
+
+para registrar metadata de documentación, por ejemplo:
+
+- DNI;
+- contrato;
+- apto médico;
+- ART;
+- carnet;
+- certificados.
+
+Cada registro puede conservar:
+
+```text
+nombre
+tipo
+nombre de archivo
+URL / referencia
+fecha de vencimiento
+notas
+```
+
+En esta etapa Yacaré no almacena binarios de documentación dentro de la base.
+
+El módulo conserva metadata y una referencia externa, dejando preparado el dominio para integrar posteriormente un storage privado.
+
+### Datos bancarios
+
+El legajo puede registrar:
+
+```text
+Banco
+Tipo de cuenta
+Número de cuenta
+CBU / CVU
+Alias
+```
+
+Estos datos forman parte de información sensible de RRHH.
+
+Los eventos de auditoría registran acciones sobre empleados sin copiar datos bancarios ni contenido de documentación al `AuditLog`.
+
+### Costos
+
+Cada empleado puede registrar un costo operativo.
+
+Este valor representa información de gestión y no constituye una implementación de liquidación salarial.
+
+### Integración con Agenda y Operaciones
+
+La Agenda incorporó inicialmente:
+
+```text
+responsibleName
+```
+
+como snapshot textual.
+
+Employee management permite evolucionar esta relación mediante:
+
+```text
+Operation.responsibleEmployeeId
+→ Employee
+```
+
+sin eliminar `responsibleName`.
+
+La estructura queda:
+
+```text
+Operation
+├── responsibleEmployeeId → Employee?
+└── responsibleName       → snapshot / fallback histórico
+```
+
+De esta manera:
+
+- las nuevas Operaciones pueden vincular un empleado real;
+- las Operaciones históricas siguen funcionando;
+- modificar o dar de baja un empleado no elimina el snapshot histórico del responsable;
+- la Agenda puede evolucionar progresivamente hacia filtros y asignaciones basados en empleados.
+
+El backend valida que el empleado responsable pertenezca al mismo tenant y se encuentre disponible para ser seleccionado según las reglas del módulo.
+
+### Eliminación segura
+
+Un empleado sin historial operativo puede eliminarse.
+
+Cuando el empleado ya está referenciado por Operaciones, se prioriza conservación del legajo:
+
+```text
+ACTIVE
+→ INACTIVE
+```
+
+o:
+
+```text
+ACTIVE
+→ TERMINATED
+```
+
+junto con una fecha de egreso cuando corresponda.
+
+Esto evita perder trazabilidad histórica.
+
+### RBAC
+
+Se incorporan permisos específicos:
+
+```text
+employees.read
+employees.create
+employees.update
+employees.delete
+```
+
+La gestión de empleados deja de depender de permisos genéricos de Recursos.
+
+Los permisos se integran al sistema RBAC multiempresa existente.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/employees
+```
+
+La pantalla permite:
+
+- listar y buscar empleados;
+- crear legajos;
+- editar datos;
+- modificar estado;
+- registrar contratación;
+- registrar costo;
+- registrar datos bancarios;
+- vincular un Resource;
+- administrar documentación;
+- conservar empleados históricos;
+- eliminar empleados únicamente cuando no poseen dependencias operativas.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Employee
+EmployeeDocument
+EmployeeStatus
+EmploymentType
+Operation.responsibleEmployeeId
+```
+
+La migración es:
+
+```text
+20261029000000_add_employee_management
+```
+
+También incorpora permisos RBAC y restricciones de integridad para el vínculo opcional con `Resource`.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run employees:check
+npm run build
+```
+
+El smoke test valida:
+
+- creación de legajo;
+- documentación;
+- vínculo opcional `Employee → Resource`;
+- unicidad del Resource vinculado;
+- integración con Operaciones;
+- permisos RBAC;
+- aislamiento multiempresa.
+
+La liquidación de sueldos queda explícitamente fuera del alcance de esta etapa.
 
 ---
 

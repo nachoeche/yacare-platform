@@ -9,6 +9,36 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Empleados y legajos
+
+- Se agregó el módulo `Employee management`.
+- Se incorporó la entidad `Employee` para representar personas y legajos de RRHH.
+- Se mantuvo `Resource` como concepto independiente de capacidad operativa.
+- Se agregó vínculo opcional `Employee → Resource`.
+- Un mismo Resource no puede vincularse simultáneamente a múltiples empleados.
+- Se incorporaron los estados `ACTIVE`, `INACTIVE` y `TERMINATED`.
+- Se incorporaron las formas de contratación `EMPLOYEE`, `CONTRACTOR`, `TEMPORARY` y `OTHER`.
+- Los legajos permiten registrar nombre, documento, puesto, fecha de ingreso, fecha de egreso, contratación, costo, estado y notas.
+- Se agregaron datos bancarios de empleado.
+- Se agregó `EmployeeDocument` para registrar metadata y referencias de documentación del legajo.
+- La documentación no almacena binarios dentro de la base; conserva metadata y URL/referencia para futura integración con storage privado.
+- Los eventos de auditoría de empleados no copian datos bancarios ni contenido sensible de documentación.
+- Se agregó `Operation.responsibleEmployeeId` como vínculo opcional hacia un empleado.
+- Se conserva `Operation.responsibleName` como snapshot/fallback histórico para compatibilidad con Agenda.
+- Las nuevas Operaciones pueden asociar un responsable real sin romper Operaciones históricas.
+- La eliminación de empleados queda bloqueada cuando existe historial operativo relacionado; en esos casos se prioriza `INACTIVE` o `TERMINATED`.
+- Se incorporaron permisos RBAC `employees.read`, `employees.create`, `employees.update` y `employees.delete`.
+- OWNER y ADMIN reciben los permisos de empleados mediante la migración.
+- Se agregó la pantalla `/dashboard/employees`.
+- La interfaz permite búsqueda, alta, edición, estado, contratación, costo, banco, Resource opcional y documentación.
+- La liquidación de sueldos queda fuera del alcance del módulo.
+- Se agregó la migración `20261029000000_add_employee_management`.
+- Se agregó `npm run employees:check`.
+- El smoke test valida legajos, documentación, vínculo opcional con Resource, unicidad 1:1, integración con Operaciones y permisos RBAC.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run employees:check` y `npm run build`.
+
+
+
 ### Agenda operativa
 
 - Se agregó el módulo `Operations agenda`.

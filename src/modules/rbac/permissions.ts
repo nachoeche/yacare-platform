@@ -18,6 +18,11 @@ export const PERMISSIONS = {
   RESOURCES_DELETE: "resources.delete",
   RESOURCES_IMPORT: "resources.import",
 
+  EMPLOYEES_READ: "employees.read",
+  EMPLOYEES_CREATE: "employees.create",
+  EMPLOYEES_UPDATE: "employees.update",
+  EMPLOYEES_DELETE: "employees.delete",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -68,6 +73,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.RESOURCES_UPDATE, name: "Editar recursos", description: "Modificar recursos." },
   { key: PERMISSIONS.RESOURCES_DELETE, name: "Eliminar recursos", description: "Eliminar recursos cuando corresponda." },
   { key: PERMISSIONS.RESOURCES_IMPORT, name: "Importar recursos", description: "Ejecutar importaciones masivas de recursos." },
+  { key: PERMISSIONS.EMPLOYEES_READ, name: "Ver empleados", description: "Consultar empleados y legajos." },
+  { key: PERMISSIONS.EMPLOYEES_CREATE, name: "Crear empleados", description: "Crear empleados y legajos." },
+  { key: PERMISSIONS.EMPLOYEES_UPDATE, name: "Editar empleados", description: "Modificar empleados, datos bancarios y documentación." },
+  { key: PERMISSIONS.EMPLOYEES_DELETE, name: "Eliminar empleados", description: "Eliminar empleados cuando no poseen historial operativo." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },

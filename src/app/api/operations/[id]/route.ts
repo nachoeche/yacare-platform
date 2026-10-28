@@ -233,6 +233,11 @@ export async function PUT(
               body.responsibleName
             ),
 
+          responsibleEmployeeId:
+            normalizeOptionalString(
+              body.responsibleEmployeeId
+            ),
+
           location:
             normalizeOptionalString(
               body.location
