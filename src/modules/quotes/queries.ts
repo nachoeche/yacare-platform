@@ -79,6 +79,7 @@ export async function getQuoteBuilderOptions(
     catalogItems,
     resources,
     packs,
+    priceLists,
   ] = await Promise.all([
     prisma.client.findMany({
       where: {
@@ -157,6 +158,11 @@ export async function getQuoteBuilderOptions(
         name: "asc",
       },
     }),
+    prisma.priceList.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, name: true, currency: true, isDefault: true },
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    }),
   ]);
 
   return {
@@ -164,5 +170,6 @@ export async function getQuoteBuilderOptions(
     catalogItems,
     resources,
     packs,
+    priceLists,
   };
 }

@@ -9,6 +9,33 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Tarifas y listas de precios
+
+- Se agregó el módulo `Pricing and rate lists`.
+- Se incorporaron las entidades `PriceList`, `PricePeriod` y `PriceListItem`.
+- Se agregó soporte para múltiples listas de precios por empresa.
+- Se agregó soporte para una lista predeterminada.
+- Se incorporaron períodos tarifarios para representar vigencias o temporadas dentro de una lista.
+- Se incorporaron las modalidades `PER_UNIT`, `PER_DAY`, `PER_PERSON`, `PER_SERVICE` y `FIXED`.
+- Se agregó resolución de tarifa por fecha de tarifación.
+- La prioridad de resolución es tarifa específica del período, tarifa base de la lista y precio maestro como fallback.
+- Se integraron tarifas para productos, servicios y recursos.
+- Los Packs continúan representando composición reutilizable y las Listas de precios representan la política tarifaria.
+- El mismo Pack puede reutilizarse con diferentes listas y períodos sin duplicar su composición.
+- Los Presupuestos pueden seleccionar Lista de precios y fecha de tarifación.
+- Los nuevos ítems de Presupuesto resuelven la tarifa vigente al momento de incorporarse.
+- Se agregaron snapshots de modalidad, multiplicador, lista y período junto con el precio aplicado.
+- Los cambios posteriores de tarifas, listas o períodos no modifican Presupuestos existentes.
+- Se agregó soporte para cálculo `cantidad × precio × días` en modalidades temporales.
+- La incorporación de ítems mediante Packs utiliza el mismo motor tarifario que la incorporación directa.
+- Se agregó la pantalla `/dashboard/pricing` para administrar listas, períodos, tarifas y modalidades.
+- Se agregó la migración `20261028200000_add_pricing_rate_lists`.
+- Se agregó `npm run pricing:check`.
+- El smoke test valida estructura, resolución por período, fórmulas y preservación de snapshots luego de modificar una tarifa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run pricing:check` y `npm run build`.
+
+
+
 ### Subalquileres
 
 - Se agregó la entidad `Subrental` para incorporar capacidad temporal alquilada a terceros.

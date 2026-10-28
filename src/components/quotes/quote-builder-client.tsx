@@ -457,6 +457,8 @@ export function QuoteBuilderClient({
 
               unitPrice:
                 item.unitPrice,
+              pricingModeSnapshot: item.pricingModeSnapshot ?? "PER_UNIT",
+              pricingMultiplierSnapshot: item.pricingMultiplierSnapshot ?? 1,
 
               position:
                 item.position,
@@ -768,6 +770,8 @@ async function handleConfirmQuote() {
             {item.unit
               ? ` · ${item.unit}`
               : ""}
+            {item.pricingModeSnapshot === "PER_DAY" ? ` · ${item.pricingMultiplierSnapshot ?? 1} día(s)` : ""}
+            {item.priceListNameSnapshot ? ` · ${item.priceListNameSnapshot}${item.pricePeriodNameSnapshot ? ` / ${item.pricePeriodNameSnapshot}` : ""}` : ""}
           </p>
         </div>
 

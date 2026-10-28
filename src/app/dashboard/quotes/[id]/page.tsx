@@ -56,6 +56,9 @@ export default async function QuoteDetailPage({
     validUntil:
       quote.validUntil?.toISOString() ?? null,
 
+    priceListId: quote.priceListId,
+    pricingDate: quote.pricingDate?.toISOString() ?? null,
+
     internalNotes: quote.internalNotes,
     commercialNotes: quote.commercialNotes,
 
@@ -98,6 +101,10 @@ export default async function QuoteDetailPage({
 
       unitCost: Number(item.unitCost),
       unitPrice: Number(item.unitPrice),
+      pricingModeSnapshot: item.pricingModeSnapshot,
+      pricingMultiplierSnapshot: Number(item.pricingMultiplierSnapshot),
+      priceListNameSnapshot: item.priceListNameSnapshot,
+      pricePeriodNameSnapshot: item.pricePeriodNameSnapshot,
 
       position: item.position,
     })),
@@ -151,6 +158,7 @@ export default async function QuoteDetailPage({
     })),
 
     packs: options.packs,
+    priceLists: options.priceLists,
   };
 
   return (

@@ -33,6 +33,8 @@ export function EditQuoteItemDialog({
   const [quantity, setQuantity] = useState("1");
   const [unitCost, setUnitCost] = useState("0");
   const [unitPrice, setUnitPrice] = useState("0");
+  const [pricingMode, setPricingMode] = useState<"PER_UNIT" | "PER_DAY" | "PER_PERSON" | "PER_SERVICE" | "FIXED">("PER_UNIT");
+  const [pricingMultiplier, setPricingMultiplier] = useState("1");
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +51,8 @@ export function EditQuoteItemDialog({
     setQuantity(String(item.quantity));
     setUnitCost(String(item.unitCost));
     setUnitPrice(String(item.unitPrice));
+    setPricingMode(item.pricingModeSnapshot ?? "PER_UNIT");
+    setPricingMultiplier(String(item.pricingMultiplierSnapshot ?? 1));
 
     setError(null);
   }, [open, item]);
@@ -83,6 +87,7 @@ export function EditQuoteItemDialog({
     const parsedQuantity = Number(quantity);
     const parsedCost = Number(unitCost);
     const parsedPrice = Number(unitPrice);
+    const parsedMultiplier = Number(pricingMultiplier);
 
     if (!name.trim()) {
       setError("El nombre es obligatorio.");
@@ -119,6 +124,11 @@ export function EditQuoteItemDialog({
       return;
     }
 
+    if (!Number.isFinite(parsedMultiplier) || parsedMultiplier <= 0) {
+      setError("El multiplicador de tarifa debe ser mayor a cero.");
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -140,6 +150,8 @@ export function EditQuoteItemDialog({
 
             unitCost: parsedCost,
             unitPrice: parsedPrice,
+            pricingModeSnapshot: pricingMode,
+            pricingMultiplierSnapshot: parsedMultiplier,
 
             position: currentItem.position,
           }),
@@ -297,6 +309,25 @@ export function EditQuoteItemDialog({
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
             Esta edición modifica el snapshot del presupuesto.
             El producto, servicio o recurso maestro no será alterado.
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Modalidad</label>
+              <select value={pricingMode} onChange={(event)=>setPricingMode(event.target.value as typeof pricingMode)} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100">
+                <option value="PER_UNIT">Por unidad</option>
+                <option value="PER_DAY">Por día</option>
+                <option value="PER_PERSON">Por persona</option>
+                <option value="PER_SERVICE">Por servicio</option>
+                <option value="FIXED">Precio fijo</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">{pricingMode === "PER_DAY" ? "Días" : "Multiplicador"}</label>
+              <input type="number" min="0.001" step="0.001" value={pricingMultiplier} onChange={(event)=>setPricingMultiplier(event.target.value)} disabled={pricingMode !== "PER_DAY"} className="h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm text-slate-900 outline-none disabled:bg-neutral-50 disabled:text-neutral-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"/>
+              <p className="mt-1 text-xs text-neutral-400">{pricingMode === "PER_DAY" ? "Cantidad × precio × días." : "Solo se utiliza actualmente para tarifas por día."}</p>
+            </div>
           </div>
 
           {error && (

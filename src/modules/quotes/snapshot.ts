@@ -1,6 +1,7 @@
 import type {
   Prisma,
 } from "@/generated/prisma/client";
+import { resolveRate } from "@/modules/pricing/service";
 
 type CreatePackSnapshotInput = {
   companyId: string;
@@ -97,6 +98,11 @@ async function createPackSnapshotRecursive(
     );
   }
 
+  const quotePricing = await tx.quote.findUnique({
+    where: { id: input.quoteId },
+    select: { priceListId: true, pricingDate: true },
+  });
+
   const group =
     await tx.quoteGroup.create({
       data: {
@@ -131,6 +137,7 @@ async function createPackSnapshotRecursive(
   ) {
     const catalogItem =
       packItem.catalogItem;
+    const resolvedRate = await resolveRate({ companyId: input.companyId, priceListId: quotePricing?.priceListId, pricingDate: quotePricing?.pricingDate, target: { catalogItemId: catalogItem.id }, db: tx });
 
     await tx.quoteItem.create({
       data: {
@@ -173,9 +180,11 @@ async function createPackSnapshotRecursive(
           catalogItem.cost ??
           0,
 
-        unitPrice:
-          catalogItem.price ??
-          0,
+        unitPrice: resolvedRate?.price ?? Number(catalogItem.price ?? 0),
+        pricingModeSnapshot: resolvedRate?.pricingMode ?? "PER_UNIT",
+        pricingMultiplierSnapshot: 1,
+        priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+        pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
         position:
           itemPosition,
@@ -191,6 +200,7 @@ async function createPackSnapshotRecursive(
   ) {
     const resource =
       packResource.resource;
+    const resolvedRate = await resolveRate({ companyId: input.companyId, priceListId: quotePricing?.priceListId, pricingDate: quotePricing?.pricingDate, target: { resourceId: resource.id }, db: tx });
 
     await tx.quoteItem.create({
       data: {
@@ -225,9 +235,11 @@ async function createPackSnapshotRecursive(
           resource.cost ??
           0,
 
-        unitPrice:
-          resource.price ??
-          0,
+        unitPrice: resolvedRate?.price ?? Number(resource.price ?? 0),
+        pricingModeSnapshot: resolvedRate?.pricingMode ?? "PER_UNIT",
+        pricingMultiplierSnapshot: 1,
+        priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+        pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
         position:
           itemPosition,

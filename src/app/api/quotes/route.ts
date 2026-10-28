@@ -23,6 +23,8 @@ type CreateQuoteBody = {
   validUntil?: string | null;
 
   currency?: string;
+  priceListId?: string | null;
+  pricingDate?: string | null;
 
   finalPrice?:
     | number
@@ -210,6 +212,16 @@ export async function POST(
           "string"
             ? body.currency
             : undefined,
+
+        priceListId:
+          typeof body.priceListId === "string" && body.priceListId.trim()
+            ? body.priceListId.trim()
+            : null,
+
+        pricingDate:
+          typeof body.pricingDate === "string" && body.pricingDate
+            ? new Date(body.pricingDate)
+            : null,
 
         finalPrice,
 

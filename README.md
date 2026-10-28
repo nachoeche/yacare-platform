@@ -2,7 +2,7 @@
 
 **Yacaré** es una plataforma SaaS multiempresa pensada para centralizar y simplificar la gestión de negocios.
 
-Permite administrar clientes, productos, servicios, stock, recursos, packs, presupuestos y operaciones desde un mismo sistema, manteniendo una base flexible que pueda adaptarse a distintos rubros.
+Permite administrar clientes, productos, servicios, stock, recursos, packs, listas de precios, presupuestos y operaciones desde un mismo sistema, manteniendo una base flexible que pueda adaptarse a distintos rubros.
 
 > **Tu negocio, en equilibrio.**
 
@@ -317,6 +317,21 @@ El sistema calcula recursivamente:
 
 Se evita la creación de referencias circulares entre Packs.
 
+Un Pack define principalmente **qué se vende o qué se necesita para prestar una propuesta**, mientras que una Lista de precios define **a qué tarifa se valoran sus componentes**.
+
+```text
+Pack
+→ composición reutilizable
+
+Price List
+→ política tarifaria
+
+Presupuesto
+→ snapshot comercial resultante
+```
+
+De esta manera, el mismo Pack puede reutilizarse con distintas listas o períodos sin duplicar su composición.
+
 ---
 
 ### Presupuestos
@@ -355,6 +370,8 @@ Cambiar el maestro
 ≠
 Cambiar presupuestos existentes
 ```
+
+Al crear un Presupuesto puede seleccionarse una Lista de precios y una fecha de tarifación. Los ítems incorporados toman la tarifa vigente correspondiente y guardan su resultado como snapshot, por lo que cambios futuros en listas, períodos o precios no alteran Presupuestos existentes.
 
 ---
 
@@ -1528,6 +1545,194 @@ El smoke test valida, entre otros casos:
 ```
 
 También valida que los subalquileres en `DRAFT` no aporten capacidad, que la capacidad vinculada a una Operación no se reutilice indebidamente desde otra y que las reglas de integridad se respeten.
+
+---
+
+## Tarifas y listas de precios
+
+### Pricing and rate lists
+
+Yacaré evoluciona el precio único del maestro hacia un modelo de listas, períodos y modalidades de precio sin romper los snapshots históricos de Presupuestos.
+
+La separación conceptual es:
+
+```text
+Pack
+→ qué vendemos / qué incluye
+
+Price List
+→ a qué precio lo vendemos
+
+Presupuesto
+→ snapshot comercial definitivo
+```
+
+Esto permite reutilizar una misma composición con distintas políticas tarifarias sin duplicar Packs.
+
+### Entidades
+
+El módulo incorpora:
+
+```text
+PriceList
+PricePeriod
+PriceListItem
+```
+
+`PriceList` representa una política tarifaria reutilizable por empresa.
+
+`PricePeriod` permite definir períodos específicos dentro de una lista, por ejemplo temporada alta, temporada baja o vigencias comerciales determinadas.
+
+`PriceListItem` vincula una tarifa con productos, servicios o recursos y define la modalidad con la que debe calcularse.
+
+### Modalidades
+
+Se soportan:
+
+```text
+PER_UNIT
+PER_DAY
+PER_PERSON
+PER_SERVICE
+FIXED
+```
+
+Conceptualmente:
+
+```text
+PER_UNIT
+cantidad × precio
+
+PER_DAY
+cantidad × precio × días
+
+PER_PERSON
+personas × precio
+
+PER_SERVICE
+cantidad × precio
+
+FIXED
+precio fijo
+```
+
+El multiplicador necesario para modalidades como `PER_DAY` queda preservado en el snapshot del ítem del Presupuesto.
+
+### Resolución de tarifa
+
+Al crear un Presupuesto puede definirse:
+
+- Lista de precios.
+- Fecha de tarifación.
+
+La fecha permite resolver el `PricePeriod` vigente.
+
+El orden de resolución es:
+
+```text
+Tarifa específica del período
+↓
+Tarifa base de la lista
+↓
+Precio maestro actual
+```
+
+Si existe una tarifa específica para el período, tiene prioridad. Si no existe, se utiliza la tarifa base de la lista. Si tampoco existe una tarifa configurada, Yacaré conserva el comportamiento previo utilizando el precio maestro actual como fallback.
+
+### Snapshots en Presupuestos
+
+Los Presupuestos mantienen independencia total respecto de cambios futuros de tarifa.
+
+Al incorporar un ítem se preservan datos como:
+
+```text
+unitPrice
+pricingModeSnapshot
+pricingMultiplierSnapshot
+priceListNameSnapshot
+pricePeriodNameSnapshot
+```
+
+Ejemplo:
+
+```text
+Tarifa al crear el Presupuesto: 5.000
+↓
+Snapshot del Presupuesto: 5.000
+
+Tarifa modificada posteriormente: 6.500
+↓
+Presupuesto existente: continúa en 5.000
+```
+
+Cambiar posteriormente una Lista de precios, un período o una tarifa no recalcula automáticamente ítems históricos.
+
+### Integración con Packs
+
+Los Packs siguen siendo plantillas de composición y no sustituyen a las Listas de precios.
+
+Cuando un Pack se incorpora a un Presupuesto:
+
+```text
+Pack
+↓
+Productos / Servicios / Recursos
+↓
+Resolver Lista + Período
+↓
+Aplicar modalidad
+↓
+Guardar snapshot en Presupuesto
+```
+
+Así, agregar un ítem directamente o incorporarlo mediante un Pack utiliza la misma lógica tarifaria.
+
+### Interfaz
+
+La administración de tarifas se encuentra disponible en:
+
+```text
+/dashboard/pricing
+```
+
+Desde allí pueden gestionarse:
+
+- listas de precios;
+- lista predeterminada;
+- períodos;
+- tarifas base;
+- tarifas específicas por período;
+- productos;
+- servicios;
+- recursos;
+- modalidades de cálculo.
+
+### Migración y validación
+
+La implementación incorpora la migración:
+
+```text
+20261028200000_add_pricing_rate_lists
+```
+
+y fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run pricing:check
+npm run build
+```
+
+El smoke test valida, entre otros casos:
+
+- estructura de `PriceList`, `PricePeriod` y `PriceListItem`;
+- resolución de tarifa por período;
+- modalidad y multiplicador;
+- cálculo `cantidad × precio × días`;
+- preservación de snapshots frente a cambios posteriores de tarifa;
+- integridad multiempresa.
 
 ---
 
