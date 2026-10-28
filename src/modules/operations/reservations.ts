@@ -10,6 +10,11 @@ import {
   calculateOperationRequirements,
 } from "./calculations";
 
+import {
+  hasOpenReturnableDispatch,
+  hasOutstandingReturnablePhysicalFlow,
+} from "@/modules/returnable-inventory/service";
+
 export type ProductReservationPlanItem = {
   catalogItemId: string;
   quantity: number;
@@ -754,16 +759,27 @@ export async function completeOperationReservations(
     }
 
     if (operationalType === "RETURNABLE") {
-      await tx.productReservation.update({
-        where: { id: reservation.id },
-        data: {
-          status: "RELEASED",
-          releasedAt: completedAt,
-          consumedAt: null,
-        },
-      });
+      const outstandingPhysicalFlow =
+        await hasOpenReturnableDispatch(
+          tx,
+          companyId,
+          operationId,
+          reservation.catalogItemId
+        );
 
-      releasedReturnableProducts += 1;
+      if (!outstandingPhysicalFlow) {
+        await tx.productReservation.update({
+          where: { id: reservation.id },
+          data: {
+            status: "RELEASED",
+            releasedAt: completedAt,
+            consumedAt: null,
+          },
+        });
+
+        releasedReturnableProducts += 1;
+      }
+
       continue;
     }
 
@@ -857,6 +873,18 @@ export async function cancelOperationReservations(
   operationId: string,
   cancelledAt: Date = new Date()
 ): Promise<OperationReservationLifecycleResult> {
+  const hasPhysicalReturnables =
+    await hasOutstandingReturnablePhysicalFlow(
+      tx,
+      companyId,
+      operationId
+    );
+
+  if (hasPhysicalReturnables) {
+    throw new Error(
+      "No se puede cancelar la operación mientras existan retornables preparados, entregados o devueltos pendientes de reingreso."
+    );
+  }
   const products =
     await tx.productReservation.updateMany({
       where: {

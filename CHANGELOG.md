@@ -8,6 +8,31 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Inventario físico avanzado para retornables
+
+- Se implementó `Returnable inventory lifecycle` para representar físicamente el ciclo de los productos `RETURNABLE`.
+- Se separó explícitamente la reserva comercial del movimiento físico: reservar una unidad afecta disponibilidad, pero no significa que haya salido del depósito.
+- Se incorporaron estados/conceptos físicos para representar unidades en depósito, reservadas, preparadas, entregadas, devueltas, dañadas, en reparación, perdidas y dadas de baja.
+- Se incorporaron movimientos físicos auditables:
+  - `INITIAL`;
+  - `PURCHASE`;
+  - `ADJUSTMENT`;
+  - `DELIVERY`;
+  - `RETURN`;
+  - `DAMAGED_RETURN`;
+  - `LOSS`;
+  - `REPAIR`;
+  - `WRITE_OFF`.
+- Se agregaron balances físicos específicos para inventario retornable.
+- Se agregó historial de movimientos físicos independiente del ledger de stock consumible.
+- Los balances y movimientos quedan aislados por tenant.
+- Los registros físicos solo pueden vincularse a productos con comportamiento operativo `RETURNABLE`.
+- Se impide que los balances físicos queden en valores negativos.
+- Se agregó la migración `20261028130000_add_returnable_inventory_lifecycle`.
+- Se agregó el script `npm run returnable-inventory:check` para validar estructura, estados, movimientos, integridad multiempresa y reglas de balance.
+- El smoke test transaccional crea datos temporales y realiza rollback al finalizar.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate` y `npm run returnable-inventory:check`.
+
 ### Productos consumibles y retornables
 
 - Se agregó una dimensión operativa independiente de `PRODUCT` / `SERVICE`.
@@ -18,7 +43,7 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 - Stock distingue consumibles y retornables.
 - `NON_STOCK` no participa del inventario físico.
 - `CONSUMABLE` mantiene `RESERVED → CONSUMED → StockMovement OUT`.
-- `RETURNABLE` utiliza `RESERVED → RELEASED` sin descuento físico definitivo.
+- `RETURNABLE` no genera un `StockMovement OUT` definitivo como un consumible; su salida y retorno físicos quedan representados por el lifecycle específico de inventario retornable.
 - Se agregaron `QuoteItem.operationalTypeSnapshot` y `OperationItem.operationalTypeSnapshot`.
 - Se mantiene el significado histórico de Presupuestos y Operaciones aunque cambie el maestro.
 - La importación de Catálogo incorpora `Comportamiento Operativo`.

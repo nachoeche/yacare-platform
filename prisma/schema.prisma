@@ -62,6 +62,30 @@ enum StockMovementType {
   ADJUSTMENT
 }
 
+
+enum ReturnableInventoryState {
+  WAREHOUSE
+  PREPARED
+  DELIVERED
+  RETURNED
+  DAMAGED
+  IN_REPAIR
+  LOST
+  WRITTEN_OFF
+}
+
+enum ReturnableInventoryMovementType {
+  INITIAL
+  PURCHASE
+  ADJUSTMENT
+  DELIVERY
+  RETURN
+  DAMAGED_RETURN
+  LOSS
+  REPAIR
+  WRITE_OFF
+}
+
 enum QuoteStatus {
   DRAFT
   SENT
@@ -162,6 +186,8 @@ model Company {
   categories           Category[]
   catalogItems         CatalogItem[]
   stockMovements       StockMovement[]
+  returnableInventoryBalances ReturnableInventoryBalance[]
+  returnableInventoryMovements ReturnableInventoryMovement[]
   clients              Client[]
   resources            Resource[]
   packs                Pack[]
@@ -446,6 +472,8 @@ model CatalogItem {
   company             Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
   category            Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   stockMovements      StockMovement[]
+  returnableInventoryBalances ReturnableInventoryBalance[]
+  returnableInventoryMovements ReturnableInventoryMovement[]
   packItems           PackCatalogItem[]
   quoteItems          QuoteItem[]
   operationItems      OperationItem[]
@@ -473,6 +501,48 @@ model StockMovement {
 
   @@index([companyId])
   @@index([catalogItemId])
+  @@index([createdAt])
+}
+
+model ReturnableInventoryBalance {
+  id            String                   @id @default(cuid())
+  companyId     String
+  catalogItemId String
+  state         ReturnableInventoryState
+  quantity      Decimal                  @default(0) @db.Decimal(14, 3)
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Cascade)
+
+  @@unique([catalogItemId, state])
+  @@index([companyId])
+  @@index([companyId, state])
+  @@index([catalogItemId])
+}
+
+model ReturnableInventoryMovement {
+  id            String                          @id @default(cuid())
+  companyId     String
+  catalogItemId String
+  operationId   String?
+  type          ReturnableInventoryMovementType
+  quantity      Decimal                         @db.Decimal(14, 3)
+  fromState     ReturnableInventoryState?
+  toState       ReturnableInventoryState?
+  note          String?
+  metadata      Json?
+  createdAt     DateTime                        @default(now())
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+  operation   Operation?  @relation(fields: [operationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@index([catalogItemId])
+  @@index([operationId])
+  @@index([type])
   @@index([createdAt])
 }
 
@@ -762,6 +832,7 @@ model Operation {
 
   productReservations  ProductReservation[]
   resourceReservations ResourceReservation[]
+  returnableInventoryMovements ReturnableInventoryMovement[]
 
   @@index([companyId])
   @@index([quoteId])

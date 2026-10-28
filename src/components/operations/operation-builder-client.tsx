@@ -1,6 +1,7 @@
 "use client";
 
 import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+import { ReturnableInventoryPanel } from "@/components/operations/returnable-inventory-panel";
 
 import Link from "next/link";
 
@@ -370,6 +371,9 @@ type Props = {
 
   requirements:
     Requirements;
+
+  canManageInventory:
+    boolean;
 };
 
 type AddTab =
@@ -469,6 +473,7 @@ export function OperationBuilderClient({
   resources,
   packs,
   requirements,
+  canManageInventory,
 }: Props) {
   const router =
     useRouter();
@@ -1531,6 +1536,11 @@ export function OperationBuilderClient({
           {message.text}
         </div>
       ) : null}
+
+      <ReturnableInventoryPanel
+        operationId={operation.id}
+        canManage={canManageInventory}
+      />
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">

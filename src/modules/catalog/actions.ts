@@ -1,4 +1,9 @@
 import { prisma } from "@/lib/prisma";
+import {
+  applyReturnableStockDelta,
+  ensureReturnableInventoryInitialized,
+  initializeReturnableInventory,
+} from "@/modules/returnable-inventory/service";
 
 type CatalogOperationalTypeValue =
   | "CONSUMABLE"
@@ -130,6 +135,16 @@ export async function createCatalogItem(
           note: "Stock inicial",
         },
       });
+
+      if (operationalType === "RETURNABLE") {
+        await initializeReturnableInventory(
+          tx,
+          input.companyId,
+          item.id,
+          input.initialStock,
+          "Stock inicial"
+        );
+      }
     }
 
     return item;
@@ -159,28 +174,90 @@ export async function updateCatalogItem(
   const { operationalType, trackStock } =
     normalizeCatalogOperationalState(input);
 
-  return prisma.catalogItem.update({
-    where: {
-      id: input.itemId,
-      companyId: input.companyId,
-    },
-    data: {
-      categoryId: input.categoryId || null,
-      type: input.type,
-      operationalType,
-      name: input.name,
-      description: input.description || null,
-      sku: input.sku || null,
-      unit: input.unit || null,
-      cost: input.cost,
-      price: input.price,
-      minStock:
-        input.type === "PRODUCT" && trackStock
-          ? input.minStock ?? null
-          : null,
-      trackStock,
-      isActive: input.isActive ?? true,
-    },
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.catalogItem.findFirst({
+      where: { id: input.itemId, companyId: input.companyId },
+      select: { id: true, operationalType: true },
+    });
+
+    if (!existing) {
+      throw new Error("Catalog item not found");
+    }
+
+    if (
+      existing.operationalType === "RETURNABLE" &&
+      operationalType !== "RETURNABLE"
+    ) {
+      const activePhysical = await tx.returnableInventoryBalance.aggregate({
+        where: {
+          companyId: input.companyId,
+          catalogItemId: input.itemId,
+          state: {
+            in: [
+              "PREPARED",
+              "DELIVERED",
+              "RETURNED",
+              "DAMAGED",
+              "IN_REPAIR",
+              "LOST",
+            ],
+          },
+        },
+        _sum: { quantity: true },
+      });
+
+      if (Number(activePhysical._sum.quantity ?? 0) > 0) {
+        throw new Error(
+          "No se puede cambiar el comportamiento retornable mientras existan unidades fuera del depósito o pendientes de resolución."
+        );
+      }
+    }
+
+    const item = await tx.catalogItem.update({
+      where: {
+        id: input.itemId,
+        companyId: input.companyId,
+      },
+      data: {
+        categoryId: input.categoryId || null,
+        type: input.type,
+        operationalType,
+        name: input.name,
+        description: input.description || null,
+        sku: input.sku || null,
+        unit: input.unit || null,
+        cost: input.cost,
+        price: input.price,
+        minStock:
+          input.type === "PRODUCT" && trackStock
+            ? input.minStock ?? null
+            : null,
+        trackStock,
+        isActive: input.isActive ?? true,
+      },
+    });
+
+    if (
+      existing.operationalType === "RETURNABLE" &&
+      operationalType !== "RETURNABLE"
+    ) {
+      await tx.returnableInventoryBalance.deleteMany({
+        where: {
+          companyId: input.companyId,
+          catalogItemId: input.itemId,
+        },
+      });
+    }
+
+    if (operationalType === "RETURNABLE") {
+      await ensureReturnableInventoryInitialized(
+        tx,
+        input.companyId,
+        input.itemId
+      );
+    }
+
+    return item;
   });
 }
 
@@ -243,6 +320,16 @@ export async function adjustCatalogItemStock(
         currentStock,
         difference: 0,
       };
+    }
+
+    if (item.operationalType === "RETURNABLE") {
+      await applyReturnableStockDelta(
+        tx,
+        companyId,
+        itemId,
+        difference,
+        note?.trim() || "Ajuste manual de stock"
+      );
     }
 
     await tx.stockMovement.create({
@@ -385,6 +472,28 @@ export async function importCatalogItems(
          * De lo contrario volver a importar el mismo
          * archivo sumaría stock nuevamente.
          */
+        if (
+          existingItem.operationalType === "RETURNABLE" &&
+          operationalType !== "RETURNABLE"
+        ) {
+          const activePhysical = await tx.returnableInventoryBalance.aggregate({
+            where: {
+              companyId,
+              catalogItemId: existingItem.id,
+              state: {
+                in: ["PREPARED", "DELIVERED", "RETURNED", "DAMAGED", "IN_REPAIR", "LOST"],
+              },
+            },
+            _sum: { quantity: true },
+          });
+
+          if (Number(activePhysical._sum.quantity ?? 0) > 0) {
+            throw new Error(
+              `No se puede reclasificar “${row.name}” porque posee inventario retornable fuera del depósito.`
+            );
+          }
+        }
+
         await tx.catalogItem.update({
           where: {
             id: existingItem.id,
@@ -406,6 +515,23 @@ export async function importCatalogItems(
             isActive: row.isActive,
           },
         });
+
+        if (
+          existingItem.operationalType === "RETURNABLE" &&
+          operationalType !== "RETURNABLE"
+        ) {
+          await tx.returnableInventoryBalance.deleteMany({
+            where: { companyId, catalogItemId: existingItem.id },
+          });
+        }
+
+        if (operationalType === "RETURNABLE") {
+          await ensureReturnableInventoryInitialized(
+            tx,
+            companyId,
+            existingItem.id
+          );
+        }
 
         updated++;
 
@@ -456,6 +582,16 @@ export async function importCatalogItems(
               "Stock inicial - Importación de catálogo",
           },
         });
+
+        if (operationalType === "RETURNABLE") {
+          await initializeReturnableInventory(
+            tx,
+            companyId,
+            item.id,
+            row.initialStock,
+            "Stock inicial - Importación de catálogo"
+          );
+        }
       }
 
       created++;

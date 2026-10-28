@@ -1,4 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import {
+  applyReturnableStockDelta,
+  registerReturnablePurchase,
+} from "@/modules/returnable-inventory/service";
 
 export async function updateStockManagementItem(
   companyId: string,
@@ -60,6 +64,7 @@ export async function adjustStockToTarget(
       },
       select: {
         id: true,
+        operationalType: true,
       },
     });
 
@@ -92,6 +97,17 @@ export async function adjustStockToTarget(
       };
     }
 
+    if (item.operationalType === "RETURNABLE") {
+      await applyReturnableStockDelta(
+        tx,
+        companyId,
+        itemId,
+        difference,
+        note?.trim() ||
+          `Ajuste manual de stock: ${previousStock} -> ${targetStock}`
+      );
+    }
+
     const movement = await tx.stockMovement.create({
       data: {
         companyId,
@@ -122,43 +138,69 @@ export async function registerStockMovement(
     note?: string;
   }
 ) {
-  const item = await prisma.catalogItem.findFirst({
-    where: {
-      id: itemId,
-      companyId,
-      type: "PRODUCT",
-      trackStock: true,
-    },
-    select: {
-      id: true,
-    },
-  });
+  return prisma.$transaction(async (tx) => {
+    const item = await tx.catalogItem.findFirst({
+      where: {
+        id: itemId,
+        companyId,
+        type: "PRODUCT",
+        trackStock: true,
+      },
+      select: {
+        id: true,
+        operationalType: true,
+      },
+    });
 
-  if (!item) {
-    throw new Error("Stock item not found");
-  }
+    if (!item) {
+      throw new Error("Stock item not found");
+    }
 
-  let signedQuantity = input.quantity;
+    let signedQuantity = input.quantity;
 
-  if (input.type === "IN") {
-    signedQuantity = Math.abs(input.quantity);
-  }
+    if (input.type === "IN") {
+      signedQuantity = Math.abs(input.quantity);
+    }
 
-  if (input.type === "OUT") {
-    signedQuantity = -Math.abs(input.quantity);
-  }
+    if (input.type === "OUT") {
+      signedQuantity = -Math.abs(input.quantity);
+    }
 
-  if (signedQuantity === 0) {
-    throw new Error("Movement quantity cannot be zero");
-  }
+    if (signedQuantity === 0) {
+      throw new Error("Movement quantity cannot be zero");
+    }
 
-  return prisma.stockMovement.create({
-    data: {
-      companyId,
-      catalogItemId: itemId,
-      type: input.type,
-      quantity: signedQuantity,
-      note: input.note?.trim() || null,
-    },
+    const note = input.note?.trim() || null;
+
+    if (item.operationalType === "RETURNABLE") {
+      if (input.type === "IN") {
+        await registerReturnablePurchase(
+          tx,
+          companyId,
+          itemId,
+          Math.abs(input.quantity),
+          note ?? undefined
+        );
+      } else {
+        await applyReturnableStockDelta(
+          tx,
+          companyId,
+          itemId,
+          signedQuantity,
+          note ?? undefined
+        );
+      }
+    }
+
+    return tx.stockMovement.create({
+      data: {
+        companyId,
+        catalogItemId: itemId,
+        type: input.type,
+        quantity: signedQuantity,
+        note,
+      },
+    });
   });
 }
+
