@@ -82,6 +82,20 @@ type OperationListItem = {
     | string
     | null;
 
+  deliveryAt:
+    | Date
+    | string
+    | null;
+
+  pickupAt:
+    | Date
+    | string
+    | null;
+
+  responsibleName:
+    | string
+    | null;
+
   location:
     | string
     | null;
@@ -277,6 +291,10 @@ export function OperationsClient({
     setEndsAt,
   ] = useState("");
 
+  const [deliveryAt, setDeliveryAt] = useState("");
+  const [pickupAt, setPickupAt] = useState("");
+  const [responsibleName, setResponsibleName] = useState("");
+
   const [
     location,
     setLocation,
@@ -303,6 +321,7 @@ export function OperationsClient({
               operation.client
                 ?.name,
               operation.location,
+              operation.responsibleName,
               operation.quote
                 ?.title,
               typeLabels[
@@ -380,6 +399,9 @@ export function OperationsClient({
 
     setStartsAt("");
     setEndsAt("");
+    setDeliveryAt("");
+    setPickupAt("");
+    setResponsibleName("");
 
     setLocation("");
     setInternalNotes("");
@@ -451,6 +473,18 @@ export function OperationsClient({
                 endsAt ||
                 null,
 
+              deliveryAt:
+                deliveryAt ||
+                null,
+
+              pickupAt:
+                pickupAt ||
+                null,
+
+              responsibleName:
+                responsibleName.trim() ||
+                null,
+
               location:
                 location ||
                 null,
@@ -477,6 +511,18 @@ export function OperationsClient({
 
               endsAt:
                 endsAt ||
+                null,
+
+              deliveryAt:
+                deliveryAt ||
+                null,
+
+              pickupAt:
+                pickupAt ||
+                null,
+
+              responsibleName:
+                responsibleName.trim() ||
                 null,
 
               location:
@@ -1123,6 +1169,35 @@ export function OperationsClient({
                   />
                 </Field>
               </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Entrega planificada">
+                  <input
+                    type="datetime-local"
+                    value={deliveryAt}
+                    onChange={(event) => setDeliveryAt(event.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+
+                <Field label="Retiro planificado">
+                  <input
+                    type="datetime-local"
+                    value={pickupAt}
+                    onChange={(event) => setPickupAt(event.target.value)}
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+
+              <Field label="Responsable">
+                <input
+                  value={responsibleName}
+                  onChange={(event) => setResponsibleName(event.target.value)}
+                  placeholder="Responsable operativo"
+                  className={inputClass}
+                />
+              </Field>
 
               <Field label="Ubicación">
                 <input

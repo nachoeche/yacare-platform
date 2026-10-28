@@ -9,6 +9,32 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Agenda operativa
+
+- Se agregó el módulo `Operations agenda`.
+- Se agregó la pantalla `/dashboard/agenda`.
+- Se incorporaron vistas Día, Semana y Mes.
+- Se agregó navegación temporal mediante Anterior, Hoy y Siguiente.
+- La Agenda se alimenta directamente desde `Operation` y no persiste una tabla paralela de eventos.
+- No se agregó una entidad `AgendaEvent`, preservando `Operation` como fuente única de verdad.
+- Se incorporaron eventos derivados de Inicio operación, Entrega, Evento y Retiro.
+- Para Operaciones tipo `EVENT`, `startsAt` se representa como Evento para evitar duplicados visuales.
+- Se agregaron `Operation.deliveryAt` y `Operation.pickupAt` para planificación de entrega y retiro.
+- La entrega planificada se mantiene separada de `Delivery.deliveredAt`, que representa la entrega realmente confirmada.
+- Se agregó `Operation.responsibleName` como snapshot textual hasta incorporar el maestro formal de Empleados.
+- Se agregaron filtros por estado, tipo, cliente y responsable.
+- Los filtros y eventos se resuelven directamente desde Operaciones del tenant activo.
+- Los nuevos campos de planificación se integraron en creación y edición de Operaciones.
+- Se agregaron validaciones temporales para evitar retiros anteriores a entrega o inicio.
+- La Agenda reutiliza el permiso `operations.read`.
+- Se agregaron índices para `deliveryAt`, `pickupAt` y `responsibleName`.
+- Se agregó la migración `20261028233000_add_operations_agenda`.
+- Se agregó `npm run agenda:check`.
+- El smoke test valida estructura, planificación, índices y que no exista una tabla `AgendaEvent`.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run agenda:check` y `npm run build`.
+
+
+
 ### Remitos y entregas
 
 - Se agregó el módulo `Delivery notes and deliveries`.

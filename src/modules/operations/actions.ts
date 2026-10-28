@@ -42,6 +42,7 @@ export async function createManualOperation(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
   if (input.clientId) {
     await assertClientBelongsToCompany(
       companyId,
@@ -74,6 +75,18 @@ export async function createManualOperation(
         parseOptionalDate(
           input.endsAt
         ),
+      deliveryAt:
+        parseOptionalDate(
+          input.deliveryAt
+        ),
+      pickupAt:
+        parseOptionalDate(
+          input.pickupAt
+        ),
+      responsibleName:
+        normalizeOptionalText(
+          input.responsibleName
+        ),
       location:
         normalizeOptionalText(
           input.location
@@ -94,6 +107,7 @@ export async function createOperationFromQuote(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
   const quote =
     await prisma.quote.findFirst({
       where: {
@@ -149,6 +163,18 @@ export async function createOperationFromQuote(
               parseOptionalDate(
                 input.endsAt
               ),
+            deliveryAt:
+              parseOptionalDate(
+                input.deliveryAt
+              ),
+            pickupAt:
+              parseOptionalDate(
+                input.pickupAt
+              ),
+            responsibleName:
+              normalizeOptionalText(
+                input.responsibleName
+              ),
             location:
               normalizeOptionalText(
                 input.location
@@ -184,6 +210,7 @@ export async function updateOperation(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
 
   const editContext =
     await getOperationEditContext(
@@ -224,6 +251,18 @@ export async function updateOperation(
             endsAt:
               parseOptionalDate(
                 input.endsAt
+              ),
+            deliveryAt:
+              parseOptionalDate(
+                input.deliveryAt
+              ),
+            pickupAt:
+              parseOptionalDate(
+                input.pickupAt
+              ),
+            responsibleName:
+              normalizeOptionalText(
+                input.responsibleName
               ),
             location:
               normalizeOptionalText(
@@ -1204,6 +1243,28 @@ function validatePositiveQuantity(
     throw new Error(
       "La cantidad debe ser mayor a cero."
     );
+  }
+}
+
+function validateAgendaDates(input: {
+  startsAt?: string | null;
+  endsAt?: string | null;
+  deliveryAt?: string | null;
+  pickupAt?: string | null;
+}) {
+  const startsAt = parseOptionalDate(input.startsAt);
+  const endsAt = parseOptionalDate(input.endsAt);
+  const deliveryAt = parseOptionalDate(input.deliveryAt);
+  const pickupAt = parseOptionalDate(input.pickupAt);
+
+  if (deliveryAt && pickupAt && pickupAt < deliveryAt) {
+    throw new Error("La fecha de retiro no puede ser anterior a la entrega planificada.");
+  }
+  if (startsAt && pickupAt && pickupAt < startsAt) {
+    throw new Error("La fecha de retiro no puede ser anterior al inicio de la Operación.");
+  }
+  if (endsAt && deliveryAt && deliveryAt > endsAt) {
+    throw new Error("La entrega planificada no puede ser posterior al fin de la Operación.");
   }
 }
 
