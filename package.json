@@ -14,7 +14,8 @@
     "tenant-db:check": "node --env-file=.env scripts/check-database-per-tenant.mjs",
     "returnable:check": "node --env-file=.env scripts/check-returnable-products.mjs",
     "returnable-inventory:check": "node --env-file=.env scripts/check-returnable-inventory.mjs",
-    "advanced-availability:check": "node --env-file=.env scripts/check-advanced-availability.mjs"
+    "advanced-availability:check": "node --env-file=.env scripts/check-advanced-availability.mjs",
+    "subrentals:check": "node --env-file=.env scripts/check-subrentals.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

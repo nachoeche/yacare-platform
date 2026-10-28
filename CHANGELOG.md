@@ -8,6 +8,29 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+
+### Subalquileres
+
+- Se agregó la entidad `Subrental` para incorporar capacidad temporal alquilada a terceros.
+- Cada subalquiler registra producto, proveedor como snapshot textual (`providerName`), cantidad, intervalo, costo total, estado, Operación opcional y notas.
+- Se incorporaron los estados `DRAFT`, `CONFIRMED`, `CANCELLED` y `COMPLETED`.
+- Solo los subalquileres `CONFIRMED` aportan capacidad temporal al motor de disponibilidad.
+- La capacidad subalquilada no modifica el stock físico propio.
+- Los subalquileres se consideran únicamente cuando su intervalo se superpone con el intervalo de la Operación.
+- Los subalquileres asociados a una Operación específica aportan capacidad exclusivamente a esa Operación.
+- Los subalquileres sin Operación asociada funcionan como capacidad temporal compartida durante su intervalo.
+- Se reutiliza el mismo `pg_advisory_xact_lock` por empresa y producto para serializar cambios de capacidad externa frente a confirmaciones concurrentes.
+- Se validan cantidad positiva, costo no negativo, intervalos válidos, aislamiento por tenant y productos exclusivamente `RETURNABLE`.
+- Los borradores pueden editarse o eliminarse; los registros confirmados siguen un lifecycle controlado.
+- Se agregó la pantalla `/dashboard/subrentals` con listado, búsqueda, filtros, creación, edición, confirmación, cancelación y finalización.
+- Se actualizó la vista de disponibilidad de Operaciones para distinguir stock físico, capacidad subalquilada, reservas y disponibilidad final.
+- Se agregó la migración `20261028190000_add_subrentals`.
+- Se agregó `npm run subrentals:check`.
+- El smoke test valida el caso `80` unidades propias + `40` subalquiladas = `120` disponibles.
+- También valida que un `DRAFT` no sume capacidad y que la capacidad asociada a una Operación no aumente la disponibilidad de otra.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run subrentals:check` y `npm run build`.
+
+
 ### Disponibilidad avanzada y concurrencia
 
 - Se extendió el motor existente de disponibilidad sin reemplazar la lógica actual de Operaciones, Stock y reservas.
@@ -15,7 +38,7 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 - Las reservas retornables pasan a competir únicamente cuando sus intervalos se superponen.
 - Los intervalos no solapados pueden reutilizar la misma capacidad física.
 - La disponibilidad de retornables distingue capacidad física libre de unidades preparadas, entregadas, retornadas pendientes de reingreso, dañadas, en reparación, perdidas o dadas de baja.
-- Se dejó preparado el componente `subrentalAvailable` para incorporar capacidad temporal proveniente de subalquileres en el módulo siguiente.
+- El componente `subrentalAvailable` quedó integrado con subalquileres confirmados para sumar capacidad temporal sobre el mismo motor de disponibilidad.
 - La confirmación deja de permitir sobrerreserva cuando la capacidad requerida supera la disponibilidad real.
 - La validación de capacidad se ejecuta nuevamente en backend dentro de la misma transacción que crea o sincroniza reservas.
 - Se agregó protección contra race conditions mediante `pg_advisory_xact_lock`, utilizando una clave por empresa y producto/recurso.

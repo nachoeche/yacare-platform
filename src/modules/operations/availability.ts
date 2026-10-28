@@ -214,6 +214,7 @@ export async function calculateOperationAvailability(
     stockMovements,
     productReservations,
     returnableBalances,
+    subrentals,
     resources,
     resourceReservations,
   ] =
@@ -315,6 +316,26 @@ export async function calculateOperationAvailability(
             select: {
               catalogItemId: true,
               state: true,
+              quantity: true,
+            },
+          })
+        : Promise.resolve([]),
+
+      productIds.length > 0 && operation.startsAt && operation.endsAt
+        ? db.subrental.findMany({
+            where: {
+              companyId,
+              catalogItemId: { in: productIds },
+              status: "CONFIRMED",
+              startsAt: { lt: operation.endsAt },
+              endsAt: { gt: operation.startsAt },
+              OR: [
+                { operationId: null },
+                { operationId },
+              ],
+            },
+            select: {
+              catalogItemId: true,
               quantity: true,
             },
           })
@@ -593,6 +614,16 @@ export async function calculateOperationAvailability(
     }
   }
 
+  const subrentalAvailableMap = new Map<string, number>();
+
+  for (const subrental of subrentals) {
+    const current = subrentalAvailableMap.get(subrental.catalogItemId) ?? 0;
+    subrentalAvailableMap.set(
+      subrental.catalogItemId,
+      current + Number(subrental.quantity)
+    );
+  }
+
   const products:
     ProductAvailability[] =
       requirements.products.map(
@@ -821,9 +852,8 @@ export async function calculateOperationAvailability(
               );
             }
 
-            // Module 09 (Subrentals) will provide this external supply.
-            // Keeping the term explicit here prevents a second availability engine.
-            const subrentalAvailable = 0;
+            const subrentalAvailable =
+              subrentalAvailableMap.get(catalogItemId) ?? 0;
 
             const available =
               Math.max(
