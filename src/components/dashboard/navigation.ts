@@ -10,6 +10,7 @@ import {
   Wrench,
   Tags,
   PackageCheck,
+  FileCheck2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -73,6 +74,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     name: "Preparación",
     href: "/dashboard/logistics",
     icon: PackageCheck,
+    permission: "operations.read",
+  },
+  {
+    name: "Remitos",
+    href: "/dashboard/delivery-notes",
+    icon: FileCheck2,
     permission: "operations.read",
   },
   {

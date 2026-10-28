@@ -17,7 +17,8 @@
     "advanced-availability:check": "node --env-file=.env scripts/check-advanced-availability.mjs",
     "subrentals:check": "node --env-file=.env scripts/check-subrentals.mjs",
     "pricing:check": "node --env-file=.env scripts/check-pricing-rate-lists.mjs",
-    "logistics:check": "node --env-file=.env scripts/check-logistics-preparation.mjs"
+    "logistics:check": "node --env-file=.env scripts/check-logistics-preparation.mjs",
+    "delivery-notes:check": "node --env-file=.env scripts/check-delivery-notes.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

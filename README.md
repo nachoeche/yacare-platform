@@ -1191,6 +1191,8 @@ Reservas
 ↓
 Preparación logística
 ↓
+Remito / Entrega
+↓
 Ejecución
 ↓
 Completada / Cancelada
@@ -1918,6 +1920,288 @@ LogisticsStatus = PREPARED
 sin modificar `OperationStatus`.
 
 También valida estructura, aislamiento multiempresa y reglas de cantidades preparadas.
+
+---
+
+## Remitos y entregas
+
+### Delivery notes and deliveries
+
+Yacaré incorpora remitos numerados y confirmación de entregas reales como un paso separado de la preparación logística.
+
+El flujo queda:
+
+```text
+Operación confirmada
+↓
+Preparación logística
+↓
+DeliveryNote
+↓
+Delivery
+↓
+Impacto físico de inventario
+```
+
+Generar, imprimir o emitir un remito no modifica inventario. El movimiento físico ocurre únicamente al confirmar la entrega real.
+
+### Modelos
+
+El módulo incorpora:
+
+```text
+DeliveryNote
+DeliveryNoteItem
+Delivery
+```
+
+`DeliveryNote` representa el documento logístico numerado.
+
+`DeliveryNoteItem` conserva las cantidades previstas y efectivamente entregadas por producto.
+
+`Delivery` representa el evento real e irreversible de entrega confirmada.
+
+### Estados del remito
+
+Se soportan:
+
+```text
+DRAFT
+ISSUED
+DELIVERED
+VOIDED
+```
+
+La anulación requiere un motivo y solo puede realizarse antes de que exista una entrega confirmada.
+
+```text
+ISSUED
+→ VOIDED
+```
+
+Una vez confirmada la salida física:
+
+```text
+DELIVERED
+→ no puede anularse
+```
+
+Las correcciones posteriores deben representarse mediante devoluciones, daños, pérdidas o reingresos, preservando trazabilidad.
+
+### Numeración
+
+Los remitos se numeran secuencialmente por empresa:
+
+```text
+R-00000001
+R-00000002
+R-00000003
+```
+
+La generación utiliza una transacción protegida con lock PostgreSQL para impedir números duplicados frente a solicitudes concurrentes.
+
+### Cantidades y entregas parciales
+
+Cada línea permite registrar:
+
+```text
+quantity
+deliveredQuantity
+ownedDeliveredQuantity
+externalDeliveredQuantity
+```
+
+Esto permite documentar entregas parciales y separar inventario propio de capacidad externa.
+
+Ejemplo:
+
+```text
+Cantidad remitida: 120
+Entregada:          90
+Pendiente:          30
+```
+
+El saldo pendiente puede cubrirse posteriormente mediante otro remito.
+
+### Inventario propio y subalquilado
+
+Cuando una entrega combina stock propio y capacidad subalquilada, Yacaré conserva ambos componentes separados.
+
+Ejemplo:
+
+```text
+Entrega total:       120
+Inventario propio:    80
+Subalquiler:           40
+```
+
+se registra como:
+
+```text
+deliveredQuantity         = 120
+ownedDeliveredQuantity    = 80
+externalDeliveredQuantity = 40
+```
+
+Solo las unidades propias impactan balances físicos de inventario de Yacaré.
+
+Las unidades externas quedan documentadas en el remito sin inflar el stock propio.
+
+### Impacto físico de retornables
+
+Para productos `RETURNABLE`, confirmar una entrega mueve inventario físico:
+
+```text
+PREPARED
+→ DELIVERED
+```
+
+Si fuera necesario reconciliar una preparación física faltante, el flujo conserva trazabilidad mediante:
+
+```text
+WAREHOUSE
+→ PREPARED
+→ DELIVERED
+```
+
+La reserva comercial continúa separada del movimiento físico.
+
+### Impacto de consumibles
+
+Para productos `CONSUMABLE`, la entrega confirmada genera:
+
+```text
+StockMovement OUT
+```
+
+por la cantidad efectivamente entregada.
+
+El cierre posterior de la Operación descuenta únicamente el remanente todavía no entregado, evitando doble consumo.
+
+Ejemplo:
+
+```text
+Reserva total: 100
+
+Entrega confirmada: 70
+→ Stock OUT 70
+
+Operación COMPLETED:
+→ Stock OUT restante 30
+
+Total descontado: 100
+```
+
+### Transportista
+
+El módulo registra temporalmente:
+
+```text
+carrierName
+```
+
+como snapshot textual.
+
+El maestro formal de Transportistas queda reservado para el módulo específico posterior. Esto permite preservar el dato histórico del remito sin adelantar la entidad `Carrier`.
+
+### Responsable y fecha
+
+Al confirmar una entrega se registra:
+
+- fecha real de entrega;
+- responsable;
+- transportista;
+- Operación;
+- remito asociado.
+
+Estos datos quedan vinculados al evento `Delivery`.
+
+### PDF
+
+Los remitos pueden imprimirse o exportarse como PDF.
+
+El documento incluye información como:
+
+- empresa;
+- número de remito;
+- Operación;
+- cliente;
+- destino;
+- transportista;
+- fecha;
+- productos;
+- cantidades remitidas;
+- cantidades efectivamente entregadas;
+- observaciones;
+- responsable de entrega;
+- espacio de entrega/recepción.
+
+### Integridad con Operaciones
+
+Una Operación no puede cancelarse directamente cuando posee remitos activos o entregados.
+
+```text
+Operation
++
+DeliveryNote ISSUED / DELIVERED
+→ CANCEL bloqueado
+```
+
+Tampoco puede completarse mientras exista un remito `ISSUED` todavía pendiente de entrega o anulación.
+
+Estas reglas evitan documentos logísticos huérfanos o inconsistentes con el lifecycle operativo.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/delivery-notes
+```
+
+Desde allí pueden:
+
+- generarse remitos;
+- consultar su numeración;
+- registrar cantidades;
+- confirmar entregas;
+- registrar responsable;
+- registrar transportista;
+- anular con motivo;
+- imprimir/exportar PDF;
+- consultar entregas parciales.
+
+### Migración y validación
+
+La implementación incorpora la migración:
+
+```text
+20261028220000_add_delivery_notes
+```
+
+y fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run delivery-notes:check
+npm run build
+```
+
+El smoke test valida, entre otros casos:
+
+```text
+WAREHOUSE = 10
+
+Entrega confirmada = 6
+
+Resultado:
+WAREHOUSE = 4
+DELIVERED = 6
+```
+
+También valida estructura, estados, reglas de cantidad y que una entrega no pueda registrar más unidades que las incluidas en su remito.
 
 ---
 

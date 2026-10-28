@@ -130,6 +130,13 @@ enum LogisticsStatus {
   PREPARED
 }
 
+enum DeliveryNoteStatus {
+  DRAFT
+  ISSUED
+  DELIVERED
+  VOIDED
+}
+
 enum OperationType {
   EVENT
   SALE
@@ -219,6 +226,8 @@ model Company {
   subrentals           Subrental[]
   priceLists           PriceList[]
   logisticsPreparationItems LogisticsPreparationItem[]
+  deliveryNotes             DeliveryNote[]
+  deliveries               Delivery[]
 
 }
 
@@ -506,6 +515,7 @@ model CatalogItem {
   subrentals           Subrental[]
   priceListItems       PriceListItem[]
   logisticsPreparationItems LogisticsPreparationItem[]
+  deliveryNoteItems         DeliveryNoteItem[]
 
   @@unique([companyId, sku])
   @@index([companyId])
@@ -936,6 +946,8 @@ model Operation {
   returnableInventoryMovements ReturnableInventoryMovement[]
   subrentals                    Subrental[]
   logisticsPreparationItems     LogisticsPreparationItem[]
+  deliveryNotes                 DeliveryNote[]
+  deliveries                   Delivery[]
 
   @@index([companyId])
   @@index([quoteId])
@@ -1028,6 +1040,82 @@ model OperationItem {
   @@index([position])
 }
 
+
+model DeliveryNote {
+  id             String             @id @default(cuid())
+  companyId      String
+  operationId    String
+  sequenceNumber Int
+  number         String
+  status         DeliveryNoteStatus @default(ISSUED)
+
+  carrierName String?
+  notes       String?
+  issuedAt    DateTime           @default(now())
+  voidedAt    DateTime?
+  voidReason  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  items     DeliveryNoteItem[]
+  delivery  Delivery?
+
+  @@unique([companyId, sequenceNumber])
+  @@unique([companyId, number])
+  @@index([companyId])
+  @@index([operationId])
+  @@index([status])
+  @@index([issuedAt])
+}
+
+model DeliveryNoteItem {
+  id             String  @id @default(cuid())
+  deliveryNoteId String
+  catalogItemId  String?
+
+  nameSnapshot            String
+  unitSnapshot            String?
+  operationalTypeSnapshot CatalogOperationalType?
+
+  quantity                  Decimal @db.Decimal(14, 3)
+  deliveredQuantity         Decimal @default(0) @db.Decimal(14, 3)
+  ownedDeliveredQuantity    Decimal @default(0) @db.Decimal(14, 3)
+  externalDeliveredQuantity Decimal @default(0) @db.Decimal(14, 3)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  deliveryNote DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Cascade)
+  catalogItem  CatalogItem? @relation(fields: [catalogItemId], references: [id], onDelete: SetNull)
+
+  @@index([deliveryNoteId])
+  @@index([catalogItemId])
+}
+
+model Delivery {
+  id             String @id @default(cuid())
+  companyId      String
+  operationId    String
+  deliveryNoteId String @unique
+
+  deliveredAt     DateTime @default(now())
+  responsibleName String
+  carrierName     String?
+  notes           String?
+
+  createdAt DateTime @default(now())
+
+  company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  operation    Operation    @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  deliveryNote DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Restrict)
+
+  @@index([companyId])
+  @@index([operationId])
+  @@index([deliveredAt])
+}
 
 model LogisticsPreparationItem {
   id            String @id @default(cuid())
