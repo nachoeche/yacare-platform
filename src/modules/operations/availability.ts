@@ -1,3 +1,5 @@
+import { Prisma } from "@/generated/prisma/client";
+
 import {
   prisma,
 } from "@/lib/prisma";
@@ -9,6 +11,7 @@ import {
 export type ProductAvailabilityState =
   | "AVAILABLE"
   | "SHORTAGE"
+  | "SCHEDULE_REQUIRED"
   | "NOT_TRACKED"
   | "SOURCE_MISSING";
 
@@ -46,6 +49,28 @@ export type ProductAvailability = {
   available:
     | number
     | null;
+
+  warehouseStock?:
+    | number
+    | null;
+
+  allocatedToOperation?:
+    | number
+    | null;
+
+  outside?:
+    | number
+    | null;
+
+  pendingInspection?:
+    | number
+    | null;
+
+  outOfService?:
+    | number
+    | null;
+
+  subrentalAvailable?: number;
 
   missing:
     | number
@@ -104,6 +129,9 @@ export type OperationAvailabilitySummary = {
 
   hasShortages: boolean;
 
+  requiresProductSchedule:
+    boolean;
+
   requiresResourceSchedule:
     boolean;
 
@@ -113,10 +141,13 @@ export type OperationAvailabilitySummary = {
 
 export async function calculateOperationAvailability(
   companyId: string,
-  operationId: string
+  operationId: string,
+  tx?: Prisma.TransactionClient
 ): Promise<OperationAvailabilitySummary> {
+  const db = tx ?? prisma;
+
   const operation =
-    await prisma.operation.findFirst({
+    await db.operation.findFirst({
       where: {
         id:
           operationId,
@@ -140,7 +171,8 @@ export async function calculateOperationAvailability(
   const requirements =
     await calculateOperationRequirements(
       companyId,
-      operationId
+      operationId,
+      tx
     );
 
   const productIds =
@@ -188,7 +220,7 @@ export async function calculateOperationAvailability(
     await Promise.all([
       productIds.length >
       0
-        ? prisma.catalogItem.findMany({
+        ? db.catalogItem.findMany({
             where: {
               companyId,
 
@@ -208,7 +240,7 @@ export async function calculateOperationAvailability(
 
       productIds.length >
       0
-        ? prisma.stockMovement.findMany({
+        ? db.stockMovement.findMany({
             where: {
               companyId,
 
@@ -235,7 +267,7 @@ export async function calculateOperationAvailability(
 
       productIds.length >
       0
-        ? prisma.productReservation.findMany({
+        ? db.productReservation.findMany({
             where: {
               companyId,
 
@@ -254,10 +286,19 @@ export async function calculateOperationAvailability(
             },
 
             select: {
+              operationId:
+                true,
+
               catalogItemId:
                 true,
 
               quantity:
+                true,
+
+              startsAt:
+                true,
+
+              endsAt:
                 true,
             },
           })
@@ -266,14 +307,14 @@ export async function calculateOperationAvailability(
           ),
 
       productIds.length > 0
-        ? prisma.returnableInventoryBalance.findMany({
+        ? db.returnableInventoryBalance.findMany({
             where: {
               companyId,
               catalogItemId: { in: productIds },
-              state: { in: ["WAREHOUSE", "PREPARED", "DELIVERED"] },
             },
             select: {
               catalogItemId: true,
+              state: true,
               quantity: true,
             },
           })
@@ -281,7 +322,7 @@ export async function calculateOperationAvailability(
 
       resourceIds.length >
       0
-        ? prisma.resource.findMany({
+        ? db.resource.findMany({
             where: {
               companyId,
 
@@ -307,7 +348,7 @@ export async function calculateOperationAvailability(
 
       resourceIds.length >
       0
-        ? prisma.resourceReservation.findMany({
+        ? db.resourceReservation.findMany({
             where: {
               companyId,
 
@@ -350,6 +391,42 @@ export async function calculateOperationAvailability(
             []
           ),
     ]);
+
+  const returnableReservationOperationIds =
+    Array.from(
+      new Set(
+        productReservations.map(
+          (reservation) =>
+            reservation.operationId
+        )
+      )
+    );
+
+  if (
+    operationId &&
+    !returnableReservationOperationIds.includes(operationId)
+  ) {
+    returnableReservationOperationIds.push(operationId);
+  }
+
+  const returnableMovements =
+    productIds.length > 0 &&
+    returnableReservationOperationIds.length > 0
+      ? await db.returnableInventoryMovement.findMany({
+          where: {
+            companyId,
+            catalogItemId: { in: productIds },
+            operationId: { in: returnableReservationOperationIds },
+          },
+          select: {
+            operationId: true,
+            catalogItemId: true,
+            quantity: true,
+            fromState: true,
+            toState: true,
+          },
+        })
+      : [];
 
   const catalogItemMap =
     new Map(
@@ -397,38 +474,75 @@ export async function calculateOperationAvailability(
     );
   }
 
-  const returnableServiceableMap =
-    new Map<string, number>();
+  const returnableStateMap =
+    new Map<
+      string,
+      Record<string, number>
+    >();
 
   for (const balance of returnableBalances) {
-    const current = returnableServiceableMap.get(balance.catalogItemId) ?? 0;
-    returnableServiceableMap.set(
+    const states =
+      returnableStateMap.get(
+        balance.catalogItemId
+      ) ?? {};
+
+    states[balance.state] =
+      Number(balance.quantity);
+
+    returnableStateMap.set(
       balance.catalogItemId,
-      current + Number(balance.quantity)
+      states
     );
   }
 
-  const productReservedMap =
+  const returnableOperationStateMap =
     new Map<
       string,
-      number
+      Record<string, number>
     >();
 
-  for (
-    const reservation
-    of productReservations
-  ) {
+  for (const movement of returnableMovements) {
+    if (!movement.operationId) {
+      continue;
+    }
+
+    const key =
+      `${movement.operationId}:${movement.catalogItemId}`;
+
+    const states =
+      returnableOperationStateMap.get(key) ?? {};
+
+    const quantity =
+      Number(movement.quantity);
+
+    if (movement.fromState) {
+      states[movement.fromState] =
+        (states[movement.fromState] ?? 0) - quantity;
+    }
+
+    if (movement.toState) {
+      states[movement.toState] =
+        (states[movement.toState] ?? 0) + quantity;
+    }
+
+    returnableOperationStateMap.set(
+      key,
+      states
+    );
+  }
+
+  const consumableReservedMap =
+    new Map<string, number>();
+
+  for (const reservation of productReservations) {
     const current =
-      productReservedMap.get(
+      consumableReservedMap.get(
         reservation.catalogItemId
       ) ?? 0;
 
-    productReservedMap.set(
+    consumableReservedMap.set(
       reservation.catalogItemId,
-      current +
-        Number(
-          reservation.quantity
-        )
+      current + Number(reservation.quantity)
     );
   }
 
@@ -616,57 +730,168 @@ export async function calculateOperationAvailability(
               catalogItemId
             ) ?? 0;
 
+          if (
+            requirement.operationalTypeSnapshot ===
+              "RETURNABLE"
+          ) {
+            if (!hasSchedule) {
+              return {
+                type: "PRODUCT",
+                sourceCatalogItemId: catalogItemId,
+                name: requirement.name,
+                unit: requirement.unit,
+                required: requirement.quantity,
+                trackStock: true,
+                physicalStock,
+                reserved: null,
+                available: null,
+                missing: null,
+                state: "SCHEDULE_REQUIRED",
+              };
+            }
+
+            const states =
+              returnableStateMap.get(catalogItemId) ?? {};
+
+            const warehouseStock =
+              states.WAREHOUSE ?? 0;
+
+            const outside =
+              states.DELIVERED ?? 0;
+
+            const pendingInspection =
+              states.RETURNED ?? 0;
+
+            const outOfService =
+              (states.DAMAGED ?? 0) +
+              (states.IN_REPAIR ?? 0) +
+              (states.LOST ?? 0);
+
+            const ownStates =
+              returnableOperationStateMap.get(
+                `${operationId}:${catalogItemId}`
+              ) ?? {};
+
+            const allocatedToOperation =
+              Math.max(
+                (ownStates.PREPARED ?? 0) +
+                  (ownStates.DELIVERED ?? 0),
+                0
+              );
+
+            let reserved = 0;
+
+            for (const reservation of productReservations) {
+              if (
+                reservation.catalogItemId !== catalogItemId
+              ) {
+                continue;
+              }
+
+              const overlaps =
+                !reservation.startsAt ||
+                !reservation.endsAt ||
+                datesOverlap(
+                  reservation.startsAt,
+                  reservation.endsAt,
+                  operation.startsAt!,
+                  operation.endsAt!
+                );
+
+              if (!overlaps) {
+                continue;
+              }
+
+              const reservationStates =
+                returnableOperationStateMap.get(
+                  `${reservation.operationId}:${catalogItemId}`
+                ) ?? {};
+
+              const physicallyAllocated =
+                Math.max(
+                  (reservationStates.PREPARED ?? 0) +
+                    (reservationStates.DELIVERED ?? 0),
+                  0
+                );
+
+              reserved += Math.max(
+                Number(reservation.quantity) -
+                  physicallyAllocated,
+                0
+              );
+            }
+
+            // Module 09 (Subrentals) will provide this external supply.
+            // Keeping the term explicit here prevents a second availability engine.
+            const subrentalAvailable = 0;
+
+            const available =
+              Math.max(
+                warehouseStock +
+                  allocatedToOperation +
+                  subrentalAvailable -
+                  reserved,
+                0
+              );
+
+            const missing =
+              Math.max(
+                requirement.quantity - available,
+                0
+              );
+
+            return {
+              type: "PRODUCT",
+              sourceCatalogItemId: catalogItemId,
+              name: requirement.name,
+              unit: requirement.unit,
+              required: requirement.quantity,
+              trackStock: true,
+              physicalStock,
+              reserved,
+              available,
+              warehouseStock,
+              allocatedToOperation,
+              outside,
+              pendingInspection,
+              outOfService,
+              subrentalAvailable,
+              missing,
+              state:
+                missing > 0
+                  ? "SHORTAGE"
+                  : "AVAILABLE",
+            };
+          }
+
           const reserved =
-            productReservedMap.get(
+            consumableReservedMap.get(
               catalogItemId
             ) ?? 0;
 
-          const serviceableStock =
-            requirement.operationalTypeSnapshot === "RETURNABLE"
-              ? returnableServiceableMap.get(catalogItemId) ?? 0
-              : physicalStock;
-
           const available =
             Math.max(
-              serviceableStock -
-                reserved,
+              physicalStock - reserved,
               0
             );
 
           const missing =
             Math.max(
-              requirement.quantity -
-                available,
+              requirement.quantity - available,
               0
             );
 
           return {
-            type:
-              "PRODUCT",
-
-            sourceCatalogItemId:
-              catalogItemId,
-
-            name:
-              requirement.name,
-
-            unit:
-              requirement.unit,
-
-            required:
-              requirement.quantity,
-
-            trackStock:
-              true,
-
+            type: "PRODUCT",
+            sourceCatalogItemId: catalogItemId,
+            name: requirement.name,
+            unit: requirement.unit,
+            required: requirement.quantity,
+            trackStock: true,
             physicalStock,
-
             reserved,
-
             available,
-
             missing,
-
             state:
               missing > 0
                 ? "SHORTAGE"
@@ -876,6 +1101,13 @@ export async function calculateOperationAvailability(
         (item) =>
           item.state ===
           "SHORTAGE"
+      ),
+
+    requiresProductSchedule:
+      products.some(
+        (item) =>
+          item.state ===
+          "SCHEDULE_REQUIRED"
       ),
 
     requiresResourceSchedule:

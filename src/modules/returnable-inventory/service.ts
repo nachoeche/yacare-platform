@@ -867,7 +867,7 @@ export async function getReturnableInventoryItem(
     }),
     db.productReservation.findMany({
       where: { companyId, catalogItemId, status: "RESERVED" },
-      select: { quantity: true },
+      select: { operationId: true, quantity: true },
     }),
     db.returnableInventoryMovement.findMany({
       where: { companyId, catalogItemId },
@@ -889,9 +889,56 @@ export async function getReturnableInventoryItem(
   const states = cloneZeroStateQuantities();
   for (const balance of balances) states[balance.state] = toNumber(balance.quantity);
 
-  const reserved = reservations.reduce((sum, r) => sum + toNumber(r.quantity), 0);
-  const serviceable = states.WAREHOUSE + states.PREPARED + states.DELIVERED;
-  const available = serviceable - reserved;
+  const reservationOperationIds =
+    Array.from(new Set(reservations.map((reservation) => reservation.operationId)));
+
+  const allocationMovements =
+    reservationOperationIds.length > 0
+      ? await db.returnableInventoryMovement.findMany({
+          where: {
+            companyId,
+            catalogItemId,
+            operationId: { in: reservationOperationIds },
+          },
+          select: {
+            operationId: true,
+            quantity: true,
+            fromState: true,
+            toState: true,
+          },
+        })
+      : [];
+
+  const operationStates =
+    new Map<string, Record<ReturnableState, number>>();
+
+  for (const movement of allocationMovements) {
+    if (!movement.operationId) continue;
+
+    const current =
+      operationStates.get(movement.operationId) ?? cloneZeroStateQuantities();
+    const quantity = toNumber(movement.quantity);
+
+    if (movement.fromState) current[movement.fromState] -= quantity;
+    if (movement.toState) current[movement.toState] += quantity;
+
+    operationStates.set(movement.operationId, current);
+  }
+
+  const reserved = reservations.reduce((sum, reservation) => {
+    const allocated = operationStates.get(reservation.operationId);
+    const physicallyAllocated = allocated
+      ? Math.max(allocated.PREPARED + allocated.DELIVERED, 0)
+      : 0;
+
+    return (
+      sum +
+      Math.max(toNumber(reservation.quantity) - physicallyAllocated, 0)
+    );
+  }, 0);
+
+  const serviceable = states.WAREHOUSE;
+  const available = Math.max(serviceable - reserved, 0);
 
   return {
     item,

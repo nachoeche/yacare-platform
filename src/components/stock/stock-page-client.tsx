@@ -188,9 +188,7 @@ export function StockPageClient({
 
         const next = { ...item, ...patch };
         const serviceableStock = next.returnableStates
-          ? next.returnableStates.warehouse +
-            next.returnableStates.prepared +
-            next.returnableStates.delivered
+          ? next.returnableStates.warehouse
           : next.physicalStock;
         const available = serviceableStock - next.reserved;
         const status = calculateStatus(available, next.minStock);

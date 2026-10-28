@@ -502,15 +502,17 @@ export async function confirmOperation(
       "Sólo se pueden confirmar operaciones en estado borrador."
     );
   }
-  const reservationPlan =
-    await buildOperationReservationPlan(
-      companyId,
-      operationId
-    );
   const confirmedAt =
     new Date();
   return prisma.$transaction(
     async (tx) => {
+      const reservationPlan =
+        await buildOperationReservationPlan(
+          companyId,
+          operationId,
+          tx
+        );
+
       const reservations =
         await applyOperationReservationPlan(
           tx,

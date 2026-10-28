@@ -11,6 +11,10 @@ import {
 } from "./calculations";
 
 import {
+  calculateOperationAvailability,
+} from "./availability";
+
+import {
   hasOpenReturnableDispatch,
   hasOutstandingReturnablePhysicalFlow,
 } from "@/modules/returnable-inventory/service";
@@ -19,6 +23,8 @@ export type ProductReservationPlanItem = {
   catalogItemId: string;
   quantity: number;
   operationalType: "CONSUMABLE" | "RETURNABLE";
+  startsAt: Date | null;
+  endsAt: Date | null;
 };
 
 export type ResourceReservationPlanItem = {
@@ -192,16 +198,41 @@ export async function buildOperationReservationPlan(
           }
         )
         .map(
-          (requirement) => ({
-            catalogItemId:
-              requirement.sourceCatalogItemId as string,
+          (requirement) => {
+            const operationalType =
+              requirement.operationalTypeSnapshot as
+                | "CONSUMABLE"
+                | "RETURNABLE";
 
-            quantity:
-              requirement.quantity,
+            if (
+              operationalType === "RETURNABLE" &&
+              (!operation.startsAt || !operation.endsAt)
+            ) {
+              throw new Error(
+                "La operación debe tener fecha y hora de inicio y fin para reservar productos retornables."
+              );
+            }
 
-            operationalType:
-              requirement.operationalTypeSnapshot as "CONSUMABLE" | "RETURNABLE",
-          })
+            return {
+              catalogItemId:
+                requirement.sourceCatalogItemId as string,
+
+              quantity:
+                requirement.quantity,
+
+              operationalType,
+
+              startsAt:
+                operationalType === "RETURNABLE"
+                  ? operation.startsAt
+                  : null,
+
+              endsAt:
+                operationalType === "RETURNABLE"
+                  ? operation.endsAt
+                  : null,
+            };
+          }
         );
 
   /*
@@ -375,6 +406,9 @@ export async function applyOperationReservationPlan(
   tx: Prisma.TransactionClient,
   plan: OperationReservationPlan
 ): Promise<OperationReservationSyncResult> {
+  await lockReservationCapacity(tx, plan);
+  await assertReservationCapacity(tx, plan);
+
   const desiredProductIds =
     plan.products.map(
       (item) =>
@@ -443,9 +477,8 @@ export async function applyOperationReservationPlan(
   /*
    * Productos.
    *
-   * La cantidad reservada representa la necesidad
-   * completa de la operación, incluso si hoy existe
-   * un faltante físico.
+   * La capacidad ya fue validada dentro de la misma
+   * transacción y bajo locks PostgreSQL por ítem.
    */
   for (
     const item
@@ -491,6 +524,12 @@ export async function applyOperationReservationPlan(
             new Prisma.Decimal(
               item.quantity
             ),
+
+          startsAt:
+            item.startsAt,
+
+          endsAt:
+            item.endsAt,
         },
       });
 
@@ -512,6 +551,12 @@ export async function applyOperationReservationPlan(
           new Prisma.Decimal(
             item.quantity
           ),
+
+        startsAt:
+          item.startsAt,
+
+        endsAt:
+          item.endsAt,
 
         status:
           "RESERVED",
@@ -624,6 +669,90 @@ export async function applyOperationReservationPlan(
   };
 }
 
+async function lockReservationCapacity(
+  tx: Prisma.TransactionClient,
+  plan: OperationReservationPlan
+) {
+  const keys = [
+    ...plan.products.map(
+      (item) =>
+        `product:${plan.companyId}:${item.catalogItemId}`
+    ),
+    ...plan.resources.map(
+      (item) =>
+        `resource:${plan.companyId}:${item.resourceId}`
+    ),
+  ].sort();
+
+  for (const key of Array.from(new Set(keys))) {
+    await tx.$queryRaw`
+      SELECT pg_advisory_xact_lock(
+        hashtextextended(${key}, 0)
+      )
+    `;
+  }
+}
+
+async function assertReservationCapacity(
+  tx: Prisma.TransactionClient,
+  plan: OperationReservationPlan
+) {
+  const availability =
+    await calculateOperationAvailability(
+      plan.companyId,
+      plan.operationId,
+      tx
+    );
+
+  if (availability.requiresProductSchedule) {
+    throw new Error(
+      "La operación debe tener fecha y hora de inicio y fin para reservar productos retornables."
+    );
+  }
+
+  if (availability.requiresResourceSchedule) {
+    throw new Error(
+      "La operación debe tener fecha y hora de inicio y fin para reservar recursos."
+    );
+  }
+
+  if (availability.hasMissingSources) {
+    throw new Error(
+      "Hay elementos sin referencia válida al catálogo o al maestro de recursos."
+    );
+  }
+
+  const productShortages =
+    availability.products.filter(
+      (item) => item.state === "SHORTAGE"
+    );
+
+  const resourceShortages =
+    availability.resources.filter(
+      (item) => item.state === "SHORTAGE"
+    );
+
+  if (
+    productShortages.length > 0 ||
+    resourceShortages.length > 0
+  ) {
+    const details = [
+      ...productShortages.map(
+        (item) =>
+          `${item.name}: faltan ${item.missing ?? 0}`
+      ),
+      ...resourceShortages.map(
+        (item) =>
+          `${item.name}: faltan ${item.missing ?? 0}`
+      ),
+    ].join(", ");
+
+    throw new Error(
+      `No hay disponibilidad suficiente para confirmar la operación. ${details}`
+    );
+  }
+}
+
 /**
  * Sincroniza las reservas de una operación.
  *
@@ -641,18 +770,20 @@ export async function syncOperationReservations(
   companyId: string,
   operationId: string
 ): Promise<OperationReservationSyncResult> {
-  const plan =
-    await buildOperationReservationPlan(
-      companyId,
-      operationId
-    );
-
   return prisma.$transaction(
-    async (tx) =>
-      applyOperationReservationPlan(
+    async (tx) => {
+      const plan =
+        await buildOperationReservationPlan(
+          companyId,
+          operationId,
+          tx
+        );
+
+      return applyOperationReservationPlan(
         tx,
         plan
-      )
+      );
+    }
   );
 }
 

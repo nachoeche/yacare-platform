@@ -294,6 +294,7 @@ type ProductAvailability = {
   state:
     | "AVAILABLE"
     | "SHORTAGE"
+    | "SCHEDULE_REQUIRED"
     | "NOT_TRACKED"
     | "SOURCE_MISSING";
 };
@@ -337,6 +338,7 @@ type OperationAvailability = {
   resources:
     ResourceAvailability[];
   hasShortages: boolean;
+  requiresProductSchedule: boolean;
   requiresResourceSchedule: boolean;
   hasMissingSources: boolean;
 };
@@ -2205,7 +2207,9 @@ function ConfirmOperationDialog({
 }) {
   const confirmationBlocked =
     Boolean(
-      availability?.requiresResourceSchedule ||
+      availability?.hasShortages ||
+        availability?.requiresProductSchedule ||
+        availability?.requiresResourceSchedule ||
         availability?.hasMissingSources
     );
 
@@ -2226,8 +2230,8 @@ function ConfirmOperationDialog({
           </p>
 
           <p className="mt-2 text-xs text-slate-500">
-            Los faltantes no impiden confirmar la operación:
-            quedarán visibles como necesidades pendientes de resolver.
+            La confirmación reserva capacidad real. Si existe un faltante,
+            primero debe resolverse el stock, el horario o el subalquiler correspondiente.
           </p>
         </div>
 
@@ -2281,9 +2285,15 @@ function ConfirmOperationDialog({
             {availability.hasShortages ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 Hay faltantes de productos o recursos.
-                Podés confirmar igualmente; esas cantidades
-                quedarán comprometidas y deberán resolverse antes
-                de ejecutar la operación.
+                La operación no puede confirmarse hasta resolver
+                la disponibilidad necesaria.
+              </div>
+            ) : null}
+
+            {availability.requiresProductSchedule ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                La operación utiliza productos retornables y necesita fecha y hora
+                de inicio y fin antes de poder confirmarse.
               </div>
             ) : null}
 
@@ -2332,9 +2342,7 @@ function ConfirmOperationDialog({
           >
             {pending
               ? "Confirmando..."
-              : availability?.hasShortages
-                ? "Confirmar con faltantes"
-                : "Confirmar operación"}
+              : "Confirmar operación"}
           </button>
         </div>
       </div>
@@ -2409,6 +2417,27 @@ function ProductAvailabilityRow({
         badge="Referencia faltante"
         badgeClass="bg-red-50 text-red-700"
       />
+    );
+  }
+
+  if (
+    item.state ===
+    "SCHEDULE_REQUIRED"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={item.name}
+        badge="Falta definir intervalo"
+        badgeClass="bg-red-50 text-red-700"
+      >
+        <AvailabilityMetrics
+          metrics={[
+            ["Necesario", item.required],
+            ["Físico", item.physicalStock],
+          ]}
+          unit={item.unit}
+        />
+      </AvailabilityBaseRow>
     );
   }
 
