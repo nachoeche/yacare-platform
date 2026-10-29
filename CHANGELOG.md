@@ -9,6 +9,41 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Cobros, señas y garantías
+
+- Se agregó el módulo `Payments and guarantees`.
+- Se incorporó la entidad `Payment` para representar ingresos comerciales.
+- Se incorporó la entidad `Guarantee` para representar valores recibidos en garantía.
+- Se mantuvo una separación estricta entre cobros comerciales y garantías.
+- Se incorporaron tipos de cobro `DEPOSIT`, `PARTIAL`, `FULL`, `FREIGHT` y `OTHER`.
+- Se incorporaron estados de cobro `REGISTERED` y `VOIDED`.
+- Los cobros registrados no se editan ni se eliminan físicamente.
+- La anulación requiere motivo y preserva historial.
+- Los cobros pueden relacionarse con `Client`, `Quote` y `Operation`.
+- Se agregaron snapshots históricos de cliente, Presupuesto y Operación.
+- Los cobros asociados a Presupuestos solo se permiten cuando el Quote se encuentra en `SENT` o `ACCEPTED`.
+- Mientras no exista el módulo formal de monedas, la moneda del cobro debe coincidir con la del Presupuesto asociado.
+- Se incorporaron estados de garantía `RECEIVED`, `REFUNDED`, `PARTIALLY_RETAINED` y `RETAINED`.
+- Las garantías registran importe original, importe retenido, moneda, fecha, medio, referencia y resolución.
+- Las garantías retenidas parcial o totalmente no se convierten automáticamente en ingresos comerciales.
+- Los totales comerciales excluyen garantías.
+- Se actualizó la eliminación segura de Clientes para bloquear borrado cuando existe historial de Payment o Guarantee.
+- Se incorporaron permisos RBAC `payments.read`, `payments.create`, `payments.void` y `guarantees.manage`.
+- Se reutilizó el evento de auditoría `PAYMENT_REGISTER`.
+- Se agregaron eventos de auditoría `PAYMENT_VOID` y `GUARANTEE_CHANGE`.
+- Se agregó la pantalla `/dashboard/payments`.
+- La interfaz separa las vistas `Cobros` y `Garantías`.
+- Se agregaron indicadores independientes para Cobros comerciales, Garantías en custodia y Garantías retenidas.
+- Los indicadores mantienen separación por moneda.
+- Se agregó la migración `20261029070000_add_payments_and_guarantees`.
+- Se agregó `npm run payments:check`.
+- Durante la validación se corrigió un detalle de tipado TypeScript en `src/modules/payments/service.ts`.
+- El smoke test valida Payment, Guarantee, estados, RBAC, relaciones comerciales, retención parcial y separación entre ingresos y garantías.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, `npm run payments:check` y `npm run build`.
+- El módulo queda preparado para integrarse posteriormente con Facturación administrativa y Cuenta corriente sin rediseñar Payment ni Guarantee.
+
+
+
 ### Cuentas por pagar
 
 - Se agregó el módulo `Accounts payable`.

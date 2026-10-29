@@ -93,6 +93,8 @@ export async function deleteClient(
         select: {
           quotes: true,
           operations: true,
+          payments: true,
+          guarantees: true,
         },
       },
     },
@@ -102,9 +104,9 @@ export async function deleteClient(
     throw new Error("Cliente no encontrado.");
   }
 
-  if (client._count.quotes > 0 || client._count.operations > 0) {
+  if (client._count.quotes > 0 || client._count.operations > 0 || client._count.payments > 0 || client._count.guarantees > 0) {
     throw new Error(
-      "No se puede eliminar este cliente porque ya fue utilizado en presupuestos u operaciones. Podés desactivarlo para conservar el historial."
+      "No se puede eliminar este cliente porque ya posee historial comercial, operativo o financiero. Podés desactivarlo para conservar la trazabilidad."
     );
   }
 

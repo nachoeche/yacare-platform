@@ -125,6 +125,26 @@ enum ExpenseStatus {
   CANCELLED
 }
 
+enum PaymentType {
+  DEPOSIT
+  PARTIAL
+  FULL
+  FREIGHT
+  OTHER
+}
+
+enum PaymentStatus {
+  REGISTERED
+  VOIDED
+}
+
+enum GuaranteeStatus {
+  RECEIVED
+  REFUNDED
+  PARTIALLY_RETAINED
+  RETAINED
+}
+
 enum RecurringExpenseFrequency {
   WEEKLY
   MONTHLY
@@ -329,6 +349,8 @@ model Company {
   expenses                 Expense[]
   recurringExpenses        RecurringExpense[]
   expensePayments          ExpensePayment[]
+  payments                 Payment[]
+  guarantees               Guarantee[]
 
 }
 
@@ -711,6 +733,8 @@ model Client {
   company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   quotes     Quote[]
   operations Operation[]
+  payments   Payment[]
+  guarantees Guarantee[]
 
   @@index([companyId])
   @@index([name])
@@ -1182,6 +1206,80 @@ model ExpensePayment {
   @@index([expenseId])
 }
 
+model Payment {
+  id          String @id @default(cuid())
+  companyId   String
+  clientId    String
+  quoteId     String?
+  operationId String?
+
+  type        PaymentType
+  status      PaymentStatus @default(REGISTERED)
+  amount      Decimal @db.Decimal(14, 2)
+  currency    String @default("ARS")
+  receivedAt  DateTime @default(now())
+  method      String?
+  reference   String?
+  notes       String?
+
+  clientNameSnapshot    String
+  quoteTitleSnapshot    String?
+  operationNameSnapshot String?
+
+  voidedAt    DateTime?
+  voidReason  String?
+  createdAt   DateTime @default(now())
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  quote     Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, receivedAt])
+  @@index([companyId, status])
+  @@index([clientId])
+  @@index([quoteId])
+  @@index([operationId])
+  @@index([type])
+}
+
+model Guarantee {
+  id          String @id @default(cuid())
+  companyId   String
+  clientId    String
+  quoteId     String?
+  operationId String?
+
+  status         GuaranteeStatus @default(RECEIVED)
+  amount         Decimal @db.Decimal(14, 2)
+  retainedAmount Decimal @default(0) @db.Decimal(14, 2)
+  currency       String @default("ARS")
+  receivedAt     DateTime @default(now())
+  method         String?
+  reference      String?
+  notes          String?
+
+  clientNameSnapshot    String
+  quoteTitleSnapshot    String?
+  operationNameSnapshot String?
+
+  resolvedAt      DateTime?
+  resolutionNotes String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  quote     Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, status])
+  @@index([companyId, receivedAt])
+  @@index([clientId])
+  @@index([quoteId])
+  @@index([operationId])
+}
+
 model Pack {
   id        String @id @default(cuid())
   companyId String
@@ -1353,6 +1451,8 @@ model Quote {
   items      QuoteItem[]
   operations Operation[]
   versions   QuoteVersion[]
+  payments   Payment[]
+  guarantees Guarantee[]
 
   @@index([companyId])
   @@index([clientId])
@@ -1518,6 +1618,8 @@ model Operation {
   returnRecords                ReturnRecord[]
   expenses                     Expense[]
   recurringExpenses            RecurringExpense[]
+  payments                     Payment[]
+  guarantees                   Guarantee[]
 
   @@index([companyId])
   @@index([quoteId])

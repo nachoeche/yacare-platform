@@ -33,6 +33,8 @@ Gastos
 ↓
 Cuentas por pagar
 ↓
+Cobros / garantías
+↓
 Packs
 ↓
 Presupuestos
@@ -5184,6 +5186,453 @@ El smoke test valida:
 - y que no exista accidentalmente una tabla `AccountsPayable`.
 
 Con este módulo, Yacaré puede administrar obligaciones con proveedores utilizando una única fuente financiera de verdad y sin duplicar los pagos registrados.
+
+---
+
+## Cobros, señas y garantías
+
+### Payments and guarantees
+
+Yacaré incorpora gestión separada y auditable para cobros comerciales y garantías.
+
+La separación conceptual es:
+
+```text
+Payment
+→ ingreso comercial
+
+Guarantee
+→ valor recibido en garantía
+→ no forma parte de ingresos comerciales
+```
+
+Esta distinción evita mezclar dinero cobrado por ventas con importes recibidos en custodia.
+
+### Cobros comerciales
+
+Se incorpora:
+
+```text
+Payment
+```
+
+Los cobros pueden clasificarse como:
+
+```text
+DEPOSIT
+PARTIAL
+FULL
+FREIGHT
+OTHER
+```
+
+Visualmente:
+
+```text
+Seña
+Pago parcial
+Pago total
+Flete
+Otro
+```
+
+Cada cobro puede registrar:
+
+- cliente;
+- Presupuesto opcional;
+- Operación opcional;
+- tipo;
+- importe;
+- moneda;
+- fecha;
+- medio;
+- referencia;
+- notas;
+- snapshots históricos de cliente, Presupuesto y Operación.
+
+### Estados de cobro
+
+Los cobros utilizan:
+
+```text
+REGISTERED
+VOIDED
+```
+
+Un cobro registrado no se edita ni se elimina físicamente.
+
+Si debe corregirse:
+
+```text
+REGISTERED
+→ VOIDED
+```
+
+La anulación requiere motivo y conserva el historial.
+
+### Integración con Presupuestos
+
+Cuando un cobro se vincula a un `Quote`, el Presupuesto debe encontrarse en:
+
+```text
+SENT
+o
+ACCEPTED
+```
+
+No se permiten cobros sobre:
+
+```text
+DRAFT
+REJECTED
+CANCELLED
+```
+
+Mientras no exista todavía el módulo formal de monedas y tipos de cambio, la moneda del cobro debe coincidir con la moneda del Presupuesto relacionado.
+
+### Integración con Operaciones
+
+Un cobro puede asociarse opcionalmente a:
+
+```text
+Operation
+```
+
+Esto permite vincular el ingreso comercial con la ejecución real y prepara la información para los módulos posteriores de Cuenta corriente y Rentabilidad.
+
+### Snapshots históricos
+
+Payment conserva referencias textuales como:
+
+```text
+clientNameSnapshot
+quoteTitleSnapshot
+operationNameSnapshot
+```
+
+De esta forma, cambios futuros en maestros o relaciones no eliminan el significado histórico del cobro.
+
+### Garantías
+
+Se incorpora:
+
+```text
+Guarantee
+```
+
+Las garantías utilizan estados:
+
+```text
+RECEIVED
+REFUNDED
+PARTIALLY_RETAINED
+RETAINED
+```
+
+Visualmente:
+
+```text
+Recibida
+Reintegrada
+Retenida parcialmente
+Retenida
+```
+
+Cada garantía conserva información como:
+
+- cliente;
+- Presupuesto opcional;
+- Operación opcional;
+- importe original;
+- importe retenido;
+- moneda;
+- fecha de recepción;
+- medio;
+- referencia;
+- notas;
+- fecha de resolución;
+- notas de resolución;
+- snapshots históricos.
+
+### Garantía recibida
+
+El estado inicial es:
+
+```text
+RECEIVED
+```
+
+La garantía representa un valor en custodia.
+
+No incrementa ingresos comerciales.
+
+### Reintegro
+
+Una garantía puede resolverse como:
+
+```text
+REFUNDED
+```
+
+El importe original queda preservado como historia, pero el valor deja de estar en custodia.
+
+### Retención parcial
+
+Ejemplo:
+
+```text
+Garantía original: 100.000
+Retenido:            30.000
+Reintegrado:          70.000
+
+Estado:
+PARTIALLY_RETAINED
+```
+
+El sistema conserva:
+
+```text
+amount = 100.000
+retainedAmount = 30.000
+```
+
+sin transformar esos 30.000 en un `Payment`.
+
+### Retención total
+
+Una garantía también puede resolverse como:
+
+```text
+RETAINED
+```
+
+En ese caso:
+
+```text
+retainedAmount = amount
+```
+
+Aun así, la garantía continúa siendo una entidad diferente de los ingresos comerciales.
+
+### Separación financiera
+
+La regla fundamental es:
+
+```text
+Payment
+≠
+Guarantee
+```
+
+Ejemplo:
+
+```text
+Payment:   25.000
+Guarantee: 100.000
+```
+
+El ingreso comercial es:
+
+```text
+25.000
+```
+
+y no:
+
+```text
+125.000
+```
+
+Las garantías retenidas tampoco se convierten automáticamente en cobros comerciales.
+
+Cualquier impacto posterior deberá representarse explícitamente por el módulo financiero correspondiente.
+
+### Eliminación segura de Clientes
+
+La eliminación de Clientes considera ahora también historial financiero.
+
+Un Cliente utilizado en:
+
+```text
+Payment
+o
+Guarantee
+```
+
+no puede eliminarse físicamente.
+
+Se prioriza conservación o desactivación para preservar trazabilidad.
+
+### RBAC
+
+Se incorporan permisos:
+
+```text
+payments.read
+payments.create
+payments.void
+guarantees.manage
+```
+
+La separación permite distinguir:
+
+```text
+payments.read
+→ consultar cobros y garantías
+
+payments.create
+→ registrar cobros
+
+payments.void
+→ anular cobros
+
+guarantees.manage
+→ registrar y resolver garantías
+```
+
+### Auditoría
+
+Se reutiliza el evento existente:
+
+```text
+PAYMENT_REGISTER
+```
+
+y se incorporan:
+
+```text
+PAYMENT_VOID
+GUARANTEE_CHANGE
+```
+
+La auditoría conserva acciones como:
+
+- registración de cobro;
+- tipo;
+- importe;
+- moneda;
+- cliente;
+- Presupuesto;
+- Operación;
+- anulación;
+- motivo de anulación;
+- recepción de garantía;
+- resolución;
+- importe retenido.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/payments
+```
+
+La pantalla se divide en:
+
+```text
+Cobros
+Garantías
+```
+
+y presenta indicadores separados para:
+
+```text
+Cobros comerciales
+Garantías en custodia
+Garantías retenidas
+```
+
+Los importes mantienen separación por moneda.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Payment
+Guarantee
+PaymentType
+PaymentStatus
+GuaranteeStatus
+```
+
+con relaciones hacia:
+
+```text
+Company
+Client
+Quote
+Operation
+```
+
+La migración es:
+
+```text
+20261029070000_add_payments_and_guarantees
+```
+
+### Integración futura
+
+El módulo queda preparado para integrarse posteriormente con:
+
+```text
+Invoice
+↓
+Payment
+```
+
+y con:
+
+```text
+AccountEntry
+```
+
+sin rediseñar las entidades actuales.
+
+La futura Cuenta corriente podrá representar movimientos como:
+
+```text
+INVOICE
+PAYMENT
+CREDIT
+DEBIT
+ADJUSTMENT
+GUARANTEE
+```
+
+manteniendo separadas las garantías de los ingresos comerciales.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run payments:check
+npm run build
+```
+
+Durante la validación se corrigió un detalle de tipado TypeScript en la validación de estados resolubles de Garantías.
+
+El smoke test valida:
+
+- tablas Payment y Guarantee;
+- permisos RBAC;
+- cliente;
+- Presupuesto;
+- Operación;
+- Seña;
+- garantía;
+- retención parcial;
+- importes;
+- estados;
+- separación entre ingreso comercial y garantía;
+- aislamiento multiempresa.
+
+Con este módulo, Yacaré incorpora el primer circuito formal de cobros comerciales y garantías sin mezclar custodia de valores con ingresos reales.
 
 ---
 

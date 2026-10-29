@@ -45,6 +45,11 @@ export const PERMISSIONS = {
 
   ACCOUNTS_PAYABLE_READ: "accounts_payable.read",
 
+  PAYMENTS_READ: "payments.read",
+  PAYMENTS_CREATE: "payments.create",
+  PAYMENTS_VOID: "payments.void",
+  GUARANTEES_MANAGE: "guarantees.manage",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -116,6 +121,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.EXPENSES_UPDATE, name: "Editar gastos", description: "Modificar, clasificar y anular gastos y recurrencias." },
   { key: PERMISSIONS.EXPENSES_PAY, name: "Registrar pagos de gastos", description: "Registrar pagos parciales o totales sobre gastos." },
   { key: PERMISSIONS.ACCOUNTS_PAYABLE_READ, name: "Ver cuentas por pagar", description: "Consultar obligaciones con proveedores, saldos y vencimientos." },
+  { key: PERMISSIONS.PAYMENTS_READ, name: "Ver cobros y garantías", description: "Consultar cobros comerciales y garantías." },
+  { key: PERMISSIONS.PAYMENTS_CREATE, name: "Registrar cobros", description: "Registrar señas, pagos parciales, pagos totales, fletes y otros cobros." },
+  { key: PERMISSIONS.PAYMENTS_VOID, name: "Anular cobros", description: "Anular cobros comerciales conservando trazabilidad histórica." },
+  { key: PERMISSIONS.GUARANTEES_MANAGE, name: "Gestionar garantías", description: "Registrar, reintegrar y retener garantías." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
