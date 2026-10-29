@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   ReceiptText,
   Landmark,
+  CircleDollarSign,
   type LucideIcon,
 } from "lucide-react";
 
@@ -89,6 +90,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/accounts-payable",
     icon: Landmark,
     permission: "accounts_payable.read",
+  },
+  {
+    name: "Cobros y garantías",
+    href: "/dashboard/payments",
+    icon: CircleDollarSign,
+    permission: "payments.read",
   },
   {
     name: "Menús / Packs",
