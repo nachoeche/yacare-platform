@@ -37,6 +37,8 @@ Cobros / garantías
 ↓
 Facturación administrativa
 ↓
+Cuenta corriente
+↓
 Packs
 ↓
 Presupuestos
@@ -6161,6 +6163,547 @@ El smoke test valida:
 Durante la validación también se corrigió la separación entre `paymentInclude` y `guaranteeInclude` en el módulo de cobros, evitando que Prisma intentara resolver una relación `invoice` inexistente sobre `Guarantee`.
 
 Con este módulo, Yacaré incorpora facturación administrativa trazable sin mezclar todavía el dominio interno con emisión fiscal ARCA.
+
+---
+
+## Cuenta corriente
+
+### Current account ledger
+
+Yacaré incorpora una cuenta corriente auditable para clientes basada en movimientos financieros persistidos.
+
+La regla central es:
+
+```text
+AccountEntry
+→ fuente de verdad del saldo
+```
+
+No se utiliza:
+
+```text
+client.balance
+```
+
+como fuente única de verdad.
+
+El saldo se reconstruye desde los movimientos registrados.
+
+### Ledger
+
+Se incorpora:
+
+```text
+AccountEntry
+```
+
+con los tipos:
+
+```text
+INVOICE
+PAYMENT
+CREDIT
+DEBIT
+ADJUSTMENT
+GUARANTEE
+```
+
+Cada movimiento conserva contexto como:
+
+- empresa;
+- cliente;
+- tipo;
+- importe;
+- moneda;
+- fecha;
+- descripción;
+- origen;
+- referencia de origen;
+- clave idempotente;
+- usuario creador cuando corresponde;
+- indicador de impacto sobre saldo.
+
+### Convención de saldo
+
+La cuenta corriente utiliza una convención algebraica explícita:
+
+```text
+INVOICE     +importe
+DEBIT       +importe
+
+PAYMENT     -importe
+CREDIT      -importe
+
+ADJUSTMENT  conserva signo
+
+GUARANTEE   informativo
+```
+
+El saldo comercial se calcula como:
+
+```text
+SUM(AccountEntry.amount)
+WHERE affectsBalance = true
+```
+
+### Facturación
+
+Cuando una factura pasa a:
+
+```text
+ISSUED
+```
+
+se genera automáticamente:
+
+```text
+AccountEntry
+type = INVOICE
+amount = +Invoice.totalAmount
+```
+
+Ejemplo:
+
+```text
+Factura emitida: 100.000
+
+Cuenta corriente:
++100.000
+```
+
+La factura continúa siendo el documento administrativo y `AccountEntry` representa el impacto financiero sobre la cuenta corriente.
+
+### Cancelación de factura
+
+Una factura cancelada no elimina su movimiento original.
+
+Se registra una reversión:
+
+```text
+INVOICE      +100.000
+ADJUSTMENT   -100.000
+```
+
+Resultado:
+
+```text
+Saldo = 0
+```
+
+De esta manera se preserva la historia completa.
+
+### Cobros
+
+Cuando se registra un cobro comercial:
+
+```text
+Payment
+status = REGISTERED
+```
+
+se genera:
+
+```text
+AccountEntry
+type = PAYMENT
+amount = -Payment.amount
+```
+
+Ejemplo:
+
+```text
+Factura: +100.000
+Cobro:    -40.000
+
+Saldo:     60.000
+```
+
+### Anulación de cobro
+
+Anular un Payment no elimina el movimiento anterior.
+
+Se genera un movimiento compensatorio:
+
+```text
+PAYMENT      -40.000
+ADJUSTMENT   +40.000
+```
+
+Por lo tanto, el ledger conserva tanto el hecho original como su reversión.
+
+### Garantías
+
+Las garantías se incorporan al ledger para trazabilidad:
+
+```text
+type = GUARANTEE
+```
+
+pero:
+
+```text
+affectsBalance = false
+```
+
+Esto significa que una garantía puede visualizarse dentro de la cuenta corriente sin modificar la deuda comercial.
+
+Ejemplo:
+
+```text
+Factura:   +100.000
+Garantía:    30.000  informativa
+```
+
+Saldo comercial:
+
+```text
+100.000
+```
+
+La regla continúa siendo:
+
+```text
+Payment
+≠
+Guarantee
+```
+
+### Resolución de garantías
+
+Los eventos relevantes de una garantía también pueden registrarse como movimientos `GUARANTEE`.
+
+Estos movimientos continúan siendo informativos y no alteran el saldo comercial.
+
+Esto permite conservar trazabilidad del lifecycle de la garantía dentro de la historia financiera del cliente.
+
+### Movimientos manuales
+
+La interfaz permite registrar manualmente:
+
+```text
+CREDIT
+DEBIT
+ADJUSTMENT
+```
+
+No permite crear manualmente:
+
+```text
+INVOICE
+PAYMENT
+GUARANTEE
+```
+
+porque esos movimientos deben originarse desde sus respectivos módulos.
+
+### Débito
+
+Un movimiento:
+
+```text
+DEBIT
+```
+
+aumenta la deuda del cliente.
+
+Ejemplo:
+
+```text
+Débito: 50.000
+→ +50.000
+```
+
+### Crédito
+
+Un movimiento:
+
+```text
+CREDIT
+```
+
+reduce la deuda.
+
+Ejemplo:
+
+```text
+Crédito: 10.000
+→ -10.000
+```
+
+### Ajuste
+
+`ADJUSTMENT` conserva explícitamente el signo ingresado.
+
+Ejemplos:
+
+```text
++5.000
+→ aumenta saldo
+
+-5.000
+→ reduce saldo
+```
+
+Esto permite representar correcciones administrativas sin reinterpretar automáticamente su sentido.
+
+### Idempotencia
+
+Los movimientos automáticos utilizan:
+
+```text
+sourceKey
+```
+
+única.
+
+Ejemplos:
+
+```text
+invoice:issued:<id>
+invoice:cancelled:<id>
+
+payment:registered:<id>
+payment:voided:<id>
+
+guarantee:received:<id>
+guarantee:resolved:<id>
+```
+
+Esta clave evita que un retry, doble request o reejecución genere dos movimientos para el mismo evento financiero.
+
+### Atomicidad
+
+La creación del movimiento financiero se integra dentro de las mismas transacciones utilizadas por Facturación, Cobros y Garantías cuando corresponde.
+
+Conceptualmente:
+
+```text
+emitir Invoice
++
+crear AccountEntry
+=
+misma operación transaccional
+```
+
+y:
+
+```text
+registrar Payment
++
+crear AccountEntry
+=
+misma operación transaccional
+```
+
+Esto evita estados intermedios inconsistentes.
+
+### Backfill
+
+La migración reconstruye movimientos para la historia financiera ya existente.
+
+Se consideran:
+
+```text
+Facturas emitidas
+→ INVOICE
+
+Facturas canceladas
+→ reversión
+
+Cobros registrados
+→ PAYMENT
+
+Cobros anulados
+→ reversión
+
+Garantías
+→ GUARANTEE
+```
+
+El backfill utiliza claves idempotentes para evitar duplicación.
+
+Por lo tanto, Cuenta corriente no comienza vacía después de incorporar el módulo.
+
+### Multi-moneda
+
+Los movimientos conservan su moneda.
+
+Los saldos no mezclan monedas distintas.
+
+Ejemplo:
+
+```text
+ARS 1.500.000
+USD 2.400
+```
+
+en lugar de producir un único total matemáticamente inválido.
+
+La conversión entre monedas queda reservada para el módulo de Monedas y tipos de cambio.
+
+### RBAC
+
+Se incorporan permisos:
+
+```text
+current_accounts.read
+current_accounts.adjust
+```
+
+La separación permite:
+
+```text
+current_accounts.read
+→ consultar ledger y saldos
+
+current_accounts.adjust
+→ registrar CREDIT, DEBIT y ADJUSTMENT
+```
+
+### Auditoría
+
+Los movimientos manuales generan auditoría mediante:
+
+```text
+ACCOUNT_ENTRY_ADJUSTMENT
+```
+
+y conservan referencia del usuario que realizó el movimiento cuando corresponde.
+
+Los movimientos automáticos conservan además su origen y `sourceKey`.
+
+### Eliminación segura
+
+La eliminación de Clientes considera ahora también:
+
+```text
+AccountEntry
+```
+
+Un cliente con historia en Cuenta corriente no puede eliminarse físicamente.
+
+Se prioriza conservación o desactivación.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/current-accounts
+```
+
+La pantalla permite:
+
+- consultar saldo por cliente;
+- visualizar movimientos;
+- buscar;
+- filtrar por cliente;
+- identificar moneda;
+- identificar tipo;
+- consultar fecha;
+- consultar descripción;
+- consultar importe;
+- visualizar saldo acumulado;
+- visualizar garantías informativas;
+- registrar movimientos manuales autorizados.
+
+Las garantías se muestran explícitamente como movimientos que:
+
+```text
+No impactan saldo
+```
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+AccountEntry
+AccountEntryType
+```
+
+con relaciones hacia:
+
+```text
+Company
+Client
+```
+
+y referencias opcionales a los orígenes financieros correspondientes.
+
+La migración es:
+
+```text
+20261029090000_add_current_account_ledger
+```
+
+### Integración futura con proveedores
+
+El diseño actual se concentra en cuentas corrientes de Clientes.
+
+El ledger queda preparado conceptualmente para extenderse posteriormente a Proveedores sin utilizar campos de saldo manuales.
+
+### Integración con Monedas
+
+El siguiente módulo podrá incorporar:
+
+```text
+Currency
+ExchangeRate
+```
+
+sin reemplazar los importes históricos del ledger.
+
+Cada `AccountEntry` continuará conservando su moneda original y la futura capa de tipos de cambio podrá agregar valoración histórica sin alterar movimientos existentes.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run current-accounts:check
+npm run invoicing:check
+npm run payments:check
+npm run build
+```
+
+El smoke test valida, entre otros casos:
+
+```text
+Factura       +1000
+Cobro          -400
+Crédito        -100
+Débito          +50
+Ajuste          -25
+Garantía        +300  informativa
+```
+
+con saldo comercial final:
+
+```text
+525
+```
+
+La garantía permanece visible pero fuera del cálculo.
+
+También se validan:
+
+- AccountEntry;
+- tipos del ledger;
+- permisos RBAC;
+- movimientos automáticos;
+- movimientos manuales;
+- reversas;
+- idempotencia;
+- separación de garantías;
+- aislamiento multiempresa;
+- regresión de Facturación;
+- regresión de Cobros.
+
+Con este módulo, Yacaré incorpora una fuente de verdad financiera auditable para cuentas corrientes de clientes basada en movimientos y no en saldos persistidos manualmente.
 
 ---
 

@@ -56,6 +56,9 @@ export const PERMISSIONS = {
   INVOICES_ISSUE: "invoices.issue",
   INVOICES_CANCEL: "invoices.cancel",
 
+  CURRENT_ACCOUNTS_READ: "current_accounts.read",
+  CURRENT_ACCOUNTS_ADJUST: "current_accounts.adjust",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -136,6 +139,8 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.INVOICES_UPDATE, name: "Editar facturas", description: "Modificar facturas administrativas mientras permanezcan en borrador." },
   { key: PERMISSIONS.INVOICES_ISSUE, name: "Emitir facturas", description: "Emitir facturas administrativas y congelar su composición." },
   { key: PERMISSIONS.INVOICES_CANCEL, name: "Cancelar facturas", description: "Cancelar facturas administrativas preservando trazabilidad." },
+  { key: PERMISSIONS.CURRENT_ACCOUNTS_READ, name: "Ver cuenta corriente", description: "Consultar el ledger y saldo de clientes." },
+  { key: PERMISSIONS.CURRENT_ACCOUNTS_ADJUST, name: "Ajustar cuenta corriente", description: "Registrar créditos, débitos y ajustes manuales auditables." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
