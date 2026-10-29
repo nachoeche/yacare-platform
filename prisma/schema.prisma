@@ -125,6 +125,14 @@ enum ExpenseStatus {
   CANCELLED
 }
 
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
 enum PaymentType {
   DEPOSIT
   PARTIAL
@@ -351,6 +359,7 @@ model Company {
   expensePayments          ExpensePayment[]
   payments                 Payment[]
   guarantees               Guarantee[]
+  invoices                 Invoice[]
 
 }
 
@@ -735,6 +744,7 @@ model Client {
   operations Operation[]
   payments   Payment[]
   guarantees Guarantee[]
+  invoices   Invoice[]
 
   @@index([companyId])
   @@index([name])
@@ -1212,6 +1222,7 @@ model Payment {
   clientId    String
   quoteId     String?
   operationId String?
+  invoiceId   String?
 
   type        PaymentType
   status      PaymentStatus @default(REGISTERED)
@@ -1234,12 +1245,14 @@ model Payment {
   client    Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
   quote     Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  invoice   Invoice?   @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
 
   @@index([companyId, receivedAt])
   @@index([companyId, status])
   @@index([clientId])
   @@index([quoteId])
   @@index([operationId])
+  @@index([invoiceId])
   @@index([type])
 }
 
@@ -1278,6 +1291,65 @@ model Guarantee {
   @@index([clientId])
   @@index([quoteId])
   @@index([operationId])
+}
+
+
+model Invoice {
+  id          String @id @default(cuid())
+  companyId   String
+  clientId    String
+  quoteId     String?
+  operationId String?
+
+  number      String
+  status      InvoiceStatus @default(DRAFT)
+  currency    String @default("ARS")
+  totalAmount Decimal @db.Decimal(14, 2)
+  issueDate   DateTime?
+  dueDate     DateTime?
+  notes       String?
+
+  clientNameSnapshot    String
+  quoteTitleSnapshot    String?
+  operationNameSnapshot String?
+
+  cancelledAt       DateTime?
+  cancellationReason String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  company   Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client    Client     @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  quote     Quote?     @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  items     InvoiceItem[]
+  payments  Payment[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([companyId, issueDate])
+  @@index([clientId])
+  @@index([quoteId])
+  @@index([operationId])
+  @@index([dueDate])
+}
+
+model InvoiceItem {
+  id        String @id @default(cuid())
+  invoiceId String
+
+  description String
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @db.Decimal(14, 2)
+  lineTotal   Decimal @db.Decimal(14, 2)
+  position    Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId, position])
 }
 
 model Pack {
@@ -1453,6 +1525,7 @@ model Quote {
   versions   QuoteVersion[]
   payments   Payment[]
   guarantees Guarantee[]
+  invoices   Invoice[]
 
   @@index([companyId])
   @@index([clientId])
@@ -1620,6 +1693,7 @@ model Operation {
   recurringExpenses            RecurringExpense[]
   payments                     Payment[]
   guarantees                   Guarantee[]
+  invoices                     Invoice[]
 
   @@index([companyId])
   @@index([quoteId])

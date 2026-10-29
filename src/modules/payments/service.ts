@@ -1,5 +1,6 @@
 import { GuaranteeStatus, PaymentType, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { recalculateInvoicePaymentStatus } from "@/modules/invoicing/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -21,8 +22,29 @@ function dateValue(value: unknown, label: string) {
 }
 
 async function validateCommercialReferences(db: Db, companyId: string, input: Record<string, unknown>) {
-  const clientId = text(input.clientId);
+  const requestedInvoiceId = text(input.invoiceId);
+  let invoice: {
+    id: string;
+    clientId: string;
+    quoteId: string | null;
+    operationId: string | null;
+    currency: string;
+    number: string;
+    totalAmount: unknown;
+    status: string;
+  } | null = null;
+
+  if (requestedInvoiceId) {
+    invoice = await db.invoice.findFirst({
+      where: { id: requestedInvoiceId, companyId, status: { in: ["ISSUED", "PARTIALLY_PAID"] } },
+      select: { id: true, clientId: true, quoteId: true, operationId: true, currency: true, number: true, totalAmount: true, status: true },
+    });
+    if (!invoice) throw new Error("La factura no existe, está cancelada, en borrador o ya fue pagada.");
+  }
+
+  const clientId = text(input.clientId) ?? invoice?.clientId ?? null;
   if (!clientId) throw new Error("El cliente es obligatorio.");
+  if (invoice && invoice.clientId !== clientId) throw new Error("La factura no corresponde al cliente seleccionado.");
 
   const client = await db.client.findFirst({
     where: { id: clientId, companyId },
@@ -30,16 +52,23 @@ async function validateCommercialReferences(db: Db, companyId: string, input: Re
   });
   if (!client) throw new Error("El cliente no existe.");
 
-  let quoteId = text(input.quoteId);
-  const operationId = text(input.operationId);
+  let quoteId = text(input.quoteId) ?? invoice?.quoteId ?? null;
+  let operationId = text(input.operationId) ?? invoice?.operationId ?? null;
   let operation: { id: string; name: string; clientId: string | null; quoteId: string | null } | null = null;
+
+  if (invoice?.operationId && operationId && invoice.operationId !== operationId) {
+    throw new Error("La operación seleccionada no corresponde a la factura.");
+  }
+  if (invoice?.quoteId && quoteId && invoice.quoteId !== quoteId) {
+    throw new Error("El presupuesto seleccionado no corresponde a la factura.");
+  }
 
   if (operationId) {
     operation = await db.operation.findFirst({
-      where: { id: operationId, companyId, status: { not: "CANCELLED" } },
+      where: invoice ? { id: operationId, companyId } : { id: operationId, companyId, status: { not: "CANCELLED" } },
       select: { id: true, name: true, clientId: true, quoteId: true },
     });
-    if (!operation) throw new Error("La operación no existe o está cancelada.");
+    if (!operation) throw new Error(invoice ? "La operación histórica asociada a la factura no existe." : "La operación no existe o está cancelada.");
     if (operation.clientId && operation.clientId !== clientId) {
       throw new Error("La operación no corresponde al cliente seleccionado.");
     }
@@ -52,25 +81,33 @@ async function validateCommercialReferences(db: Db, companyId: string, input: Re
   let quote: { id: string; title: string; clientId: string; currency: string } | null = null;
   if (quoteId) {
     quote = await db.quote.findFirst({
-      where: { id: quoteId, companyId, clientId, status: { in: ["SENT", "ACCEPTED"] } },
+      where: invoice
+        ? { id: quoteId, companyId, clientId }
+        : { id: quoteId, companyId, clientId, status: { in: ["SENT", "ACCEPTED"] } },
       select: { id: true, title: true, clientId: true, currency: true },
     });
-    if (!quote) throw new Error("El presupuesto debe pertenecer al cliente y estar enviado o aceptado.");
+    if (!quote) throw new Error(invoice ? "El presupuesto histórico asociado a la factura no existe." : "El presupuesto debe pertenecer al cliente y estar enviado o aceptado.");
   }
 
   const requestedCurrency = text(input.currency);
-  if (quote && requestedCurrency && requestedCurrency !== quote.currency) {
+  const expectedCurrency = invoice?.currency ?? quote?.currency ?? requestedCurrency ?? "ARS";
+  if (quote && expectedCurrency !== quote.currency) {
     throw new Error(`La moneda debe coincidir con la del presupuesto (${quote.currency}).`);
+  }
+  if (invoice && expectedCurrency !== invoice.currency) {
+    throw new Error(`La moneda debe coincidir con la de la factura (${invoice.currency}).`);
   }
 
   return {
     client,
     clientId,
     quote,
-    quoteId: quote?.id ?? null,
+    quoteId: quote?.id ?? quoteId,
     operation,
-    operationId: operation?.id ?? null,
-    currency: quote?.currency ?? requestedCurrency ?? "ARS",
+    operationId: operation?.id ?? operationId,
+    invoice,
+    invoiceId: invoice?.id ?? null,
+    currency: expectedCurrency,
   };
 }
 
@@ -78,10 +115,17 @@ const paymentInclude = {
   client: { select: { id: true, name: true, legalName: true } },
   quote: { select: { id: true, title: true, currency: true } },
   operation: { select: { id: true, name: true } },
+  invoice: { select: { id: true, number: true, status: true, totalAmount: true, currency: true } },
+} as const;
+
+const guaranteeInclude = {
+  client: { select: { id: true, name: true, legalName: true } },
+  quote: { select: { id: true, title: true, currency: true } },
+  operation: { select: { id: true, name: true } },
 } as const;
 
 export async function paymentOptions(companyId: string) {
-  const [clients, quotes, operations] = await Promise.all([
+  const [clients, quotes, operations, invoices] = await Promise.all([
     prisma.client.findMany({
       where: { companyId, isActive: true },
       select: { id: true, name: true, legalName: true },
@@ -99,8 +143,14 @@ export async function paymentOptions(companyId: string) {
       orderBy: { createdAt: "desc" },
       take: 300,
     }),
+    prisma.invoice.findMany({
+      where: { companyId, status: { in: ["ISSUED", "PARTIALLY_PAID"] } },
+      select: { id: true, clientId: true, quoteId: true, operationId: true, number: true, currency: true, totalAmount: true, status: true },
+      orderBy: { createdAt: "desc" },
+      take: 300,
+    }),
   ]);
-  return { clients, quotes, operations };
+  return { clients, quotes, operations, invoices };
 }
 
 export async function listPayments(companyId: string) {
@@ -112,29 +162,52 @@ export async function listPayments(companyId: string) {
 }
 
 export async function createPayment(companyId: string, input: Record<string, unknown>) {
-  const refs = await validateCommercialReferences(prisma, companyId, input);
-  const type = String(input.type ?? "PARTIAL") as PaymentType;
-  if (!Object.values(PaymentType).includes(type)) throw new Error("El tipo de cobro no es válido.");
-  const amount = positive(input.amount, "El importe");
+  return prisma.$transaction(async (tx) => {
+    const requestedInvoiceId = text(input.invoiceId);
+    if (requestedInvoiceId) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`invoice:${companyId}:${requestedInvoiceId}`}, 0))`;
+    }
 
-  return prisma.payment.create({
-    data: {
-      companyId,
-      clientId: refs.clientId,
-      quoteId: refs.quoteId,
-      operationId: refs.operationId,
-      type,
-      amount,
-      currency: refs.currency,
-      receivedAt: dateValue(input.receivedAt, "La fecha de cobro"),
-      method: text(input.method),
-      reference: text(input.reference),
-      notes: text(input.notes),
-      clientNameSnapshot: refs.client.legalName ?? refs.client.name,
-      quoteTitleSnapshot: refs.quote?.title ?? null,
-      operationNameSnapshot: refs.operation?.name ?? null,
-    },
-    include: paymentInclude,
+    const refs = await validateCommercialReferences(tx, companyId, input);
+    const type = String(input.type ?? "PARTIAL") as PaymentType;
+    if (!Object.values(PaymentType).includes(type)) throw new Error("El tipo de cobro no es válido.");
+    const amount = positive(input.amount, "El importe");
+
+    if (refs.invoice) {
+      const aggregate = await tx.payment.aggregate({
+        where: { companyId, invoiceId: refs.invoice.id, status: "REGISTERED" },
+        _sum: { amount: true },
+      });
+      const paid = Number(aggregate._sum.amount ?? 0);
+      const balance = Number(refs.invoice.totalAmount) - paid;
+      if (amount > balance + 0.0001) {
+        throw new Error(`El cobro supera el saldo pendiente de la factura (${balance.toFixed(2)} ${refs.invoice.currency}).`);
+      }
+    }
+
+    const payment = await tx.payment.create({
+      data: {
+        companyId,
+        clientId: refs.clientId,
+        quoteId: refs.quoteId,
+        operationId: refs.operationId,
+        invoiceId: refs.invoiceId,
+        type,
+        amount,
+        currency: refs.currency,
+        receivedAt: dateValue(input.receivedAt, "La fecha de cobro"),
+        method: text(input.method),
+        reference: text(input.reference),
+        notes: text(input.notes),
+        clientNameSnapshot: refs.client.legalName ?? refs.client.name,
+        quoteTitleSnapshot: refs.quote?.title ?? null,
+        operationNameSnapshot: refs.operation?.name ?? null,
+      },
+      include: paymentInclude,
+    });
+
+    if (refs.invoiceId) await recalculateInvoicePaymentStatus(tx, companyId, refs.invoiceId);
+    return payment;
   });
 }
 
@@ -147,24 +220,29 @@ export async function voidPayment(companyId: string, paymentId: string, reasonVa
     const payment = await tx.payment.findFirst({ where: { id: paymentId, companyId } });
     if (!payment) throw new Error("El cobro no existe.");
     if (payment.status === "VOIDED") throw new Error("El cobro ya está anulado.");
-    return tx.payment.update({
+    if (payment.invoiceId) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`invoice:${companyId}:${payment.invoiceId}`}, 0))`;
+    }
+    const updated = await tx.payment.update({
       where: { id: paymentId },
       data: { status: "VOIDED", voidedAt: new Date(), voidReason: reason },
       include: paymentInclude,
     });
+    if (payment.invoiceId) await recalculateInvoicePaymentStatus(tx, companyId, payment.invoiceId);
+    return updated;
   });
 }
 
 export async function listGuarantees(companyId: string) {
   return prisma.guarantee.findMany({
     where: { companyId },
-    include: paymentInclude,
+    include: guaranteeInclude,
     orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }],
   });
 }
 
 export async function createGuarantee(companyId: string, input: Record<string, unknown>) {
-  const refs = await validateCommercialReferences(prisma, companyId, input);
+  const refs = await validateCommercialReferences(prisma, companyId, { ...input, invoiceId: null });
   const amount = positive(input.amount, "El importe de la garantía");
 
   return prisma.guarantee.create({
@@ -184,7 +262,7 @@ export async function createGuarantee(companyId: string, input: Record<string, u
       quoteTitleSnapshot: refs.quote?.title ?? null,
       operationNameSnapshot: refs.operation?.name ?? null,
     },
-    include: paymentInclude,
+    include: guaranteeInclude,
   });
 }
 
@@ -222,7 +300,7 @@ export async function resolveGuarantee(companyId: string, guaranteeId: string, i
         resolvedAt: new Date(),
         resolutionNotes: text(input.notes),
       },
-      include: paymentInclude,
+      include: guaranteeInclude,
     });
   });
 }

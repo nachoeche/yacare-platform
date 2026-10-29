@@ -29,6 +29,7 @@ export async function POST(request: Request) {
         clientId: payment.clientId,
         quoteId: payment.quoteId,
         operationId: payment.operationId,
+        invoiceId: payment.invoiceId,
       },
     });
     return Response.json({ payment }, { status: 201 });

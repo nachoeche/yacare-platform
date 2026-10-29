@@ -9,6 +9,49 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Facturación administrativa
+
+- Se agregó el módulo `Administrative invoicing`.
+- Se incorporaron las entidades `Invoice` e `InvoiceItem`.
+- Se incorporó `InvoiceStatus` con `DRAFT`, `ISSUED`, `PARTIALLY_PAID`, `PAID` y `CANCELLED`.
+- Las Facturas pueden relacionarse con `Client`, `Quote` y `Operation`.
+- Se agregó `Payment.invoiceId` para vincular cobros comerciales con Facturas.
+- No se creó un segundo modelo de cobros dentro de Facturación.
+- El importe pagado se deriva desde `Payment` vigentes vinculados a la Factura.
+- El saldo se calcula como `Invoice.totalAmount - SUM(Payment REGISTERED)`.
+- No se persiste un `paidAmount` redundante.
+- Las Facturas en `DRAFT` permanecen editables.
+- Al pasar a `ISSUED`, la composición queda congelada administrativamente.
+- Los ítems conservan descripción, cantidad, precio unitario, total de línea y posición.
+- El total de la Factura se calcula desde sus ítems.
+- Se agregó numeración administrativa secuencial por empresa con formato `INV-00000001`.
+- La numeración utiliza lock transaccional para evitar duplicados concurrentes.
+- La numeración interna no representa numeración fiscal ARCA.
+- Los estados `PARTIALLY_PAID` y `PAID` se actualizan según los cobros vigentes.
+- Anular un cobro recalcula automáticamente el estado de la Factura.
+- Se agregó protección contra sobrecobro.
+- La registración de cobros sobre Facturas utiliza lock transaccional por Factura.
+- Se bloquea la cancelación de Facturas que todavía poseen cobros `REGISTERED`.
+- La cancelación requiere motivo.
+- Se agregaron snapshots históricos de Cliente, Presupuesto y Operación.
+- La eliminación segura de Clientes ahora considera también Facturas.
+- Las Garantías permanecen separadas de Facturación y no poseen relación con `Invoice`.
+- Se corrigió el módulo de Cobros separando `paymentInclude` de `guaranteeInclude`.
+- Se agregó un botón `ARCA` por fila como interacción visual sin implementación fiscal detrás.
+- No se incorporaron todavía CAE, punto de venta, WSFE ni emisión fiscal.
+- Se incorporaron permisos RBAC `invoices.read`, `invoices.create`, `invoices.update`, `invoices.issue` e `invoices.cancel`.
+- Se agregaron eventos de auditoría `INVOICE_CHANGE`, `INVOICE_ISSUE` e `INVOICE_CANCEL`.
+- Se agregó la pantalla `/dashboard/invoices`.
+- Se agregó `Facturación` a la navegación principal.
+- Se agregó la migración `20261029080000_add_administrative_invoicing`.
+- Se agregó `npm run invoicing:check`.
+- El smoke test valida Invoice, InvoiceItem, estados, RBAC, relaciones comerciales, pagos parciales, pago total e integración con Payment.
+- Se ejecutó también `npm run payments:check` para validar que P2.22 continúe funcionando correctamente.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, `npm run invoicing:check`, `npm run payments:check` y `npm run build`.
+- El módulo queda preparado para Cuenta corriente y para una futura épica de integración fiscal ARCA.
+
+
+
 ### Cobros, señas y garantías
 
 - Se agregó el módulo `Payments and guarantees`.
