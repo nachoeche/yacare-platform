@@ -9,6 +9,44 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Compras y recepciones
+
+- Se agregó el módulo `Purchasing`.
+- Se incorporaron las entidades `PurchaseOrder` y `PurchaseOrderItem`.
+- Se incorporaron las entidades `GoodsReceipt` y `GoodsReceiptItem`.
+- Se incorporaron los estados de Orden `DRAFT`, `SENT`, `PARTIALLY_RECEIVED`, `RECEIVED` y `CANCELLED`.
+- Se incorporaron los estados de recepción `DRAFT` y `CONFIRMED`.
+- Las Órdenes de compra utilizan numeración secuencial por empresa con protección transaccional.
+- Las Órdenes pueden editarse mientras permanecen en `DRAFT`.
+- Al enviarse, su composición queda estable para iniciar el proceso de recepción.
+- Los ítems conservan snapshots de producto, SKU, unidad, cantidad y costo unitario.
+- Se agregó soporte para recepciones parciales.
+- El estado de la Orden cambia automáticamente a `PARTIALLY_RECEIVED` o `RECEIVED` según las cantidades confirmadas.
+- Se impide confirmar una recepción por encima del saldo pendiente.
+- La confirmación utiliza lock transaccional por `PurchaseOrder` para evitar sobre-recepciones concurrentes.
+- Las recepciones se crean en `DRAFT` y no afectan inventario hasta confirmarse.
+- Las recepciones `CONFIRMED` son inmutables.
+- Compras reutiliza el motor central de Stock mediante una función transaccional compartida.
+- Los productos `CONSUMABLE` generan `StockMovement IN` al confirmarse la recepción.
+- Los productos `RETURNABLE` generan `StockMovement IN` y `ReturnableInventoryMovement PURCHASE` hacia `WAREHOUSE`.
+- Los productos `NON_STOCK` pueden documentarse sin generar movimiento físico.
+- No se creó un ledger paralelo de inventario para Compras.
+- Se integró `Supplier` como maestro formal en PurchaseOrder y GoodsReceipt.
+- La eliminación segura de proveedores ahora considera historial de Compras y Recepciones.
+- Se incorporaron permisos RBAC `purchasing.read`, `purchasing.create`, `purchasing.update` y `purchasing.receive`.
+- Se separó `purchasing.receive` por tratarse de una acción con impacto físico de inventario.
+- Se agregaron eventos de auditoría para cambios de Orden y confirmación de recepción.
+- Se agregó la pantalla `/dashboard/purchasing`.
+- Se agregó `Compras` a la navegación principal.
+- La interfaz permite crear, editar, enviar y cancelar Órdenes, registrar recepciones parciales y confirmar recepciones.
+- Se agregó la migración `20261029040000_add_purchasing`.
+- Se agregó `npm run purchasing:check`.
+- El smoke test valida PurchaseOrder, GoodsReceipt, recepciones parciales, StockMovement IN, RBAC e aislamiento multiempresa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run purchasing:check` y `npm run build`.
+- `SupplierInvoice / Expense`, `AccountsPayable` y `Payment` permanecen separados para módulos administrativos posteriores.
+
+
+
 ### Proveedores
 
 - Se agregó el módulo `Supplier management`.

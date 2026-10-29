@@ -33,6 +33,11 @@ export const PERMISSIONS = {
   SUPPLIERS_UPDATE: "suppliers.update",
   SUPPLIERS_DELETE: "suppliers.delete",
 
+  PURCHASING_READ: "purchasing.read",
+  PURCHASING_CREATE: "purchasing.create",
+  PURCHASING_UPDATE: "purchasing.update",
+  PURCHASING_RECEIVE: "purchasing.receive",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -95,6 +100,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.SUPPLIERS_CREATE, name: "Crear proveedores", description: "Crear proveedores y contactos." },
   { key: PERMISSIONS.SUPPLIERS_UPDATE, name: "Editar proveedores", description: "Modificar proveedores, contactos y datos bancarios." },
   { key: PERMISSIONS.SUPPLIERS_DELETE, name: "Eliminar proveedores", description: "Eliminar proveedores cuando no poseen historial asociado." },
+  { key: PERMISSIONS.PURCHASING_READ, name: "Ver compras", description: "Consultar órdenes de compra y recepciones." },
+  { key: PERMISSIONS.PURCHASING_CREATE, name: "Crear compras", description: "Crear órdenes de compra y recepciones." },
+  { key: PERMISSIONS.PURCHASING_UPDATE, name: "Editar compras", description: "Editar y enviar órdenes de compra." },
+  { key: PERMISSIONS.PURCHASING_RECEIVE, name: "Confirmar recepciones", description: "Confirmar recepciones físicas e impactar stock." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },

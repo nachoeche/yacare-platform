@@ -27,6 +27,8 @@ Transportistas / vehículos
 ↓
 Proveedores
 ↓
+Compras / recepciones
+↓
 Packs
 ↓
 Presupuestos
@@ -3808,6 +3810,514 @@ El smoke test valida:
 - aislamiento multiempresa.
 
 Con este módulo, Yacaré queda preparado para iniciar el ciclo formal de Compras y recepciones.
+
+---
+
+## Compras y recepciones
+
+### Purchasing
+
+Yacaré incorpora un ciclo formal de compras y recepciones físicas, separado de los futuros procesos administrativos de facturación, cuentas a pagar y pagos.
+
+El flujo objetivo queda:
+
+```text
+PurchaseOrder
+↓
+GoodsReceipt
+↓
+SupplierInvoice / Expense
+↓
+AccountsPayable
+↓
+Payment
+```
+
+En esta etapa se implementan formalmente:
+
+```text
+PurchaseOrder
+↓
+GoodsReceipt
+```
+
+dejando las etapas financieras posteriores desacopladas para los módulos siguientes.
+
+### Orden de compra
+
+Se incorporan:
+
+```text
+PurchaseOrder
+PurchaseOrderItem
+```
+
+La Orden de compra representa el compromiso comercial de adquirir productos a un proveedor.
+
+Cada Orden conserva:
+
+- proveedor;
+- número;
+- estado;
+- fecha;
+- notas;
+- ítems;
+- cantidades;
+- costo unitario;
+- snapshots de producto, SKU y unidad.
+
+### Estados
+
+Las Órdenes utilizan:
+
+```text
+DRAFT
+SENT
+PARTIALLY_RECEIVED
+RECEIVED
+CANCELLED
+```
+
+El flujo principal es:
+
+```text
+DRAFT
+↓
+SENT
+↓
+PARTIALLY_RECEIVED
+↓
+RECEIVED
+```
+
+Una Orden en `DRAFT` puede editarse.
+
+Al pasar a:
+
+```text
+SENT
+```
+
+su composición queda estable y comienza formalmente el proceso de recepción.
+
+### Numeración
+
+Las órdenes utilizan numeración secuencial por empresa:
+
+```text
+PO-00000001
+PO-00000002
+PO-00000003
+```
+
+La generación se protege mediante lock transaccional para evitar números duplicados frente a solicitudes concurrentes.
+
+### Ítems de compra
+
+Cada línea conserva información histórica como:
+
+```text
+catalogItemId
+productNameSnapshot
+skuSnapshot
+unitSnapshot
+quantity
+unitCost
+```
+
+El costo actual del Catálogo puede utilizarse como valor inicial, pero el costo de la Orden es independiente y queda registrado como parte de la operación de compra.
+
+### Recepción de mercadería
+
+Se incorporan:
+
+```text
+GoodsReceipt
+GoodsReceiptItem
+```
+
+`GoodsReceipt` representa el evento físico de recepción de bienes.
+
+La recepción se crea inicialmente como:
+
+```text
+DRAFT
+```
+
+permitiendo revisar cantidades antes de impactar Stock.
+
+Sólo al confirmar:
+
+```text
+DRAFT
+→ CONFIRMED
+```
+
+se registra el movimiento físico.
+
+### Recepciones parciales
+
+Una misma Orden puede recibirse en múltiples etapas.
+
+Ejemplo:
+
+```text
+Orden:
+100 unidades
+
+Recepción 1:
+40
+
+Pendiente:
+60
+```
+
+La Orden pasa automáticamente a:
+
+```text
+PARTIALLY_RECEIVED
+```
+
+Luego:
+
+```text
+Recepción 2:
+60
+```
+
+y la Orden queda:
+
+```text
+RECEIVED
+```
+
+Las cantidades acumuladas se calculan sobre recepciones confirmadas.
+
+### Protección contra sobre-recepción
+
+Yacaré impide confirmar cantidades superiores al saldo pendiente.
+
+Ejemplo:
+
+```text
+Pedido: 100
+Recibido: 80
+Nueva recepción: 30
+
+80 + 30 > 100
+→ confirmación bloqueada
+```
+
+La confirmación utiliza un lock transaccional por `PurchaseOrder`.
+
+De esta manera, dos recepciones concurrentes diferentes no pueden validar simultáneamente contra el mismo saldo obsoleto.
+
+### Integración con Stock
+
+Compras no implementa un motor de inventario independiente.
+
+La confirmación de una recepción utiliza el mismo motor central de Stock mediante:
+
+```text
+registerStockMovementInTransaction(...)
+```
+
+Conceptualmente:
+
+```text
+GoodsReceipt CONFIRMED
+↓
+Stock engine
+↓
+movimiento físico
+```
+
+Esto preserva una única fuente de verdad para el inventario.
+
+### Productos consumibles
+
+Para productos:
+
+```text
+PRODUCT + CONSUMABLE
+```
+
+una recepción confirmada genera:
+
+```text
+StockMovement
+type = IN
+quantity = cantidad recibida
+```
+
+Por lo tanto, la mercadería recibida impacta inmediatamente el stock físico existente.
+
+### Productos retornables
+
+Para productos:
+
+```text
+PRODUCT + RETURNABLE
+```
+
+la recepción genera:
+
+```text
+StockMovement IN
++
+ReturnableInventoryMovement PURCHASE
+↓
+WAREHOUSE
+```
+
+Ejemplo:
+
+```text
+Compra:
+20 sillas
+
+Recepción confirmada:
+20
+
+Resultado:
+Stock +20
+Returnable WAREHOUSE +20
+```
+
+Esto reutiliza el lifecycle físico de retornables ya existente.
+
+### Productos sin stock
+
+Los productos:
+
+```text
+NON_STOCK
+```
+
+pueden incluirse en Orden y Recepción como documentación comercial, pero no generan movimientos físicos de inventario.
+
+### Recepciones confirmadas
+
+Una recepción confirmada forma parte de la historia física del negocio.
+
+Por lo tanto:
+
+```text
+GoodsReceipt.status = CONFIRMED
+```
+
+es inmutable.
+
+No puede eliminarse para corregir un error después de haber impactado Stock.
+
+Las correcciones posteriores deben representarse mediante movimientos trazables adicionales.
+
+### Cancelación de Orden
+
+Una Orden puede cancelarse mientras no exista recepción física confirmada incompatible con esa acción.
+
+La cancelación no elimina historial.
+
+### Integración con Proveedores
+
+Todas las Órdenes utilizan:
+
+```text
+Supplier
+```
+
+como maestro formal.
+
+Supplier management queda así reutilizado por el nuevo ciclo:
+
+```text
+Supplier
+↓
+PurchaseOrder
+↓
+GoodsReceipt
+```
+
+La eliminación segura de proveedores también considera el nuevo historial de Compras y Recepciones.
+
+Cuando un proveedor ya fue utilizado:
+
+```text
+Supplier
+→ PurchaseOrder / GoodsReceipt
+```
+
+se prioriza:
+
+```text
+ACTIVE
+→ INACTIVE
+```
+
+en lugar de borrado físico.
+
+### RBAC
+
+Se incorporan permisos específicos:
+
+```text
+purchasing.read
+purchasing.create
+purchasing.update
+purchasing.receive
+```
+
+La separación de:
+
+```text
+purchasing.receive
+```
+
+es deliberada porque confirmar una recepción produce un impacto físico de inventario.
+
+Esto permite restringir la recepción a usuarios autorizados sin otorgarles necesariamente toda la administración de Compras.
+
+### Auditoría
+
+Se incorporan eventos para cambios relevantes de compras y recepción física.
+
+Entre otros:
+
+```text
+PURCHASE_ORDER_CHANGE
+GOODS_RECEIPT_CONFIRM
+```
+
+Se conserva trazabilidad sobre:
+
+- creación de Orden;
+- modificación;
+- envío;
+- cancelación;
+- creación de recepción;
+- confirmación física.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/purchasing
+```
+
+La navegación principal incorpora:
+
+```text
+Compras
+```
+
+La pantalla permite:
+
+- listar Órdenes;
+- crear;
+- editar borradores;
+- enviar;
+- cancelar;
+- eliminar borradores permitidos;
+- registrar recepciones;
+- registrar recepciones parciales;
+- visualizar cantidades pedidas;
+- visualizar cantidades recibidas;
+- visualizar pendientes;
+- confirmar recepción;
+- consultar historial de recepciones.
+
+También incluye indicadores de:
+
+```text
+Órdenes
+Pendientes
+Recibidas
+Borradores
+```
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+PurchaseOrder
+PurchaseOrderItem
+GoodsReceipt
+GoodsReceiptItem
+PurchaseOrderStatus
+GoodsReceiptStatus
+```
+
+La migración es:
+
+```text
+20261029040000_add_purchasing
+```
+
+También incorpora permisos RBAC y restricciones de integridad relacionadas con las recepciones.
+
+### Continuidad administrativa
+
+Purchasing no mezcla recepción física con facturación ni pagos.
+
+La arquitectura queda preparada para continuar con:
+
+```text
+GoodsReceipt
+↓
+SupplierInvoice / Expense
+↓
+AccountsPayable
+↓
+Payment
+```
+
+Cada etapa representará un hecho distinto:
+
+```text
+GoodsReceipt
+→ llegó físicamente
+
+SupplierInvoice / Expense
+→ existe un documento / gasto
+
+AccountsPayable
+→ existe una deuda
+
+Payment
+→ se canceló dinero
+```
+
+Esto evita confundir inventario, deuda y tesorería en una única entidad.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run purchasing:check
+npm run build
+```
+
+El smoke test valida:
+
+- tablas de Compras y Recepciones;
+- permisos RBAC;
+- creación de proveedor;
+- creación de producto;
+- PurchaseOrder;
+- GoodsReceipt;
+- recepción parcial;
+- confirmación;
+- generación de `StockMovement IN`;
+- integración con el motor central de Stock;
+- aislamiento multiempresa.
+
+Con este módulo, Yacaré incorpora el inicio formal del circuito de abastecimiento sin mezclar todavía recepción física con deuda o pagos.
 
 ---
 

@@ -16,6 +16,7 @@ import {
   UserRoundCog,
   Route,
   Building2,
+  ShoppingCart,
   type LucideIcon,
 } from "lucide-react";
 
@@ -68,6 +69,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/suppliers",
     icon: Building2,
     permission: "suppliers.read",
+  },
+  {
+    name: "Compras",
+    href: "/dashboard/purchasing",
+    icon: ShoppingCart,
+    permission: "purchasing.read",
   },
   {
     name: "Menús / Packs",

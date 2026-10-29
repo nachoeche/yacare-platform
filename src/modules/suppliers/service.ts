@@ -23,7 +23,7 @@ export async function listSuppliers(companyId: string) {
     where: { companyId },
     include: {
       contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] },
-      _count: { select: { subrentals: true } },
+      _count: { select: { subrentals: true, purchaseOrders: true, goodsReceipts: true } },
     },
     orderBy: [{ status: "asc" }, { legalName: "asc" }],
   });
@@ -98,7 +98,7 @@ export async function createSupplier(companyId: string, input: Record<string, un
           }
         : undefined,
     },
-    include: { contacts: true, _count: { select: { subrentals: true } } },
+    include: { contacts: true, _count: { select: { subrentals: true, purchaseOrders: true, goodsReceipts: true } } },
   });
 }
 
@@ -144,7 +144,7 @@ export async function updateSupplier(companyId: string, supplierId: string, inpu
     },
     include: {
       contacts: { orderBy: [{ isPrimary: "desc" }, { name: "asc" }] },
-      _count: { select: { subrentals: true } },
+      _count: { select: { subrentals: true, purchaseOrders: true, goodsReceipts: true } },
     },
   });
 }
@@ -152,10 +152,10 @@ export async function updateSupplier(companyId: string, supplierId: string, inpu
 export async function deleteSupplier(companyId: string, supplierId: string) {
   const supplier = await prisma.supplier.findFirst({
     where: { id: supplierId, companyId },
-    include: { _count: { select: { subrentals: true } } },
+    include: { _count: { select: { subrentals: true, purchaseOrders: true, goodsReceipts: true } } },
   });
   if (!supplier) throw new Error("El proveedor no existe.");
-  if (supplier._count.subrentals > 0) {
+  if (supplier._count.subrentals > 0 || supplier._count.purchaseOrders > 0 || supplier._count.goodsReceipts > 0) {
     throw new Error("El proveedor posee historial. Inactivalo en lugar de eliminarlo.");
   }
   return prisma.supplier.delete({ where: { id: supplierId } });

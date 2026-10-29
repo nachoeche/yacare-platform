@@ -105,6 +105,19 @@ enum SupplierStatus {
   INACTIVE
 }
 
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+enum GoodsReceiptStatus {
+  DRAFT
+  CONFIRMED
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -295,6 +308,8 @@ model Company {
   carriers                 Carrier[]
   vehicles                 Vehicle[]
   suppliers                Supplier[]
+  purchaseOrders           PurchaseOrder[]
+  goodsReceipts            GoodsReceipt[]
 
 }
 
@@ -580,6 +595,8 @@ model CatalogItem {
   operationItems      OperationItem[]
   productReservations ProductReservation[]
   subrentals           Subrental[]
+  purchaseOrderItems   PurchaseOrderItem[]
+  goodsReceiptItems    GoodsReceiptItem[]
   priceListItems       PriceListItem[]
   logisticsPreparationItems LogisticsPreparationItem[]
   deliveryNoteItems         DeliveryNoteItem[]
@@ -879,8 +896,10 @@ model Supplier {
   updatedAt DateTime @updatedAt
 
   company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  contacts   SupplierContact[]
-  subrentals Subrental[]
+  contacts       SupplierContact[]
+  subrentals     Subrental[]
+  purchaseOrders PurchaseOrder[]
+  goodsReceipts  GoodsReceipt[]
 
   @@unique([companyId, taxId])
   @@index([companyId])
@@ -909,6 +928,104 @@ model SupplierContact {
   @@index([supplierId])
   @@index([email])
   @@index([phone])
+}
+
+model PurchaseOrder {
+  id             String              @id @default(cuid())
+  companyId      String
+  supplierId     String
+  sequenceNumber Int
+  number         String
+  status         PurchaseOrderStatus @default(DRAFT)
+  orderDate      DateTime            @default(now())
+  expectedAt     DateTime?
+  currency       String              @default("ARS")
+  supplierNameSnapshot String
+  supplierTaxIdSnapshot String?
+  notes          String?
+  sentAt         DateTime?
+  cancelledAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  company  Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  supplier Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items     PurchaseOrderItem[]
+  receipts  GoodsReceipt[]
+
+  @@unique([companyId, sequenceNumber])
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([supplierId])
+  @@index([orderDate])
+  @@index([expectedAt])
+}
+
+model PurchaseOrderItem {
+  id              String   @id @default(cuid())
+  purchaseOrderId String
+  catalogItemId   String
+  descriptionSnapshot String
+  skuSnapshot     String?
+  unitSnapshot    String?
+  quantity        Decimal  @db.Decimal(14, 3)
+  unitCost        Decimal  @db.Decimal(14, 2)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  catalogItem   CatalogItem        @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+  receiptItems  GoodsReceiptItem[]
+
+  @@index([purchaseOrderId])
+  @@index([catalogItemId])
+}
+
+model GoodsReceipt {
+  id             String             @id @default(cuid())
+  companyId      String
+  purchaseOrderId String
+  supplierId     String
+  sequenceNumber Int
+  number         String
+  status         GoodsReceiptStatus @default(DRAFT)
+  supplierNameSnapshot String
+  receivedAt     DateTime?
+  confirmedAt    DateTime?
+  notes          String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  company       Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  supplier      Supplier      @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  items         GoodsReceiptItem[]
+
+  @@unique([companyId, sequenceNumber])
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([purchaseOrderId])
+  @@index([supplierId])
+  @@index([receivedAt])
+}
+
+model GoodsReceiptItem {
+  id                  String   @id @default(cuid())
+  goodsReceiptId      String
+  purchaseOrderItemId String
+  catalogItemId       String
+  descriptionSnapshot String
+  quantity            Decimal  @db.Decimal(14, 3)
+  unitCostSnapshot    Decimal  @db.Decimal(14, 2)
+  createdAt           DateTime @default(now())
+
+  goodsReceipt      GoodsReceipt      @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  purchaseOrderItem PurchaseOrderItem @relation(fields: [purchaseOrderItemId], references: [id], onDelete: Restrict)
+  catalogItem       CatalogItem       @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
+
+  @@index([goodsReceiptId])
+  @@index([purchaseOrderItemId])
+  @@index([catalogItemId])
 }
 
 model Pack {
