@@ -83,6 +83,28 @@ enum VehicleType {
   OTHER
 }
 
+enum SupplierFiscalCondition {
+  RESPONSABLE_INSCRIPTO
+  MONOTRIBUTO
+  EXENTO
+  CONSUMIDOR_FINAL
+  OTHER
+}
+
+enum SupplierClassification {
+  GOODS
+  SERVICES
+  RENTAL
+  LOGISTICS
+  MIXED
+  OTHER
+}
+
+enum SupplierStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -272,6 +294,7 @@ model Company {
   employees                Employee[]
   carriers                 Carrier[]
   vehicles                 Vehicle[]
+  suppliers                Supplier[]
 
 }
 
@@ -825,6 +848,67 @@ model Vehicle {
   @@index([carrierId])
   @@index([type])
   @@index([isActive])
+}
+
+model Supplier {
+  id        String @id @default(cuid())
+  companyId String
+
+  legalName       String
+  tradeName       String?
+  taxId           String?
+  fiscalCondition SupplierFiscalCondition @default(OTHER)
+  classification  SupplierClassification  @default(OTHER)
+  status          SupplierStatus          @default(ACTIVE)
+
+  address    String?
+  city       String?
+  province   String?
+  postalCode String?
+  country    String? @default("Argentina")
+
+  bankName          String?
+  bankAccountType   String?
+  bankAccountNumber String?
+  bankCbu            String?
+  bankAlias          String?
+
+  notes String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  contacts   SupplierContact[]
+  subrentals Subrental[]
+
+  @@unique([companyId, taxId])
+  @@index([companyId])
+  @@index([legalName])
+  @@index([tradeName])
+  @@index([classification])
+  @@index([status])
+}
+
+model SupplierContact {
+  id         String @id @default(cuid())
+  supplierId String
+
+  name      String
+  role      String?
+  email     String?
+  phone     String?
+  isPrimary Boolean @default(false)
+  notes     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId])
+  @@index([email])
+  @@index([phone])
 }
 
 model Pack {
@@ -1416,6 +1500,7 @@ model Subrental {
   companyId     String
   catalogItemId String
   operationId   String?
+  supplierId    String?
 
   providerName String
   quantity     Decimal @db.Decimal(14, 3)
@@ -1431,8 +1516,10 @@ model Subrental {
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id], onDelete: Restrict)
   operation   Operation?  @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  supplier    Supplier?   @relation(fields: [supplierId], references: [id], onDelete: SetNull)
 
   @@index([companyId])
+  @@index([supplierId])
   @@index([catalogItemId])
   @@index([operationId])
   @@index([status])

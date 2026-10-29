@@ -22,6 +22,7 @@ export async function PUT(request: Request, context: Context) {
     const updated = await updateDraftSubrental(company.id, id, {
       catalogItemId: String(body.catalogItemId ?? ""),
       operationId: typeof body.operationId === "string" && body.operationId ? body.operationId : null,
+      supplierId: typeof body.supplierId === "string" && body.supplierId ? body.supplierId : null,
       providerName: String(body.providerName ?? ""),
       quantity: Number(body.quantity),
       startsAt: String(body.startsAt ?? ""),

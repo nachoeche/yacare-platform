@@ -9,6 +9,36 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Proveedores
+
+- Se agregó el módulo `Supplier management`.
+- Se incorporó la entidad `Supplier` como maestro único de proveedores.
+- Se incorporó `SupplierContact` para administrar múltiples contactos por proveedor.
+- Los proveedores permiten registrar razón social, nombre comercial, CUIT, condición fiscal, clasificación, estado, dirección y notas.
+- Se agregaron datos bancarios como banco, tipo de cuenta, número de cuenta, CBU/CVU y alias.
+- Se incorporaron los estados `ACTIVE` e `INACTIVE`.
+- Se incorporaron condiciones fiscales `RESPONSABLE_INSCRIPTO`, `MONOTRIBUTO`, `EXENTO`, `CONSUMIDOR_FINAL` y `OTHER`.
+- Se incorporaron clasificaciones `GOODS`, `SERVICES`, `RENTAL`, `LOGISTICS`, `MIXED` y `OTHER`.
+- Los contactos permiten registrar nombre, rol/área, email, teléfono, contacto principal y notas.
+- Se permite crear un contacto principal inicial junto con el proveedor.
+- Los datos bancarios sensibles no se copian al `AuditLog`.
+- Se agregó `Subrental.supplierId` como vínculo opcional hacia el maestro formal de proveedores.
+- Se conserva `Subrental.providerName` como snapshot histórico.
+- Los Subalquileres continúan permitiendo proveedores manuales no registrados.
+- La eliminación de proveedores queda bloqueada cuando existe historial; en esos casos se prioriza `INACTIVE`.
+- Se incorporaron permisos RBAC `suppliers.read`, `suppliers.create`, `suppliers.update` y `suppliers.delete`.
+- OWNER y ADMIN reciben los permisos correspondientes mediante la migración.
+- Se agregó la pantalla `/dashboard/suppliers`.
+- Se agregó soporte para búsqueda, alta, edición, condición fiscal, clasificación, banco, dirección y contactos.
+- Se agregó `Proveedores` a la navegación principal.
+- El módulo queda preparado como maestro base para Compras, Gastos, Cuentas a pagar y Pagos.
+- Se agregó la migración `20261029030000_add_supplier_management`.
+- Se agregó `npm run suppliers:check`.
+- El smoke test valida Supplier, SupplierContact, integración con Subrental, RBAC y aislamiento multiempresa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run suppliers:check` y `npm run build`.
+
+
+
 ### Versionado y duplicación de Presupuestos
 
 - Se agregó el módulo `Quote versioning`.

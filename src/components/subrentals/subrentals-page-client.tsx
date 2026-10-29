@@ -31,8 +31,11 @@ type Operation = {
   endsAt: string | null;
 };
 
+type SupplierOption = { id: string; legalName: string; tradeName: string | null; classification: string };
+
 type Subrental = {
   id: string;
+  supplierId: string | null;
   providerName: string;
   quantity: number;
   startsAt: string;
@@ -53,11 +56,13 @@ type Props = {
   initialSubrentals: Subrental[];
   products: Product[];
   operations: Operation[];
+  suppliers: SupplierOption[];
 };
 
 type FormState = {
   catalogItemId: string;
   operationId: string;
+  supplierId: string;
   providerName: string;
   quantity: string;
   startsAt: string;
@@ -69,6 +74,7 @@ type FormState = {
 const emptyForm: FormState = {
   catalogItemId: "",
   operationId: "",
+  supplierId: "",
   providerName: "",
   quantity: "",
   startsAt: "",
@@ -102,6 +108,7 @@ export function SubrentalsPageClient({
   initialSubrentals,
   products,
   operations,
+  suppliers,
 }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialSubrentals);
@@ -148,6 +155,7 @@ export function SubrentalsPageClient({
     setForm({
       catalogItemId: item.catalogItemId,
       operationId: item.operationId ?? "",
+      supplierId: item.supplierId ?? "",
       providerName: item.providerName,
       quantity: String(item.quantity),
       startsAt: toLocalInput(item.startsAt),
@@ -354,8 +362,14 @@ export function SubrentalsPageClient({
                   {products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.sku ? ` · ${product.sku}` : ""}</option>)}
                 </select>
               </Field>
-              <Field label="Proveedor">
-                <input value={form.providerName} onChange={(e) => setForm({ ...form, providerName: e.target.value })} className="input" placeholder="Nombre o razón social" />
+              <Field label="Proveedor registrado">
+                <select value={form.supplierId} onChange={(e) => { const supplierId=e.target.value; const supplier=suppliers.find((x)=>x.id===supplierId); setForm({ ...form, supplierId, providerName: supplier ? (supplier.tradeName || supplier.legalName) : form.providerName }); }} className="input">
+                  <option value="">Proveedor manual / no registrado</option>
+                  {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.tradeName || supplier.legalName}</option>)}
+                </select>
+              </Field>
+              <Field label={form.supplierId ? "Proveedor (snapshot)" : "Proveedor manual"}>
+                <input value={form.providerName} onChange={(e) => setForm({ ...form, providerName: e.target.value })} className="input" placeholder="Nombre o razón social" disabled={Boolean(form.supplierId)} />
               </Field>
               <Field label="Cantidad">
                 <input type="number" min="0.001" step="0.001" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="input" />
