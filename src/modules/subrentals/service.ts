@@ -6,6 +6,7 @@ type SubrentalStatus = "DRAFT" | "CONFIRMED" | "CANCELLED" | "COMPLETED";
 type SubrentalInput = {
   catalogItemId: string;
   operationId?: string | null;
+  supplierId?: string | null;
   providerName: string;
   quantity: number;
   startsAt: string | Date;
@@ -29,7 +30,7 @@ function validateInput(input: SubrentalInput) {
   const startsAt = toDate(input.startsAt, "La fecha de inicio");
   const endsAt = toDate(input.endsAt, "La fecha de fin");
 
-  if (!providerName) throw new Error("El proveedor es obligatorio.");
+  if (!providerName && !input.supplierId) throw new Error("El proveedor es obligatorio.");
   if (!Number.isFinite(quantity) || quantity <= 0) {
     throw new Error("La cantidad debe ser mayor a cero.");
   }
@@ -55,9 +56,10 @@ async function validateReferences(
   tx: Prisma.TransactionClient | typeof prisma,
   companyId: string,
   catalogItemId: string,
-  operationId: string | null
+  operationId: string | null,
+  supplierId: string | null
 ) {
-  const [item, operation] = await Promise.all([
+  const [item, operation, supplier] = await Promise.all([
     tx.catalogItem.findFirst({
       where: {
         id: catalogItemId,
@@ -74,6 +76,12 @@ async function validateReferences(
           select: { id: true },
         })
       : Promise.resolve(null),
+    supplierId
+      ? tx.supplier.findFirst({
+          where: { id: supplierId, companyId, status: "ACTIVE" },
+          select: { id: true, legalName: true, tradeName: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   if (!item) {
@@ -82,6 +90,10 @@ async function validateReferences(
   if (operationId && !operation) {
     throw new Error("La operación relacionada no existe o pertenece a otra empresa.");
   }
+  if (supplierId && !supplier) {
+    throw new Error("El proveedor seleccionado no existe, está inactivo o pertenece a otra empresa.");
+  }
+  return { supplier };
 }
 
 async function lockProduct(
@@ -118,6 +130,7 @@ const include = {
   catalogItem: {
     select: { id: true, name: true, sku: true, unit: true },
   },
+  supplier: { select: { id: true, legalName: true, tradeName: true, status: true } },
   operation: {
     select: { id: true, name: true, status: true, startsAt: true, endsAt: true },
   },
@@ -143,7 +156,7 @@ export async function listSubrentals(companyId: string) {
 }
 
 export async function getSubrentalOptions(companyId: string) {
-  const [products, operations] = await Promise.all([
+  const [products, operations, suppliers] = await Promise.all([
     prisma.catalogItem.findMany({
       where: {
         companyId,
@@ -162,10 +175,16 @@ export async function getSubrentalOptions(companyId: string) {
       select: { id: true, name: true, status: true, startsAt: true, endsAt: true },
       orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
     }),
+    prisma.supplier.findMany({
+      where: { companyId, status: "ACTIVE" },
+      select: { id: true, legalName: true, tradeName: true, classification: true },
+      orderBy: { legalName: "asc" },
+    }),
   ]);
 
   return {
     products,
+    suppliers,
     operations: operations.map((operation) => ({
       ...operation,
       startsAt: operation.startsAt?.toISOString() ?? null,
@@ -178,14 +197,17 @@ export async function createSubrental(companyId: string, input: SubrentalInput) 
   const values = validateInput(input);
 
   return prisma.$transaction(async (tx) => {
-    await validateReferences(tx, companyId, input.catalogItemId, values.operationId);
+    const supplierId = input.supplierId || null;
+    const { supplier } = await validateReferences(tx, companyId, input.catalogItemId, values.operationId, supplierId);
+    const providerName = supplier ? (supplier.tradeName || supplier.legalName) : values.providerName;
 
     const created = await tx.subrental.create({
       data: {
         companyId,
         catalogItemId: input.catalogItemId,
         operationId: values.operationId,
-        providerName: values.providerName,
+        supplierId,
+        providerName,
         quantity: new Prisma.Decimal(values.quantity),
         startsAt: values.startsAt,
         endsAt: values.endsAt,
@@ -214,14 +236,17 @@ export async function updateDraftSubrental(
       throw new Error("Solo se pueden editar subalquileres en borrador.");
     }
 
-    await validateReferences(tx, companyId, input.catalogItemId, values.operationId);
+    const supplierId = input.supplierId || null;
+    const { supplier } = await validateReferences(tx, companyId, input.catalogItemId, values.operationId, supplierId);
+    const providerName = supplier ? (supplier.tradeName || supplier.legalName) : values.providerName;
 
     const updated = await tx.subrental.update({
       where: { id },
       data: {
         catalogItemId: input.catalogItemId,
         operationId: values.operationId,
-        providerName: values.providerName,
+        supplierId,
+        providerName,
         quantity: new Prisma.Decimal(values.quantity),
         startsAt: values.startsAt,
         endsAt: values.endsAt,

@@ -28,6 +28,11 @@ export const PERMISSIONS = {
   CARRIERS_UPDATE: "carriers.update",
   CARRIERS_DELETE: "carriers.delete",
 
+  SUPPLIERS_READ: "suppliers.read",
+  SUPPLIERS_CREATE: "suppliers.create",
+  SUPPLIERS_UPDATE: "suppliers.update",
+  SUPPLIERS_DELETE: "suppliers.delete",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -86,6 +91,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.CARRIERS_CREATE, name: "Crear transportistas", description: "Crear transportistas y vehículos." },
   { key: PERMISSIONS.CARRIERS_UPDATE, name: "Editar transportistas", description: "Modificar transportistas, vehículos y datos de pago." },
   { key: PERMISSIONS.CARRIERS_DELETE, name: "Eliminar transportistas", description: "Eliminar transportistas y vehículos cuando no poseen historial operativo." },
+  { key: PERMISSIONS.SUPPLIERS_READ, name: "Ver proveedores", description: "Consultar proveedores y contactos." },
+  { key: PERMISSIONS.SUPPLIERS_CREATE, name: "Crear proveedores", description: "Crear proveedores y contactos." },
+  { key: PERMISSIONS.SUPPLIERS_UPDATE, name: "Editar proveedores", description: "Modificar proveedores, contactos y datos bancarios." },
+  { key: PERMISSIONS.SUPPLIERS_DELETE, name: "Eliminar proveedores", description: "Eliminar proveedores cuando no poseen historial asociado." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },

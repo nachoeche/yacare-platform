@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     const created = await createSubrental(company.id, {
       catalogItemId: String(body.catalogItemId ?? ""),
       operationId: typeof body.operationId === "string" && body.operationId ? body.operationId : null,
+      supplierId: typeof body.supplierId === "string" && body.supplierId ? body.supplierId : null,
       providerName: String(body.providerName ?? ""),
       quantity: Number(body.quantity),
       startsAt: String(body.startsAt ?? ""),

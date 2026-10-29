@@ -19,6 +19,7 @@ export default async function SubrentalsPage() {
       initialSubrentals={subrentals}
       products={options.products}
       operations={options.operations}
+      suppliers={options.suppliers}
     />
   );
 }

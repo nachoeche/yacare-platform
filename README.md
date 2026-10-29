@@ -25,6 +25,8 @@ Empleados / legajos
 ↓
 Transportistas / vehículos
 ↓
+Proveedores
+↓
 Packs
 ↓
 Presupuestos
@@ -3458,6 +3460,354 @@ El smoke test valida:
 - integridad de la información comercial.
 
 Con este módulo, los Presupuestos pueden evolucionar comercialmente sin perder la propuesta exacta que fue enviada o aceptada.
+
+---
+
+## Proveedores
+
+### Supplier management
+
+Yacaré incorpora un maestro formal de proveedores como base reutilizable para compras, gastos, subalquileres, cuentas a pagar y pagos.
+
+La regla central es:
+
+```text
+Supplier
+→ maestro único de proveedor
+
+SupplierContact
+→ contactos asociados
+```
+
+El objetivo es evitar proveedores paralelos por módulo y construir una única fuente de verdad administrativa.
+
+### Modelo de proveedor
+
+Se incorpora:
+
+```text
+Supplier
+```
+
+con información como:
+
+- razón social;
+- nombre comercial;
+- CUIT;
+- condición fiscal;
+- clasificación;
+- estado;
+- dirección;
+- ciudad;
+- provincia;
+- código postal;
+- país;
+- banco;
+- tipo de cuenta;
+- número de cuenta;
+- CBU / CVU;
+- alias;
+- notas.
+
+### Estado
+
+Los proveedores utilizan:
+
+```text
+ACTIVE
+INACTIVE
+```
+
+Esto permite conservar proveedores con historial sin eliminarlos físicamente.
+
+### Condición fiscal
+
+Se contemplan condiciones habituales para el contexto argentino:
+
+```text
+RESPONSABLE_INSCRIPTO
+MONOTRIBUTO
+EXENTO
+CONSUMIDOR_FINAL
+OTHER
+```
+
+La condición fiscal forma parte del maestro y queda disponible para futuros módulos de Compras, Facturación y Administración.
+
+### Clasificación
+
+Se incorporan categorías generales:
+
+```text
+GOODS
+SERVICES
+RENTAL
+LOGISTICS
+MIXED
+OTHER
+```
+
+Esto permite identificar rápidamente el rol principal del proveedor sin introducir una taxonomía excesivamente compleja.
+
+Ejemplos:
+
+```text
+Proveedor de bebidas
+→ GOODS
+
+Empresa de limpieza
+→ SERVICES
+
+Proveedor de vajilla alquilada
+→ RENTAL
+
+Empresa de transporte
+→ LOGISTICS
+```
+
+### Contactos
+
+Se incorpora:
+
+```text
+SupplierContact
+```
+
+Un proveedor puede tener múltiples contactos.
+
+Cada contacto puede registrar:
+
+```text
+Nombre
+Rol / área
+Email
+Teléfono
+Contacto principal
+Notas
+```
+
+Esto permite separar, por ejemplo:
+
+```text
+Ventas
+Administración
+Cobranzas
+Logística
+```
+
+dentro del mismo proveedor.
+
+Durante el alta puede registrarse también un contacto principal inicial.
+
+### Datos bancarios
+
+El proveedor puede conservar:
+
+```text
+Banco
+Tipo de cuenta
+Número de cuenta
+CBU / CVU
+Alias
+```
+
+Estos datos quedan disponibles para futuros procesos administrativos y de pagos.
+
+Los eventos de auditoría no copian información bancaria sensible al `AuditLog`.
+
+### Integración con Subalquileres
+
+Los Subalquileres utilizaban inicialmente:
+
+```text
+providerName
+```
+
+como snapshot textual.
+
+Supplier management incorpora:
+
+```text
+Subrental.supplierId
+→ Supplier?
+```
+
+sin eliminar `providerName`.
+
+La estructura queda:
+
+```text
+Subrental
+├── supplierId
+└── providerName
+```
+
+Esto permite que un subalquiler nuevo seleccione un proveedor formal mientras conserva un snapshot histórico del nombre utilizado.
+
+Ejemplo:
+
+```text
+Supplier actual:
+Alquileres del Plata S.A.
+
+providerName snapshot:
+Alquileres del Plata
+```
+
+Modificar posteriormente el maestro no cambia el nombre histórico almacenado en el Subalquiler.
+
+### Proveedor manual
+
+Los Subalquileres continúan permitiendo utilizar un proveedor no registrado.
+
+Por lo tanto:
+
+```text
+supplierId = null
+providerName = texto libre
+```
+
+sigue siendo válido.
+
+Esto permite flexibilidad operativa sin obligar a crear un maestro para cada proveedor ocasional.
+
+### Eliminación segura
+
+Un proveedor puede eliminarse únicamente cuando todavía no posee historial.
+
+Si ya fue utilizado, por ejemplo en:
+
+```text
+Subrental
+```
+
+se bloquea el borrado físico y debe utilizarse:
+
+```text
+ACTIVE
+→ INACTIVE
+```
+
+Este mismo criterio queda preparado para extenderse posteriormente a:
+
+```text
+PurchaseOrder
+GoodsReceipt
+SupplierInvoice
+Expense
+AccountsPayable
+Payment
+```
+
+### RBAC
+
+Se incorporan permisos específicos:
+
+```text
+suppliers.read
+suppliers.create
+suppliers.update
+suppliers.delete
+```
+
+La gestión de proveedores queda protegida por el sistema RBAC multiempresa existente.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/suppliers
+```
+
+La pantalla permite:
+
+- listar proveedores;
+- buscar;
+- crear;
+- editar;
+- registrar condición fiscal;
+- registrar clasificación;
+- administrar datos bancarios;
+- administrar dirección;
+- activar/desactivar;
+- administrar múltiples contactos;
+- definir contacto principal;
+- eliminar únicamente cuando no existe historial.
+
+La navegación principal incorpora:
+
+```text
+Proveedores
+```
+
+como módulo administrativo propio.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Supplier
+SupplierContact
+SupplierFiscalCondition
+SupplierClassification
+SupplierStatus
+Subrental.supplierId
+```
+
+La migración es:
+
+```text
+20261029030000_add_supplier_management
+```
+
+La relación con Subalquileres es opcional para preservar compatibilidad histórica.
+
+### Base para Compras
+
+Este módulo funciona como fundamento del siguiente flujo administrativo:
+
+```text
+Supplier
+↓
+PurchaseOrder
+↓
+GoodsReceipt
+↓
+SupplierInvoice / Expense
+↓
+AccountsPayable
+↓
+Payment
+```
+
+El maestro de proveedor se reutilizará en todas esas etapas en lugar de crear entidades paralelas.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run suppliers:check
+npm run build
+```
+
+El smoke test valida:
+
+- existencia de `Supplier`;
+- existencia de `SupplierContact`;
+- integración con `Subrental.supplierId`;
+- creación de proveedor;
+- creación de contacto;
+- relación proveedor/contacto;
+- permisos RBAC;
+- aislamiento multiempresa.
+
+Con este módulo, Yacaré queda preparado para iniciar el ciclo formal de Compras y recepciones.
 
 ---
 

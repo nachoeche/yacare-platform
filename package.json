@@ -23,7 +23,8 @@
     "agenda:check": "node --env-file=.env scripts/check-operations-agenda.mjs",
     "employees:check": "node --env-file=.env scripts/check-employees.mjs",
     "carriers:check": "node --env-file=.env scripts/check-carriers.mjs",
-    "quote-versioning:check": "node --env-file=.env scripts/check-quote-versioning.mjs"
+    "quote-versioning:check": "node --env-file=.env scripts/check-quote-versioning.mjs",
+    "suppliers:check": "node --env-file=.env scripts/check-suppliers.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",
