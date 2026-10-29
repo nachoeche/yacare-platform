@@ -23,6 +23,8 @@ Recursos
 ↓
 Empleados / legajos
 ↓
+Transportistas / vehículos
+↓
 Packs
 ↓
 Presupuestos
@@ -2742,6 +2744,328 @@ El smoke test valida:
 - aislamiento multiempresa.
 
 La liquidación de sueldos queda explícitamente fuera del alcance de esta etapa.
+
+---
+
+## Transportistas y vehículos
+
+### Carrier management
+
+Yacaré incorpora un maestro específico de transportistas y vehículos para planificar y ejecutar entregas y retiros sin mezclar estos conceptos con Recursos genéricos.
+
+La separación conceptual es:
+
+```text
+Carrier
+→ actor logístico
+
+Vehicle
+→ medio físico
+```
+
+Un transportista puede ser propio o externo y puede poseer múltiples vehículos.
+
+### Transportistas
+
+Se incorpora:
+
+```text
+Carrier
+```
+
+con información como:
+
+- nombre;
+- razón social;
+- CUIT;
+- teléfono;
+- tipo;
+- banco;
+- CBU / CVU;
+- alias;
+- forma y condiciones de pago;
+- notas;
+- estado activo/inactivo.
+
+Los tipos soportados son:
+
+```text
+INTERNAL
+EXTERNAL
+```
+
+Esto permite distinguir flota propia de proveedores logísticos externos sin duplicar el dominio.
+
+### Vehículos
+
+Se incorpora:
+
+```text
+Vehicle
+```
+
+con información como:
+
+- nombre;
+- patente;
+- tipo;
+- marca;
+- modelo;
+- dimensiones;
+- capacidad de carga;
+- notas;
+- estado activo/inactivo;
+- transportista asociado opcional.
+
+Los tipos soportados incluyen:
+
+```text
+CAR
+VAN
+TRUCK
+MOTORCYCLE
+TRAILER
+OTHER
+```
+
+Un `Carrier` puede poseer múltiples vehículos.
+
+También puede existir un vehículo sin transportista asociado, por ejemplo cuando forma parte de la flota propia todavía no asignada.
+
+### Alta conjunta de transportista y vehículo
+
+El formulario de alta permite crear un transportista y, opcionalmente, registrar su primer vehículo en el mismo flujo.
+
+La interfaz separa visualmente:
+
+```text
+Datos del transportista
++
+Vehículo inicial
+```
+
+pero internamente persiste dos entidades independientes.
+
+Esto permite una experiencia operativa simple sin sacrificar el modelo de datos.
+
+El vehículo inicial puede registrar:
+
+- modelo;
+- patente;
+- dimensiones de caja;
+- capacidad de carga.
+
+### Asignación a Operaciones
+
+`Operation` puede registrar transportista y vehículo general mediante:
+
+```text
+carrierId
+vehicleId
+```
+
+y una asignación específica para retiro:
+
+```text
+pickupCarrierId
+pickupVehicleId
+```
+
+Esto permite representar, por ejemplo:
+
+```text
+Entrega:
+Carrier A
+Camión 1
+
+Retiro:
+Carrier B
+Camioneta 2
+```
+
+sin crear una entidad `Pickup` prematuramente.
+
+El retiro continúa planificándose mediante:
+
+```text
+Operation.pickupAt
+```
+
+mientras que Carrier y Vehicle aportan quién y con qué medio se realizará.
+
+### Integración con remitos y entregas
+
+`DeliveryNote` y `Delivery` pueden vincular:
+
+```text
+carrierId
+vehicleId
+```
+
+sin eliminar:
+
+```text
+carrierName
+```
+
+El nombre textual continúa funcionando como snapshot histórico.
+
+La estructura conceptual queda:
+
+```text
+DeliveryNote / Delivery
+├── carrierId
+├── vehicleId
+└── carrierName
+```
+
+De esta forma, modificar posteriormente el maestro no altera documentos emitidos ni entregas históricas.
+
+### Compatibilidad histórica
+
+La regla es:
+
+```text
+Maestro actual
+≠
+Documento histórico
+```
+
+Si cambia el nombre, razón social o vehículo de un transportista, los documentos existentes conservan su representación histórica mediante snapshot.
+
+### Validaciones
+
+Yacaré valida que:
+
+```text
+Carrier.companyId
+=
+Vehicle.companyId
+=
+tenant activo
+```
+
+y evita combinaciones inconsistentes.
+
+Si un vehículo está asociado a un transportista:
+
+```text
+Vehicle.carrierId
+```
+
+no puede combinarse accidentalmente con otro Carrier en la misma asignación.
+
+### Eliminación segura
+
+Los transportistas y vehículos pueden eliminarse únicamente cuando no poseen historial operativo.
+
+Si ya están utilizados en:
+
+```text
+Operation
+DeliveryNote
+Delivery
+Pickup planificado
+```
+
+se prioriza:
+
+```text
+isActive = false
+```
+
+en lugar de borrado físico.
+
+Esto preserva la trazabilidad de Operaciones y documentos históricos.
+
+### RBAC
+
+Se incorporan permisos específicos:
+
+```text
+carriers.read
+carriers.create
+carriers.update
+carriers.delete
+```
+
+La administración de transportistas queda protegida por el sistema RBAC multiempresa existente.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/carriers
+```
+
+La pantalla permite:
+
+- listar transportistas;
+- buscar por nombre, razón social, CUIT o teléfono;
+- crear transportistas;
+- editar datos;
+- administrar información de pago;
+- activar/desactivar;
+- crear un vehículo inicial;
+- agregar múltiples vehículos;
+- editar vehículos;
+- consultar patente, modelo, dimensiones y capacidad;
+- eliminar únicamente cuando no existe historial.
+
+El formulario utiliza modales propios de Yacaré y no depende de `window.prompt()`.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Carrier
+Vehicle
+CarrierType
+VehicleType
+```
+
+y relaciones con:
+
+```text
+Operation
+DeliveryNote
+Delivery
+```
+
+Las migraciones incorporadas son:
+
+```text
+20261029010000_add_carrier_management
+20261029013000_add_vehicle_dimensions
+```
+
+La segunda agrega el campo estructurado de dimensiones al vehículo.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run carriers:check
+npm run build
+```
+
+El smoke test valida:
+
+- existencia de Carrier;
+- existencia de Vehicle;
+- asignaciones a Operation;
+- asignaciones a DeliveryNote;
+- asignaciones a Delivery;
+- permisos RBAC;
+- integridad multiempresa.
+
+El módulo queda preparado para evolucionar posteriormente hacia flota avanzada, costos logísticos y seguimiento de viajes sin introducir complejidad prematura.
 
 ---
 

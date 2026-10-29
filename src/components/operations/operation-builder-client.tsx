@@ -6,6 +6,7 @@ import { ReturnableInventoryPanel } from "@/components/operations/returnable-inv
 import Link from "next/link";
 
 import {
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -161,6 +162,11 @@ type OperationView = {
   responsibleName:
     | string
     | null;
+
+  carrierId?: string | null;
+  vehicleId?: string | null;
+  pickupCarrierId?: string | null;
+  pickupVehicleId?: string | null;
 
   location:
     | string
@@ -3539,6 +3545,18 @@ function EditOperationDialog({
   const [deliveryAt, setDeliveryAt] = useState(toDateTimeLocal(operation.deliveryAt));
   const [pickupAt, setPickupAt] = useState(toDateTimeLocal(operation.pickupAt));
   const [responsibleName, setResponsibleName] = useState(operation.responsibleName ?? "");
+  const [carrierOptions, setCarrierOptions] = useState<Array<{ id: string; name: string; vehicles: Array<{ id: string; name: string; plate: string | null }> }>>([]);
+  const [carrierId, setCarrierId] = useState(operation.carrierId ?? "");
+  const [vehicleId, setVehicleId] = useState(operation.vehicleId ?? "");
+  const [pickupCarrierId, setPickupCarrierId] = useState(operation.pickupCarrierId ?? "");
+  const [pickupVehicleId, setPickupVehicleId] = useState(operation.pickupVehicleId ?? "");
+
+  useEffect(() => {
+    void fetch("/api/carriers/options", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("No se pudieron cargar transportistas.")))
+      .then((data) => setCarrierOptions(data.carriers ?? []))
+      .catch(() => setCarrierOptions([]));
+  }, []);
 
   const [
     location,
@@ -3618,6 +3636,11 @@ function EditOperationDialog({
                 responsibleName:
                   responsibleName.trim() ||
                   null,
+
+                carrierId: carrierId || null,
+                vehicleId: vehicleId || null,
+                pickupCarrierId: pickupCarrierId || null,
+                pickupVehicleId: pickupVehicleId || null,
 
                 location:
                   location ||
@@ -3855,6 +3878,33 @@ function EditOperationDialog({
             className={inputClass}
           />
         </Field>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Transportista entrega / operación">
+            <select value={carrierId} onChange={(event) => { setCarrierId(event.target.value); setVehicleId(""); }} className={inputClass}>
+              <option value="">Sin transportista</option>
+              {carrierOptions.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Vehículo entrega / operación">
+            <select value={vehicleId} onChange={(event) => setVehicleId(event.target.value)} className={inputClass}>
+              <option value="">Sin vehículo</option>
+              {(carrierOptions.find((carrier) => carrier.id === carrierId)?.vehicles ?? []).map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate ? ` · ${vehicle.plate}` : ""}</option>)}
+            </select>
+          </Field>
+          <Field label="Transportista retiro">
+            <select value={pickupCarrierId} onChange={(event) => { setPickupCarrierId(event.target.value); setPickupVehicleId(""); }} className={inputClass}>
+              <option value="">Usar general / sin transportista</option>
+              {carrierOptions.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Vehículo retiro">
+            <select value={pickupVehicleId} onChange={(event) => setPickupVehicleId(event.target.value)} className={inputClass}>
+              <option value="">Usar general / sin vehículo</option>
+              {(carrierOptions.find((carrier) => carrier.id === pickupCarrierId)?.vehicles ?? []).map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate ? ` · ${vehicle.plate}` : ""}</option>)}
+            </select>
+          </Field>
+        </div>
 
         <Field label="Ubicación">
           <input

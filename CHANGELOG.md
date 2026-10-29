@@ -9,6 +9,43 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Transportistas y vehículos
+
+- Se agregó el módulo `Carrier management`.
+- Se incorporó la entidad `Carrier` para representar transportistas propios o externos.
+- Se incorporó la entidad `Vehicle` para representar vehículos logísticos.
+- Se mantuvo la separación conceptual `Carrier = actor logístico` y `Vehicle = medio físico`.
+- Se incorporaron los tipos de transportista `INTERNAL` y `EXTERNAL`.
+- Se incorporaron tipos de vehículo como `CAR`, `VAN`, `TRUCK`, `MOTORCYCLE`, `TRAILER` y `OTHER`.
+- Los transportistas permiten registrar nombre, razón social, CUIT, teléfono, tipo, banco, CBU/CVU, alias, datos de pago, notas y estado activo.
+- Los vehículos permiten registrar nombre, patente, tipo, marca, modelo, dimensiones, capacidad, notas y estado activo.
+- Un transportista puede poseer múltiples vehículos.
+- También se permite un vehículo sin Carrier asociado.
+- El alta de transportista permite crear opcionalmente un vehículo inicial en el mismo flujo.
+- Se agregó `Operation.carrierId` y `Operation.vehicleId`.
+- Se agregó `Operation.pickupCarrierId` y `Operation.pickupVehicleId` para planificación específica de retiros.
+- No se creó una entidad `Pickup`; el retiro continúa derivándose de `Operation.pickupAt`.
+- Se agregaron `carrierId` y `vehicleId` a `DeliveryNote`.
+- Se agregaron `carrierId` y `vehicleId` a `Delivery`.
+- Se conserva `carrierName` como snapshot histórico para compatibilidad documental.
+- Los cambios posteriores en el maestro no modifican remitos ni entregas históricas.
+- Se valida que Carrier y Vehicle pertenezcan al mismo tenant.
+- Se evita combinar un vehículo asociado a un Carrier con otro transportista diferente.
+- La eliminación de transportistas y vehículos queda bloqueada cuando existe historial operativo; en esos casos se prioriza desactivación.
+- Se incorporaron permisos RBAC `carriers.read`, `carriers.create`, `carriers.update` y `carriers.delete`.
+- OWNER y ADMIN reciben los permisos correspondientes mediante migración.
+- Se agregó la pantalla `/dashboard/carriers`.
+- Se reemplazaron los flujos basados en `window.prompt()` por modales consistentes con la UI de Yacaré.
+- Se agregó soporte para búsqueda por nombre, razón social, CUIT y teléfono.
+- Se agregó soporte para alta y edición de vehículos.
+- Se agregó la migración `20261029010000_add_carrier_management`.
+- Se agregó la migración `20261029013000_add_vehicle_dimensions`.
+- Se agregó `npm run carriers:check`.
+- El smoke test valida Carrier, Vehicle, relaciones operativas, permisos RBAC y aislamiento multiempresa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run carriers:check` y `npm run build`.
+
+
+
 ### Empleados y legajos
 
 - Se agregó el módulo `Employee management`.

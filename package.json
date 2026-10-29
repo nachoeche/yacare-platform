@@ -21,7 +21,8 @@
     "delivery-notes:check": "node --env-file=.env scripts/check-delivery-notes.mjs",
     "returns:check": "node --env-file=.env scripts/check-returns-damages.mjs",
     "agenda:check": "node --env-file=.env scripts/check-operations-agenda.mjs",
-    "employees:check": "node --env-file=.env scripts/check-employees.mjs"
+    "employees:check": "node --env-file=.env scripts/check-employees.mjs",
+    "carriers:check": "node --env-file=.env scripts/check-carriers.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

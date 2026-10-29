@@ -39,6 +39,10 @@ export type CreateManualOperationInput = {
 
   responsibleName?: string | null;
   responsibleEmployeeId?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
+  pickupCarrierId?: string | null;
+  pickupVehicleId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };
@@ -56,6 +60,10 @@ export type CreateOperationFromQuoteInput = {
 
   responsibleName?: string | null;
   responsibleEmployeeId?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
+  pickupCarrierId?: string | null;
+  pickupVehicleId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };
@@ -75,6 +83,10 @@ export type UpdateOperationInput = {
 
   responsibleName?: string | null;
   responsibleEmployeeId?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
+  pickupCarrierId?: string | null;
+  pickupVehicleId?: string | null;
   location?: string | null;
   internalNotes?: string | null;
 };

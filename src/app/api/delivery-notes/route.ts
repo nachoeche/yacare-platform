@@ -19,6 +19,8 @@ export async function POST(request: Request) {
       companyId: company.id,
       operationId: String(body.operationId ?? ""),
       carrierName: body.carrierName ?? null,
+      carrierId: body.carrierId ?? null,
+      vehicleId: body.vehicleId ?? null,
       notes: body.notes ?? null,
     });
     return NextResponse.json({ deliveryNote }, { status: 201 });

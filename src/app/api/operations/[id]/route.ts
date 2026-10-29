@@ -238,6 +238,11 @@ export async function PUT(
               body.responsibleEmployeeId
             ),
 
+          carrierId: normalizeOptionalString(body.carrierId),
+          vehicleId: normalizeOptionalString(body.vehicleId),
+          pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+          pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
+
           location:
             normalizeOptionalString(
               body.location

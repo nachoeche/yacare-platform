@@ -14,6 +14,7 @@ import {
   RotateCcw,
   CalendarDays,
   UserRoundCog,
+  Route,
   type LucideIcon,
 } from "lucide-react";
 
@@ -54,6 +55,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/employees",
     icon: UserRoundCog,
     permission: "employees.read",
+  },
+  {
+    name: "Transportistas",
+    href: "/dashboard/carriers",
+    icon: Route,
+    permission: "carriers.read",
   },
   {
     name: "Menús / Packs",

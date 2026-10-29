@@ -1,6 +1,7 @@
 import { DeliveryNoteStatus, OperationStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calculateOperationRequirements } from "@/modules/operations/calculations";
+import { validateCarrierVehicle } from "@/modules/carriers/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -51,7 +52,9 @@ export async function listDeliveryNotes(companyId: string) {
     include: {
       operation: { select: { id: true, name: true, startsAt: true, client: { select: { name: true } } } },
       items: true,
-      delivery: true,
+      delivery: { include: { carrier: true, vehicle: true } },
+      carrier: true,
+      vehicle: true,
     },
     orderBy: [{ issuedAt: "desc" }, { sequenceNumber: "desc" }],
   });
@@ -83,7 +86,9 @@ export async function getDeliveryNote(companyId: string, id: string) {
         },
       },
       items: { orderBy: { createdAt: "asc" } },
-      delivery: true,
+      delivery: { include: { carrier: true, vehicle: true } },
+      carrier: true,
+      vehicle: true,
     },
   });
   if (!note) throw new Error("El remito no existe o no pertenece a la empresa activa.");
@@ -121,10 +126,13 @@ export async function createDeliveryNote(input: {
   companyId: string;
   operationId: string;
   carrierName?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
   notes?: string | null;
 }) {
   return prisma.$transaction(async (tx) => {
     const operation = await getOperation(tx, input.companyId, input.operationId);
+    const assignment = await validateCarrierVehicle(input.companyId, input.carrierId, input.vehicleId);
     assertOperationCanDispatch(operation);
 
     await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`delivery-note:${input.companyId}`}, 0))`;
@@ -179,7 +187,9 @@ export async function createDeliveryNote(input: {
         sequenceNumber,
         number: formatDeliveryNoteNumber(sequenceNumber),
         status: DeliveryNoteStatus.ISSUED,
-        carrierName: input.carrierName?.trim() || null,
+        carrierName: assignment.carrier?.name ?? (input.carrierName?.trim() || null),
+        carrierId: assignment.carrier?.id ?? null,
+        vehicleId: assignment.vehicle?.id ?? null,
         notes: input.notes?.trim() || null,
         items: {
           create: items.map((item) => ({
@@ -197,6 +207,8 @@ export async function updateDeliveryNote(input: {
   companyId: string;
   id: string;
   carrierName?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
   notes?: string | null;
   items?: Array<{ id: string; deliveredQuantity: number }>;
 }) {
@@ -363,6 +375,8 @@ export async function confirmDelivery(input: {
   responsibleName: string;
   deliveredAt?: Date;
   carrierName?: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
   notes?: string | null;
 }) {
   const responsibleName = input.responsibleName.trim();
@@ -371,6 +385,7 @@ export async function confirmDelivery(input: {
     throw new Error("La fecha de entrega no es válida.");
   }
 
+  const assignment = await validateCarrierVehicle(input.companyId, input.carrierId, input.vehicleId);
   return prisma.$transaction(async (tx) => {
     const note = await tx.deliveryNote.findFirst({
       where: { id: input.id, companyId: input.companyId },
@@ -471,7 +486,9 @@ export async function confirmDelivery(input: {
         deliveryNoteId: note.id,
         deliveredAt: input.deliveredAt ?? new Date(),
         responsibleName,
-        carrierName: input.carrierName?.trim() || note.carrierName || null,
+        carrierName: assignment.carrier?.name ?? (input.carrierName?.trim() || note.carrierName || null),
+        carrierId: assignment.carrier?.id ?? note.carrierId,
+        vehicleId: assignment.vehicle?.id ?? note.vehicleId,
         notes: input.notes?.trim() || null,
       },
     });
@@ -480,7 +497,9 @@ export async function confirmDelivery(input: {
       where: { id: note.id },
       data: {
         status: DeliveryNoteStatus.DELIVERED,
-        carrierName: input.carrierName?.trim() || note.carrierName || null,
+        carrierName: assignment.carrier?.name ?? (input.carrierName?.trim() || note.carrierName || null),
+        carrierId: assignment.carrier?.id ?? note.carrierId,
+        vehicleId: assignment.vehicle?.id ?? note.vehicleId,
       },
       include: { items: true, delivery: true, operation: { select: { id: true, name: true } } },
     });
