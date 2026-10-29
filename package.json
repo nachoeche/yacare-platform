@@ -25,7 +25,8 @@
     "carriers:check": "node --env-file=.env scripts/check-carriers.mjs",
     "quote-versioning:check": "node --env-file=.env scripts/check-quote-versioning.mjs",
     "suppliers:check": "node --env-file=.env scripts/check-suppliers.mjs",
-    "purchasing:check": "node --env-file=.env scripts/check-purchasing.mjs"
+    "purchasing:check": "node --env-file=.env scripts/check-purchasing.mjs",
+    "expenses:check": "node --env-file=.env scripts/check-expenses.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

@@ -29,6 +29,8 @@ Proveedores
 ↓
 Compras / recepciones
 ↓
+Gastos
+↓
 Packs
 ↓
 Presupuestos
@@ -4318,6 +4320,511 @@ El smoke test valida:
 - aislamiento multiempresa.
 
 Con este módulo, Yacaré incorpora el inicio formal del circuito de abastecimiento sin mezclar todavía recepción física con deuda o pagos.
+
+---
+
+## Gastos y gastos recurrentes
+
+### Expense management
+
+Yacaré incorpora gestión formal de gastos y gastos recurrentes, adaptada al modelo multiempresa y preparada para alimentar posteriormente Cuentas por pagar sin duplicar deuda ni pagos.
+
+La separación conceptual es:
+
+```text
+Expense
+→ gasto / documento financiero
+
+ExpensePayment
+→ pago real aplicado al gasto
+
+RecurringExpense
+→ plantilla recurrente que genera gastos
+```
+
+### Categorías
+
+Se incorporan:
+
+```text
+ExpenseCategory
+ExpenseSubcategory
+```
+
+Las categorías permiten organizar gastos por naturaleza y las subcategorías aportan mayor detalle.
+
+Ejemplo:
+
+```text
+Servicios
+├── Internet
+├── Electricidad
+└── Telefonía
+
+Logística
+├── Combustible
+├── Peajes
+└── Fletes
+```
+
+### Gasto
+
+Se incorpora:
+
+```text
+Expense
+```
+
+con información como:
+
+- descripción;
+- categoría;
+- subcategoría;
+- proveedor opcional;
+- Operación opcional;
+- tipo de comprobante;
+- número de comprobante;
+- nombre de archivo;
+- URL / referencia de comprobante;
+- fecha;
+- vencimiento;
+- importe;
+- moneda;
+- notas;
+- estado.
+
+### Estados
+
+Los estados persistidos son:
+
+```text
+PENDING
+PARTIALLY_PAID
+PAID
+CANCELLED
+```
+
+El estado `OVERDUE` no se persiste.
+
+Se deriva dinámicamente mediante:
+
+```text
+dueDate < hoy
++
+saldo > 0
++
+status != CANCELLED
+=
+Vencido
+```
+
+Esto evita almacenar un estado que podría quedar obsoleto simplemente por el paso del tiempo.
+
+### Pagos parciales
+
+Se incorpora:
+
+```text
+ExpensePayment
+```
+
+Cada pago registra:
+
+- fecha;
+- importe;
+- medio de pago;
+- referencia;
+- notas.
+
+El total pagado se obtiene desde los pagos registrados.
+
+Conceptualmente:
+
+```text
+Importe
+- Pagos acumulados
+= Saldo
+```
+
+Ejemplo:
+
+```text
+Gasto:       100.000
+Pago 1:       40.000
+-------------------
+Pagado:       40.000
+Saldo:        60.000
+Estado: PARTIALLY_PAID
+```
+
+Cuando el saldo llega a cero:
+
+```text
+status = PAID
+```
+
+### Protección contra sobrepago
+
+No se permite registrar:
+
+```text
+pago > saldo pendiente
+```
+
+La registración utiliza lock transaccional por gasto.
+
+De esta forma, dos pagos concurrentes no pueden consumir simultáneamente el mismo saldo pendiente y terminar sobrepagando el gasto.
+
+### Vencimientos
+
+Cada gasto puede registrar:
+
+```text
+dueDate
+```
+
+La condición de vencido se calcula dinámicamente y queda preparada para ser utilizada por el módulo de Cuentas por pagar.
+
+### Comprobantes
+
+Los comprobantes no almacenan binarios dentro de PostgreSQL.
+
+Se conserva metadata y referencia externa mediante campos como:
+
+```text
+receiptFileName
+receiptUrl
+```
+
+Esto mantiene el mismo criterio utilizado en otros documentos del sistema y deja preparado el dominio para una futura integración con storage privado.
+
+### Proveedor opcional
+
+Un gasto puede asociarse a:
+
+```text
+Supplier?
+```
+
+La relación es opcional porque existen gastos que no necesariamente requieren un proveedor formal.
+
+Ejemplos:
+
+```text
+Factura de proveedor
+Peaje
+Viático
+Impuesto
+Gasto ocasional
+```
+
+Supplier management continúa siendo el maestro formal cuando corresponde.
+
+La eliminación segura de proveedores considera ahora también Gastos y Gastos recurrentes.
+
+### Asignación a Operación
+
+Un gasto puede vincularse opcionalmente a:
+
+```text
+Operation?
+```
+
+Esto deja preparado el modelo para análisis posteriores como:
+
+```text
+Ingresos de Operación
+-
+Costos operativos
+-
+Gastos asignados
+=
+Rentabilidad
+```
+
+sin rediseñar Expense.
+
+### Anulación
+
+Un gasto puede anularse mediante:
+
+```text
+Expense
+→ CANCELLED
+```
+
+La anulación requiere motivo.
+
+No elimina:
+
+- el gasto;
+- comprobantes;
+- pagos ya registrados;
+- historial.
+
+Los pagos existentes continúan visibles como hechos financieros históricos.
+
+Un gasto cancelado no admite nuevos pagos.
+
+### Gastos recurrentes
+
+Se incorpora:
+
+```text
+RecurringExpense
+```
+
+Una recurrencia funciona como plantilla y no como gasto pagable directamente.
+
+Permite registrar:
+
+- nombre;
+- descripción;
+- categoría;
+- subcategoría;
+- proveedor;
+- Operación;
+- importe;
+- moneda;
+- frecuencia;
+- intervalo;
+- fecha de inicio;
+- próxima ocurrencia;
+- fecha de finalización opcional;
+- días hasta vencimiento;
+- tipo de comprobante;
+- notas;
+- estado activo/inactivo.
+
+### Frecuencias
+
+Se soportan:
+
+```text
+WEEKLY
+MONTHLY
+QUARTERLY
+YEARLY
+```
+
+### Generación de ocurrencias
+
+La acción:
+
+```text
+Generar próximo gasto
+```
+
+crea un:
+
+```text
+Expense
+```
+
+normal e independiente.
+
+Luego actualiza:
+
+```text
+nextOccurrenceAt
+```
+
+a la siguiente fecha correspondiente.
+
+La generación se ejecuta manualmente en esta etapa.
+
+El modelo queda preparado para automatizarse posteriormente mediante cron o worker sin cambiar el dominio.
+
+### Historial de recurrencia
+
+Cada ocurrencia generada conserva su propio:
+
+- vencimiento;
+- pagos;
+- comprobante;
+- proveedor;
+- Operación;
+- estado.
+
+Modificar una recurrencia no reescribe gastos ya generados.
+
+Después de existir gastos generados, la fecha inicial queda protegida para preservar la coherencia temporal de la serie.
+
+### Activación
+
+Las recurrencias pueden:
+
+```text
+ACTIVE
+INACTIVE
+```
+
+o equivalente mediante su flag de actividad.
+
+Una recurrencia inactiva deja de generar nuevas ocurrencias.
+
+### Integración con Cuentas por pagar
+
+Expense management no crea una tabla paralela de deuda.
+
+La deuda se deriva desde:
+
+```text
+Expense.amount
+- SUM(ExpensePayment.amount)
+= saldo
+```
+
+Por lo tanto, el módulo de Accounts payable podrá construir la vista:
+
+```text
+Proveedor
+Documento
+Fecha
+Vencimiento
+Importe
+Pagado
+Saldo
+Estado
+```
+
+directamente desde Expense y ExpensePayment.
+
+Esto evita duplicar información financiera.
+
+### RBAC
+
+Se incorporan permisos:
+
+```text
+expenses.read
+expenses.create
+expenses.update
+expenses.pay
+```
+
+`expenses.pay` se mantiene separado porque registrar un pago representa una acción financiera sensible.
+
+### Auditoría
+
+Se incorporan eventos específicos como:
+
+```text
+EXPENSE_CHANGE
+EXPENSE_PAYMENT_REGISTER
+```
+
+La auditoría conserva trazabilidad de:
+
+- creación;
+- edición;
+- anulación;
+- creación de recurrencia;
+- edición de recurrencia;
+- generación de ocurrencias;
+- pagos.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/expenses
+```
+
+La navegación incorpora:
+
+```text
+Gastos
+```
+
+La pantalla se divide en:
+
+```text
+Gastos
+Recurrentes
+Categorías
+```
+
+La vista de Gastos muestra indicadores como:
+
+```text
+Total
+Pagado
+Saldo
+Vencido
+```
+
+y columnas:
+
+```text
+Gasto
+Categoría
+Vencimiento
+Importe
+Pagado
+Saldo
+Estado
+```
+
+La anulación utiliza un modal con motivo obligatorio y no depende de `window.prompt()`.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+ExpenseCategory
+ExpenseSubcategory
+Expense
+RecurringExpense
+ExpensePayment
+ExpenseStatus
+RecurringExpenseFrequency
+```
+
+junto con relaciones hacia:
+
+```text
+Company
+Supplier
+Operation
+```
+
+La migración es:
+
+```text
+20261029050000_add_expense_management
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run expenses:check
+npm run build
+```
+
+El smoke test valida:
+
+- las cinco entidades principales;
+- permisos RBAC;
+- categoría;
+- subcategoría;
+- creación de gasto;
+- pago parcial;
+- estado `PARTIALLY_PAID`;
+- recurrencia;
+- frecuencia;
+- importe;
+- vencimiento;
+- aislamiento multiempresa.
+
+Con este módulo, Yacaré queda preparado para construir Cuentas por pagar como una proyección consolidada de obligaciones reales sin duplicar los pagos ya registrados.
 
 ---
 

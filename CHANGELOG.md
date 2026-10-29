@@ -9,6 +9,51 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Gastos y gastos recurrentes
+
+- Se agregó el módulo `Expense management`.
+- Se incorporaron las entidades `ExpenseCategory` y `ExpenseSubcategory`.
+- Se incorporó la entidad `Expense`.
+- Se incorporó la entidad `RecurringExpense`.
+- Se incorporó la entidad `ExpensePayment`.
+- Se incorporaron los estados `PENDING`, `PARTIALLY_PAID`, `PAID` y `CANCELLED`.
+- El estado `OVERDUE` se calcula dinámicamente a partir del vencimiento y saldo.
+- Los gastos permiten registrar descripción, categoría, subcategoría, proveedor, Operación, comprobante, fecha, vencimiento, importe, moneda y notas.
+- Se agregó soporte para comprobantes mediante metadata y URL/referencia externa.
+- Los binarios de comprobantes no se almacenan dentro de PostgreSQL.
+- Se agregó soporte para proveedor opcional.
+- Se agregó soporte para asignación opcional a Operación.
+- Se agregó soporte para pagos parciales.
+- El saldo se calcula a partir del importe menos los `ExpensePayment`.
+- Se bloquean pagos superiores al saldo pendiente.
+- Los pagos utilizan lock transaccional por gasto para evitar sobrepagos concurrentes.
+- Se agregó anulación de gastos con motivo obligatorio.
+- Los gastos anulados conservan pagos y trazabilidad histórica.
+- Los gastos anulados no admiten nuevos pagos.
+- Se agregaron gastos recurrentes con frecuencias `WEEKLY`, `MONTHLY`, `QUARTERLY` y `YEARLY`.
+- Las recurrencias almacenan `nextOccurrenceAt`.
+- Se agregó generación manual de la próxima ocurrencia.
+- Cada ocurrencia generada crea un `Expense` normal e independiente.
+- Las recurrencias pueden activarse e inactivarse.
+- Se agregó edición de recurrencias preservando gastos históricos ya generados.
+- Se agregó protección sobre la fecha inicial luego de existir ocurrencias generadas.
+- La eliminación segura de proveedores ahora considera Gastos y Gastos recurrentes.
+- Se incorporaron permisos RBAC `expenses.read`, `expenses.create`, `expenses.update` y `expenses.pay`.
+- Se separó `expenses.pay` por tratarse de una acción financiera sensible.
+- Se agregaron eventos de auditoría para cambios de gastos y registración de pagos.
+- Se agregó la pantalla `/dashboard/expenses`.
+- Se agregó `Gastos` a la navegación principal.
+- La pantalla incorpora vistas `Gastos`, `Recurrentes` y `Categorías`.
+- Se agregaron indicadores de Total, Pagado, Saldo y Vencido.
+- La anulación utiliza modal propio con motivo obligatorio y no `window.prompt()`.
+- Se agregó la migración `20261029050000_add_expense_management`.
+- Se agregó `npm run expenses:check`.
+- El smoke test valida categorías, subcategorías, gastos, pagos parciales, recurrencias, RBAC e aislamiento multiempresa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run expenses:check` y `npm run build`.
+- El módulo queda preparado para construir Accounts payable como una vista derivada de Expense + ExpensePayment sin duplicar deuda.
+
+
+
 ### Compras y recepciones
 
 - Se agregó el módulo `Purchasing`.

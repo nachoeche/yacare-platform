@@ -38,6 +38,11 @@ export const PERMISSIONS = {
   PURCHASING_UPDATE: "purchasing.update",
   PURCHASING_RECEIVE: "purchasing.receive",
 
+  EXPENSES_READ: "expenses.read",
+  EXPENSES_CREATE: "expenses.create",
+  EXPENSES_UPDATE: "expenses.update",
+  EXPENSES_PAY: "expenses.pay",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -104,6 +109,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.PURCHASING_CREATE, name: "Crear compras", description: "Crear órdenes de compra y recepciones." },
   { key: PERMISSIONS.PURCHASING_UPDATE, name: "Editar compras", description: "Editar y enviar órdenes de compra." },
   { key: PERMISSIONS.PURCHASING_RECEIVE, name: "Confirmar recepciones", description: "Confirmar recepciones físicas e impactar stock." },
+  { key: PERMISSIONS.EXPENSES_READ, name: "Ver gastos", description: "Consultar gastos, categorías, recurrencias y pagos." },
+  { key: PERMISSIONS.EXPENSES_CREATE, name: "Crear gastos", description: "Crear gastos y gastos recurrentes." },
+  { key: PERMISSIONS.EXPENSES_UPDATE, name: "Editar gastos", description: "Modificar, clasificar y anular gastos y recurrencias." },
+  { key: PERMISSIONS.EXPENSES_PAY, name: "Registrar pagos de gastos", description: "Registrar pagos parciales o totales sobre gastos." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
