@@ -11,7 +11,7 @@ export async function getClients(
     },
     include: {
       _count: {
-        select: { quotes: true, operations: true, payments: true, guarantees: true },
+        select: { quotes: true, operations: true, payments: true, guarantees: true, invoices: true, accountEntries: true },
       },
     },
     orderBy: {

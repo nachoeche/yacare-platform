@@ -153,6 +153,15 @@ enum GuaranteeStatus {
   RETAINED
 }
 
+enum AccountEntryType {
+  INVOICE
+  PAYMENT
+  CREDIT
+  DEBIT
+  ADJUSTMENT
+  GUARANTEE
+}
+
 enum RecurringExpenseFrequency {
   WEEKLY
   MONTHLY
@@ -358,6 +367,7 @@ model Company {
   recurringExpenses        RecurringExpense[]
   expensePayments          ExpensePayment[]
   payments                 Payment[]
+  accountEntries           AccountEntry[]
   guarantees               Guarantee[]
   invoices                 Invoice[]
 
@@ -745,6 +755,7 @@ model Client {
   payments   Payment[]
   guarantees Guarantee[]
   invoices   Invoice[]
+  accountEntries AccountEntry[]
 
   @@index([companyId])
   @@index([name])
@@ -1350,6 +1361,37 @@ model InvoiceItem {
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
 
   @@index([invoiceId, position])
+}
+
+
+model AccountEntry {
+  id        String @id @default(cuid())
+  companyId String
+  clientId  String
+
+  type           AccountEntryType
+  amount         Decimal @db.Decimal(14, 2)
+  currency       String @default("ARS")
+  entryDate      DateTime @default(now())
+  affectsBalance Boolean @default(true)
+
+  description String?
+  reference   String?
+  sourceType  String?
+  sourceId    String?
+  sourceKey   String? @unique
+  metadata    Json?
+  createdByUserId String?
+  createdAt   DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  client  Client  @relation(fields: [clientId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, clientId, entryDate])
+  @@index([companyId, type])
+  @@index([companyId, currency])
+  @@index([clientId])
+  @@index([sourceType, sourceId])
 }
 
 model Pack {

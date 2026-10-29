@@ -1,5 +1,6 @@
 import { InvoiceStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { postInvoiceCancelledEntry, postInvoiceIssuedEntry } from "@/modules/current-accounts/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -254,6 +255,7 @@ export async function issueInvoice(companyId: string, invoiceId: string, issueDa
       data: { status: InvoiceStatus.ISSUED, issueDate },
       include: invoiceInclude,
     });
+    await postInvoiceIssuedEntry(tx, invoice);
     return withFinancials(invoice);
   });
 }
@@ -279,6 +281,7 @@ export async function cancelInvoice(companyId: string, invoiceId: string, reason
       data: { status: InvoiceStatus.CANCELLED, cancelledAt: new Date(), cancellationReason: reason },
       include: invoiceInclude,
     });
+    await postInvoiceCancelledEntry(tx, invoice);
     return withFinancials(invoice);
   });
 }

@@ -105,6 +105,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     permission: "invoices.read",
   },
   {
+    name: "Cuenta corriente",
+    href: "/dashboard/current-accounts",
+    icon: FileText,
+    permission: "current_accounts.read",
+  },
+  {
     name: "Menús / Packs",
     href: "/dashboard/packs",
     icon: Boxes,

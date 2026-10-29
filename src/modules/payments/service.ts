@@ -1,5 +1,6 @@
 import { GuaranteeStatus, PaymentType, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { postGuaranteeReceivedEntry, postGuaranteeResolvedEntry, postPaymentRegisteredEntry, postPaymentVoidedEntry } from "@/modules/current-accounts/service";
 import { recalculateInvoicePaymentStatus } from "@/modules/invoicing/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -206,6 +207,7 @@ export async function createPayment(companyId: string, input: Record<string, unk
       include: paymentInclude,
     });
 
+    await postPaymentRegisteredEntry(tx, payment);
     if (refs.invoiceId) await recalculateInvoicePaymentStatus(tx, companyId, refs.invoiceId);
     return payment;
   });
@@ -228,6 +230,7 @@ export async function voidPayment(companyId: string, paymentId: string, reasonVa
       data: { status: "VOIDED", voidedAt: new Date(), voidReason: reason },
       include: paymentInclude,
     });
+    await postPaymentVoidedEntry(tx, updated);
     if (payment.invoiceId) await recalculateInvoicePaymentStatus(tx, companyId, payment.invoiceId);
     return updated;
   });
@@ -242,27 +245,30 @@ export async function listGuarantees(companyId: string) {
 }
 
 export async function createGuarantee(companyId: string, input: Record<string, unknown>) {
-  const refs = await validateCommercialReferences(prisma, companyId, { ...input, invoiceId: null });
-  const amount = positive(input.amount, "El importe de la garantía");
-
-  return prisma.guarantee.create({
-    data: {
-      companyId,
-      clientId: refs.clientId,
-      quoteId: refs.quoteId,
-      operationId: refs.operationId,
-      amount,
-      retainedAmount: 0,
-      currency: refs.currency,
-      receivedAt: dateValue(input.receivedAt, "La fecha de recepción"),
-      method: text(input.method),
-      reference: text(input.reference),
-      notes: text(input.notes),
-      clientNameSnapshot: refs.client.legalName ?? refs.client.name,
-      quoteTitleSnapshot: refs.quote?.title ?? null,
-      operationNameSnapshot: refs.operation?.name ?? null,
-    },
-    include: guaranteeInclude,
+  return prisma.$transaction(async (tx) => {
+    const refs = await validateCommercialReferences(tx, companyId, { ...input, invoiceId: null });
+    const amount = positive(input.amount, "El importe de la garantía");
+    const guarantee = await tx.guarantee.create({
+      data: {
+        companyId,
+        clientId: refs.clientId,
+        quoteId: refs.quoteId,
+        operationId: refs.operationId,
+        amount,
+        retainedAmount: 0,
+        currency: refs.currency,
+        receivedAt: dateValue(input.receivedAt, "La fecha de recepción"),
+        method: text(input.method),
+        reference: text(input.reference),
+        notes: text(input.notes),
+        clientNameSnapshot: refs.client.legalName ?? refs.client.name,
+        quoteTitleSnapshot: refs.quote?.title ?? null,
+        operationNameSnapshot: refs.operation?.name ?? null,
+      },
+      include: guaranteeInclude,
+    });
+    await postGuaranteeReceivedEntry(tx, guarantee);
+    return guarantee;
   });
 }
 
@@ -292,7 +298,7 @@ export async function resolveGuarantee(companyId: string, guaranteeId: string, i
       if (retainedAmount >= total) throw new Error("Una retención parcial debe ser menor al importe total de la garantía.");
     }
 
-    return tx.guarantee.update({
+    const updated = await tx.guarantee.update({
       where: { id: guaranteeId },
       data: {
         status: targetStatus,
@@ -302,5 +308,7 @@ export async function resolveGuarantee(companyId: string, guaranteeId: string, i
       },
       include: guaranteeInclude,
     });
+    await postGuaranteeResolvedEntry(tx, updated);
+    return updated;
   });
 }

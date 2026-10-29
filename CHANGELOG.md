@@ -9,6 +9,48 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Cuenta corriente
+
+- Se agregó el módulo `Current account ledger`.
+- Se incorporó la entidad `AccountEntry` como ledger auditable por Cliente.
+- Se incorporó `AccountEntryType` con `INVOICE`, `PAYMENT`, `CREDIT`, `DEBIT`, `ADJUSTMENT` y `GUARANTEE`.
+- El saldo deja de depender de un campo persistido tipo `client.balance`.
+- El saldo comercial se deriva desde la suma de movimientos con `affectsBalance = true`.
+- Se definió la convención `INVOICE` y `DEBIT` como movimientos positivos.
+- Se definió `PAYMENT` y `CREDIT` como movimientos negativos.
+- `ADJUSTMENT` conserva el signo explícito del importe.
+- `GUARANTEE` se registra como movimiento informativo con `affectsBalance = false`.
+- Se mantuvo la separación financiera entre `Payment` y `Guarantee`.
+- Emitir una Factura crea automáticamente un movimiento `INVOICE`.
+- Cancelar una Factura genera un movimiento compensatorio en lugar de eliminar el movimiento original.
+- Registrar un `Payment` genera automáticamente un movimiento `PAYMENT`.
+- Anular un `Payment` genera una reversión mediante movimiento compensatorio.
+- Los eventos relevantes de Garantías generan movimientos `GUARANTEE` sin afectar saldo.
+- Los movimientos automáticos se integran dentro de las transacciones de Facturación y Cobros para evitar estados parciales.
+- Se incorporó `sourceKey` idempotente para impedir duplicación de movimientos ante retries.
+- Se agregaron claves de origen para emisión/cancelación de Facturas, alta/anulación de Cobros y lifecycle de Garantías.
+- Se agregó backfill de Facturas, Cobros y Garantías existentes durante la migración.
+- El backfill conserva idempotencia y evita que el ledger comience vacío.
+- Se agregaron movimientos manuales `CREDIT`, `DEBIT` y `ADJUSTMENT`.
+- Se bloqueó la creación manual de `INVOICE`, `PAYMENT` y `GUARANTEE`.
+- Los movimientos manuales conservan motivo, fecha, moneda, Cliente y usuario creador.
+- Se agregó soporte multi-moneda sin sumar monedas distintas dentro de un único saldo.
+- Se incorporaron permisos RBAC `current_accounts.read` y `current_accounts.adjust`.
+- Se agregó auditoría de ajustes manuales mediante `ACCOUNT_ENTRY_ADJUSTMENT`.
+- La eliminación segura de Clientes ahora considera también historial `AccountEntry`.
+- Se agregó la pantalla `/dashboard/current-accounts`.
+- Se agregó `Cuenta corriente` a la navegación principal.
+- La interfaz permite consultar movimientos, saldos, filtros, saldo acumulado y registrar ajustes autorizados.
+- Las Garantías se muestran explícitamente como movimientos que no impactan saldo.
+- Se agregó la migración `20261029090000_add_current_account_ledger`.
+- Se agregó `npm run current-accounts:check`.
+- El smoke test valida Factura `+1000`, Cobro `-400`, Crédito `-100`, Débito `+50`, Ajuste `-25` y Garantía informativa, obteniendo saldo comercial `525`.
+- Se ejecutaron también `npm run invoicing:check` y `npm run payments:check` como pruebas de regresión.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, `npm run current-accounts:check`, `npm run invoicing:check`, `npm run payments:check` y `npm run build`.
+- El módulo queda preparado para extender cuentas corrientes a Proveedores y para integrar posteriormente Monedas y tipos de cambio.
+
+
+
 ### Facturación administrativa
 
 - Se agregó el módulo `Administrative invoicing`.
