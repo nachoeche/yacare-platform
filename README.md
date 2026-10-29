@@ -1181,6 +1181,8 @@ Packs
 ↓
 Presupuesto
 ↓
+Versionado / duplicación comercial
+↓
 Vista comercial / PDF
 ↓
 Aceptación
@@ -3066,6 +3068,396 @@ El smoke test valida:
 - integridad multiempresa.
 
 El módulo queda preparado para evolucionar posteriormente hacia flota avanzada, costos logísticos y seguimiento de viajes sin introducir complejidad prematura.
+
+---
+
+## Versionado y duplicación de Presupuestos
+
+### Quote versioning
+
+Yacaré incorpora versionado comercial de Presupuestos sin reemplazar el modelo snapshot existente.
+
+La separación conceptual es:
+
+```text
+Quote
+→ estado comercial actual del Presupuesto
+
+QuoteVersion
+→ snapshot histórico inmutable
+```
+
+El objetivo es conservar historial comercial, permitir comparar propuestas y evitar que una propuesta ya enviada o aceptada cambie retroactivamente.
+
+### Versiones
+
+Se incorpora:
+
+```text
+QuoteVersion
+```
+
+Cada versión conserva:
+
+```text
+versionNumber
+trigger
+statusSnapshot
+titleSnapshot
+snapshot
+createdAt
+```
+
+El snapshot contiene una captura completa de la propuesta en ese momento.
+
+Incluye, entre otros datos:
+
+- cliente;
+- título;
+- descripción;
+- moneda;
+- grupos;
+- ítems;
+- productos;
+- servicios;
+- recursos;
+- Packs;
+- cantidades;
+- costos;
+- precios;
+- modalidad tarifaria;
+- multiplicadores;
+- lista de precios;
+- período tarifario;
+- precio final;
+- totales;
+- margen.
+
+La versión no depende de referencias vivas al catálogo.
+
+### Triggers de versión
+
+Las versiones pueden originarse por:
+
+```text
+MANUAL
+SENT
+ACCEPTED
+```
+
+Una versión manual se crea explícitamente desde el Presupuesto.
+
+Las versiones `SENT` y `ACCEPTED` se generan automáticamente cuando el Presupuesto entra en esos estados.
+
+Ejemplo:
+
+```text
+DRAFT
+↓
+SENT
+↓
+QuoteVersion 1
+trigger = SENT
+```
+
+y luego:
+
+```text
+SENT
+↓
+ACCEPTED
+↓
+QuoteVersion 2
+trigger = ACCEPTED
+```
+
+### Congelamiento comercial
+
+Se incorpora:
+
+```text
+Quote.frozenAt
+```
+
+Cuando un Presupuesto entra por primera vez en:
+
+```text
+SENT
+o
+ACCEPTED
+```
+
+queda congelado comercialmente.
+
+Desde ese momento no pueden modificarse:
+
+- composición;
+- cantidades;
+- costos;
+- precios;
+- precio final;
+- grupos;
+- Packs;
+- productos;
+- servicios;
+- recursos;
+- datos comerciales que formen parte de la propuesta.
+
+La protección se aplica en backend y no depende únicamente de la interfaz.
+
+### Congelamiento persistente
+
+El congelamiento no se revierte por un cambio posterior de estado.
+
+Ejemplo:
+
+```text
+DRAFT
+↓
+SENT
+↓
+frozenAt definido
+↓
+REJECTED
+```
+
+El Presupuesto continúa congelado.
+
+Esto evita que una propuesta que ya fue enviada al cliente vuelva a modificarse retroactivamente.
+
+Si se necesita una nueva propuesta comercial, debe utilizarse:
+
+```text
+Duplicar presupuesto
+```
+
+### Duplicación
+
+La acción:
+
+```text
+Duplicar
+```
+
+crea un nuevo `Quote` independiente.
+
+El nuevo Presupuesto:
+
+```text
+status = DRAFT
+frozenAt = null
+```
+
+y conserva una copia profunda de la propuesta original.
+
+Se copian:
+
+- cliente;
+- título;
+- descripción;
+- moneda;
+- lista de precios;
+- pricing date;
+- precio final;
+- notas;
+- grupos;
+- jerarquía;
+- ítems;
+- cantidades;
+- costos;
+- precios;
+- snapshots tarifarios.
+
+El historial de versiones no se copia.
+
+La duplicación representa una nueva negociación comercial y no una nueva versión del mismo Presupuesto.
+
+### Diferencia entre duplicar y versionar
+
+```text
+Crear versión
+→ mismo Quote
+→ historial del mismo negocio
+
+Duplicar
+→ nuevo Quote
+→ nueva propuesta editable
+```
+
+Esta distinción evita mezclar historial con nuevas negociaciones.
+
+### Numeración
+
+Las versiones se numeran secuencialmente por Presupuesto:
+
+```text
+Versión 1
+Versión 2
+Versión 3
+```
+
+La asignación de números se protege transaccionalmente para evitar duplicados frente a solicitudes concurrentes.
+
+### Historial
+
+Desde el Presupuesto puede consultarse el historial de versiones.
+
+La interfaz muestra información como:
+
+```text
+Versión
+Trigger
+Estado
+Fecha
+Precio final
+```
+
+Esto permite identificar rápidamente qué propuesta fue enviada, aceptada o guardada manualmente.
+
+### Comparación
+
+Una versión histórica puede compararse contra el Presupuesto actual.
+
+La comparación contempla:
+
+- costo;
+- precio final;
+- cantidad de ítems;
+- cantidad de grupos;
+- ítems agregados;
+- ítems eliminados;
+- ítems modificados;
+- cantidades;
+- costos;
+- precios;
+- nombres.
+
+Ejemplo:
+
+```text
+Versión 2 vs actual
+
+Agregado:
+- Servicio de barra
+
+Modificado:
+- Menú principal
+  cantidad 100 → 120
+  precio 35.000 → 38.000
+```
+
+### Integración con el modelo snapshot existente
+
+`QuoteVersion` no reemplaza:
+
+```text
+QuoteItem
+QuoteGroup
+pricing snapshots
+operational snapshots
+```
+
+El Presupuesto continúa utilizando su modelo snapshot normal.
+
+`QuoteVersion` simplemente captura una representación histórica completa de ese estado.
+
+Conceptualmente:
+
+```text
+Maestros
+↓
+Quote snapshot actual
+↓
+QuoteVersion histórico
+```
+
+### Interfaz
+
+En el constructor de Presupuestos se incorporan:
+
+```text
+Duplicar
+Versiones
+Crear versión
+Comparar
+```
+
+Cuando el Presupuesto está congelado, la interfaz muestra un aviso comercial y bloquea las acciones de edición.
+
+Continúan disponibles acciones de consulta como:
+
+- Vista comercial;
+- PDF;
+- historial;
+- comparación;
+- duplicación.
+
+### Seguridad e integridad
+
+La protección de congelamiento se aplica también en backend.
+
+Esto impide que una llamada directa a la API modifique un Presupuesto congelado aunque la interfaz haya sido evitada.
+
+La creación de versiones y duplicaciones continúa limitada al tenant activo.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+QuoteVersion
+QuoteVersionTrigger
+Quote.frozenAt
+```
+
+La migración es:
+
+```text
+20261029020000_add_quote_versioning
+```
+
+La migración también realiza backfill sobre Presupuestos existentes en estados:
+
+```text
+SENT
+ACCEPTED
+```
+
+para evitar que propuestas históricamente comercializadas queden editables después de incorporar el módulo.
+
+### API
+
+Se incorporan endpoints para:
+
+```text
+GET  /api/quotes/[id]/versions
+POST /api/quotes/[id]/versions
+POST /api/quotes/[id]/duplicate
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run quote-versioning:check
+npm run build
+```
+
+El smoke test valida:
+
+- estructura de QuoteVersion;
+- numeración;
+- snapshots históricos;
+- congelamiento;
+- duplicación;
+- aislamiento multiempresa;
+- integridad de la información comercial.
+
+Con este módulo, los Presupuestos pueden evolucionar comercialmente sin perder la propuesta exacta que fue enviada o aceptada.
 
 ---
 

@@ -9,6 +9,42 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Versionado y duplicación de Presupuestos
+
+- Se agregó el módulo `Quote versioning`.
+- Se incorporó la entidad `QuoteVersion`.
+- Se incorporó `QuoteVersionTrigger` con `MANUAL`, `SENT` y `ACCEPTED`.
+- Se agregó `Quote.frozenAt` para representar congelamiento comercial persistente.
+- Las versiones almacenan un snapshot histórico completo del Presupuesto.
+- El snapshot conserva cliente, grupos, ítems, cantidades, costos, precios, pricing snapshots, totales y precio final.
+- `QuoteVersion` no reemplaza el modelo snapshot actual de `Quote`; funciona como historial inmutable adicional.
+- Se agregó creación manual de versiones.
+- Se agrega automáticamente una versión cuando un Presupuesto pasa a `SENT`.
+- Se agrega automáticamente una versión cuando un Presupuesto pasa a `ACCEPTED`.
+- Los Presupuestos quedan congelados al entrar por primera vez en `SENT` o `ACCEPTED`.
+- El congelamiento se aplica en backend y bloquea modificaciones directas por API.
+- El congelamiento es persistente aunque posteriormente el Presupuesto pase a `REJECTED` o `CANCELLED`.
+- Se bloquean modificaciones de composición, cantidades, costos, precios, grupos, Packs e información comercial sobre Presupuestos congelados.
+- Se agregó la acción `Duplicar presupuesto`.
+- La duplicación genera un nuevo Quote independiente en `DRAFT`.
+- El nuevo Quote conserva una copia profunda de grupos, ítems, cantidades, costos, precios y snapshots tarifarios.
+- La duplicación no copia el historial de versiones del Presupuesto original.
+- Se agregó historial de versiones dentro del constructor.
+- Se agregó comparación entre una versión histórica y el estado actual del Presupuesto.
+- La comparación detecta diferencias de costos, precio final, grupos, ítems, cantidades y precios.
+- Se agregó protección transaccional para numeración concurrente de versiones.
+- Se agregaron los endpoints `/api/quotes/[id]/versions` y `/api/quotes/[id]/duplicate`.
+- Se agregó un banner de Presupuesto congelado en la interfaz.
+- Las acciones de edición quedan deshabilitadas cuando `frozenAt` está definido.
+- Se mantienen disponibles Vista comercial, PDF, Versiones y Duplicar sobre Presupuestos congelados.
+- La migración realiza backfill de `frozenAt` para Presupuestos existentes en `SENT` o `ACCEPTED`.
+- Se agregó la migración `20261029020000_add_quote_versioning`.
+- Se agregó `npm run quote-versioning:check`.
+- El smoke test valida versionado, congelamiento, duplicación, snapshots e aislamiento multiempresa.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run quote-versioning:check` y `npm run build`.
+
+
+
 ### Transportistas y vehículos
 
 - Se agregó el módulo `Carrier management`.

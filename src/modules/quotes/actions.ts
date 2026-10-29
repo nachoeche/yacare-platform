@@ -4,6 +4,7 @@ import {
   createPackSnapshot,
 } from "./snapshot";
 import { resolveRate } from "@/modules/pricing/service";
+import { createQuoteVersion } from "./versioning";
 
 import type {
   AddPackToQuoteInput,
@@ -52,6 +53,8 @@ async function assertQuoteBelongsToCompany(
 
       select: {
         id: true,
+        status: true,
+        frozenAt: true,
       },
     });
 
@@ -64,6 +67,13 @@ async function assertQuoteBelongsToCompany(
   return quote;
 }
 
+async function assertQuoteEditable(companyId: string, quoteId: string) {
+  const quote = await assertQuoteBelongsToCompany(companyId, quoteId);
+  if (quote.frozenAt) {
+    throw new Error("El presupuesto está congelado. Duplicalo para crear una nueva propuesta editable.");
+  }
+  return quote;
+}
 
 async function assertPriceListBelongsToCompany(companyId: string, priceListId?: string | null) {
   if (!priceListId) return;
@@ -132,7 +142,7 @@ export async function createQuote(
 export async function updateQuote(
   input: UpdateQuoteInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -198,19 +208,35 @@ export async function updateQuoteStatus(
   quoteId: string,
   status: QuoteStatusValue
 ) {
-  await assertQuoteBelongsToCompany(
-    companyId,
-    quoteId
-  );
+  const existing = await assertQuoteBelongsToCompany(companyId, quoteId);
+
+  if (existing.frozenAt) {
+    const allowedByStatus: Record<QuoteStatusValue, QuoteStatusValue[]> = {
+      DRAFT: ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "CANCELLED"],
+      SENT: ["SENT", "ACCEPTED", "REJECTED", "CANCELLED"],
+      ACCEPTED: ["ACCEPTED", "CANCELLED"],
+      REJECTED: ["REJECTED", "CANCELLED"],
+      CANCELLED: ["CANCELLED"],
+    };
+    if (!allowedByStatus[existing.status].includes(status)) {
+      throw new Error("El presupuesto está congelado y no puede volver a un estado editable o regresivo. Duplicalo para crear una nueva propuesta.");
+    }
+  }
+
+  if (status === "SENT" || status === "ACCEPTED") {
+    if (existing.status !== status) {
+      await createQuoteVersion(companyId, quoteId, status, status);
+    }
+
+    return prisma.quote.update({
+      where: { id: quoteId },
+      data: { status, frozenAt: existing.frozenAt ?? new Date() },
+    });
+  }
 
   return prisma.quote.update({
-    where: {
-      id: quoteId,
-    },
-
-    data: {
-      status,
-    },
+    where: { id: quoteId },
+    data: { status },
   });
 }
 
@@ -264,7 +290,7 @@ export async function deleteDraftQuote(
 export async function addCatalogItemToQuote(
   input: AddQuoteCatalogItemInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -367,7 +393,7 @@ export async function addCatalogItemToQuote(
 export async function addResourceToQuote(
   input: AddQuoteResourceInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -462,7 +488,7 @@ export async function addResourceToQuote(
 export async function addPackToQuote(
   input: AddPackToQuoteInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -531,7 +557,7 @@ export async function addPackToQuote(
 export async function updateQuoteItem(
   input: UpdateQuoteItemInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -642,7 +668,7 @@ export async function deleteQuoteItem(
   quoteId: string,
   quoteItemId: string
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     companyId,
     quoteId
   );
@@ -676,7 +702,7 @@ export async function deleteQuoteItem(
 export async function updateQuoteGroup(
   input: UpdateQuoteGroupInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -744,7 +770,7 @@ export async function deleteQuoteGroup(
   quoteId: string,
   quoteGroupId: string
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     companyId,
     quoteId
   );

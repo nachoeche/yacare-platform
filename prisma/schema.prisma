@@ -137,6 +137,12 @@ enum QuoteStatus {
   CANCELLED
 }
 
+enum QuoteVersionTrigger {
+  MANUAL
+  SENT
+  ACCEPTED
+}
+
 enum QuoteItemType {
   PRODUCT
   SERVICE
@@ -253,6 +259,7 @@ model Company {
   resources            Resource[]
   packs                Pack[]
   quotes               Quote[]
+  quoteVersions        QuoteVersion[]
   operations           Operation[]
   productReservations  ProductReservation[]
   resourceReservations ResourceReservation[]
@@ -978,6 +985,8 @@ model Quote {
   internalNotes   String?
   commercialNotes String?
 
+  frozenAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -988,12 +997,33 @@ model Quote {
   groups     QuoteGroup[]
   items      QuoteItem[]
   operations Operation[]
+  versions   QuoteVersion[]
 
   @@index([companyId])
   @@index([clientId])
   @@index([priceListId])
   @@index([status])
+  @@index([frozenAt])
   @@index([createdAt])
+}
+
+model QuoteVersion {
+  id            String              @id @default(cuid())
+  companyId     String
+  quoteId       String
+  versionNumber Int
+  trigger       QuoteVersionTrigger @default(MANUAL)
+  statusSnapshot QuoteStatus
+  titleSnapshot String
+  snapshot      Json
+  createdAt     DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quote   Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, versionNumber])
+  @@index([companyId])
+  @@index([quoteId, createdAt])
 }
 
 model QuoteGroup {

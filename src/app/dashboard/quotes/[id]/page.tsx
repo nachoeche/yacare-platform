@@ -64,6 +64,7 @@ export default async function QuoteDetailPage({
 
     createdAt: quote.createdAt.toISOString(),
     updatedAt: quote.updatedAt.toISOString(),
+    frozenAt: quote.frozenAt?.toISOString() ?? null,
 
     client: quote.client,
 

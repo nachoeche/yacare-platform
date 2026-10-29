@@ -28,6 +28,7 @@ export type QuoteListItem = {
 
   createdAt: string;
   updatedAt: string;
+  frozenAt?: string | null;
 
   client: {
     id: string;
@@ -147,6 +148,7 @@ export type QuoteDetailView = {
 
   createdAt: string;
   updatedAt: string;
+  frozenAt?: string | null;
 
   client: {
     id: string;
