@@ -31,6 +31,8 @@ Compras / recepciones
 ↓
 Gastos
 ↓
+Cuentas por pagar
+↓
 Packs
 ↓
 Presupuestos
@@ -4825,6 +4827,363 @@ El smoke test valida:
 - aislamiento multiempresa.
 
 Con este módulo, Yacaré queda preparado para construir Cuentas por pagar como una proyección consolidada de obligaciones reales sin duplicar los pagos ya registrados.
+
+---
+
+## Cuentas por pagar
+
+### Accounts payable
+
+Yacaré incorpora una vista consolidada de obligaciones pendientes con proveedores sin crear un ledger financiero paralelo.
+
+La regla central es:
+
+```text
+Expense
++
+ExpensePayment
+↓
+Accounts Payable
+```
+
+`Accounts payable` funciona como una proyección viva de los gastos con proveedor y sus pagos registrados.
+
+No se crea una tabla:
+
+```text
+AccountsPayable
+```
+
+porque importe, pagado y saldo ya poseen una fuente de verdad existente.
+
+### Fuente de obligaciones
+
+En esta etapa, Cuentas por pagar toma como fuente:
+
+```text
+Expense
+```
+
+cuando existe:
+
+```text
+supplierId != null
+```
+
+Esto diferencia gastos generales de obligaciones formales con proveedores.
+
+Una `PurchaseOrder` por sí sola no se considera una deuda financiera.
+
+El flujo conceptual permanece:
+
+```text
+PurchaseOrder
+↓
+GoodsReceipt
+↓
+Expense / futura SupplierInvoice
+↓
+Accounts Payable
+↓
+Payment
+```
+
+La Orden representa el compromiso de compra, mientras que el gasto/documento representa la obligación financiera.
+
+### Vista
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/accounts-payable
+```
+
+La pantalla muestra:
+
+```text
+Proveedor
+Documento
+Fecha
+Vencimiento
+Importe
+Pagado
+Saldo
+Estado
+```
+
+También permite identificar la descripción del gasto y navegar hacia el registro relacionado.
+
+### Estados
+
+La proyección utiliza:
+
+```text
+PENDING
+PARTIAL
+PAID
+OVERDUE
+CANCELLED
+```
+
+Visualmente:
+
+```text
+Pendiente
+Parcial
+Pagado
+Vencido
+Cancelado
+```
+
+El estado se calcula desde los datos reales del gasto.
+
+### Prioridad de cálculo
+
+La resolución sigue la prioridad:
+
+```text
+Expense CANCELLED
+→ CANCELLED
+
+saldo = 0
+→ PAID
+
+dueDate vencido + saldo > 0
+→ OVERDUE
+
+pagado > 0 + saldo > 0
+→ PARTIAL
+
+resto
+→ PENDING
+```
+
+Por lo tanto, una obligación parcialmente pagada pero vencida se muestra como:
+
+```text
+OVERDUE
+```
+
+sin perder el importe ya abonado.
+
+### Importe, pagado y saldo
+
+El importe proviene de:
+
+```text
+Expense.amount
+```
+
+El pagado se obtiene desde:
+
+```text
+SUM(ExpensePayment.amount)
+```
+
+y el saldo:
+
+```text
+Expense.amount
+- SUM(ExpensePayment.amount)
+= saldo
+```
+
+No se persiste un segundo saldo dentro de Cuentas por pagar.
+
+### Actualización automática
+
+Como la proyección utiliza directamente `ExpensePayment`, cualquier pago registrado en Gastos se refleja automáticamente.
+
+Conceptualmente:
+
+```text
+Registrar pago
+↓
+ExpensePayment
+↓
+Accounts Payable actualizado
+```
+
+No existe un proceso de sincronización entre ledgers.
+
+### Pagos
+
+Accounts payable no implementa un segundo mecanismo de pagos.
+
+La registración continúa utilizando:
+
+```text
+ExpensePayment
+```
+
+y las mismas reglas ya definidas por Expense management:
+
+- pagos parciales;
+- bloqueo de sobrepago;
+- lock transaccional;
+- trazabilidad;
+- estado financiero derivado.
+
+Esto evita crear dos caminos distintos para registrar dinero.
+
+### Vencidos
+
+El estado vencido continúa siendo dinámico.
+
+```text
+dueDate < hoy
++
+saldo > 0
++
+gasto no cancelado
+=
+OVERDUE
+```
+
+No se persiste `OVERDUE` como estado permanente.
+
+De esta forma la vista siempre representa la situación actual.
+
+### Proveedores
+
+La vista utiliza el maestro:
+
+```text
+Supplier
+```
+
+y permite buscar obligaciones utilizando información como:
+
+- razón social;
+- nombre comercial;
+- comprobante;
+- número de documento;
+- descripción.
+
+Esto facilita el seguimiento administrativo por proveedor.
+
+### Monedas
+
+Los indicadores financieros no suman monedas distintas dentro de un mismo total.
+
+Ejemplo:
+
+```text
+Saldo
+
+ARS 1.500.000
+USD 2.400
+```
+
+en lugar de producir un total matemáticamente incorrecto mezclando monedas.
+
+### Indicadores
+
+La pantalla presenta métricas como:
+
+```text
+Comprometido
+Pagado
+Saldo
+Vencido
+```
+
+agrupadas por moneda cuando corresponde.
+
+### RBAC
+
+Se incorpora:
+
+```text
+accounts_payable.read
+```
+
+Este permiso controla el acceso a la vista consolidada.
+
+No se incorpora:
+
+```text
+accounts_payable.pay
+```
+
+porque registrar pagos continúa protegido por:
+
+```text
+expenses.pay
+```
+
+La separación queda:
+
+```text
+accounts_payable.read
+→ consultar obligaciones
+
+expenses.pay
+→ registrar dinero pagado
+```
+
+### Persistencia
+
+Accounts payable no introduce nuevas entidades financieras.
+
+La única migración del módulo es:
+
+```text
+20261029060000_add_accounts_payable_permission
+```
+
+orientada a incorporar el permiso RBAC correspondiente.
+
+La ausencia de una tabla `AccountsPayable` es una decisión arquitectónica deliberada.
+
+### Integración futura
+
+La proyección queda preparada para incorporar posteriormente otras fuentes de obligaciones, por ejemplo:
+
+```text
+Expense
++
+SupplierInvoice
+↓
+Accounts Payable projection
+```
+
+sin cambiar el concepto de saldo ni duplicar pagos.
+
+### Navegación
+
+La navegación principal incorpora:
+
+```text
+Cuentas por pagar
+```
+
+junto a los módulos administrativos de Compras y Gastos.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate status
+npx prisma generate
+npx tsc --noEmit
+npm run accounts-payable:check
+npm run build
+```
+
+El smoke test valida:
+
+- permiso `accounts_payable.read`;
+- campos requeridos de Expense;
+- campos requeridos de ExpensePayment;
+- cálculo de importe;
+- cálculo de pagado;
+- cálculo de saldo;
+- proyección de estados;
+- y que no exista accidentalmente una tabla `AccountsPayable`.
+
+Con este módulo, Yacaré puede administrar obligaciones con proveedores utilizando una única fuente financiera de verdad y sin duplicar los pagos registrados.
 
 ---
 

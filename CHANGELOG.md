@@ -9,6 +9,38 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Cuentas por pagar
+
+- Se agregó el módulo `Accounts payable`.
+- Se agregó la pantalla `/dashboard/accounts-payable`.
+- Cuentas por pagar funciona como una proyección sobre `Expense + ExpensePayment`.
+- No se creó una tabla `AccountsPayable`, evitando duplicar deuda, pagos o saldo.
+- En esta etapa se consideran obligaciones provenientes de `Expense` con proveedor formal asociado.
+- Las `PurchaseOrder` no generan deuda por sí solas.
+- La vista muestra Proveedor, Documento, Fecha, Vencimiento, Importe, Pagado, Saldo y Estado.
+- Se incorporaron los estados derivados `PENDING`, `PARTIAL`, `PAID`, `OVERDUE` y `CANCELLED`.
+- `OVERDUE` se calcula dinámicamente por vencimiento y saldo.
+- Los gastos parcialmente pagados pero vencidos se muestran como `OVERDUE`.
+- El importe proviene de `Expense.amount`.
+- El pagado se calcula desde `ExpensePayment`.
+- El saldo se deriva como importe menos pagos acumulados.
+- Registrar un `ExpensePayment` actualiza automáticamente la vista de Cuentas por pagar.
+- No se agregó un segundo flujo de pagos dentro de Accounts payable.
+- La registración de pagos continúa utilizando `ExpensePayment` y el permiso `expenses.pay`.
+- Se agregó búsqueda por proveedor, razón social, documento y descripción.
+- Se agregaron indicadores de Comprometido, Pagado, Saldo y Vencido.
+- Los indicadores mantienen separación por moneda y no suman monedas distintas.
+- Se incorporó el permiso RBAC `accounts_payable.read`.
+- No se incorporó `accounts_payable.pay` para evitar duplicar el control financiero existente.
+- Se agregó `Cuentas por pagar` a la navegación principal.
+- Se agregó la migración `20261029060000_add_accounts_payable_permission`.
+- Se agregó `npm run accounts-payable:check`.
+- El smoke test valida permiso, campos financieros, proyección de saldo y ausencia intencional de una tabla `AccountsPayable`.
+- Se validaron correctamente `npx prisma migrate status`, `npx prisma generate`, `npx tsc --noEmit`, `npm run accounts-payable:check` y `npm run build`.
+- La arquitectura queda preparada para sumar futuras `SupplierInvoice` a la misma proyección sin duplicar pagos ni deuda.
+
+
+
 ### Gastos y gastos recurrentes
 
 - Se agregó el módulo `Expense management`.
