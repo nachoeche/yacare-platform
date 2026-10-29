@@ -35,6 +35,8 @@ Cuentas por pagar
 ↓
 Cobros / garantías
 ↓
+Facturación administrativa
+↓
 Packs
 ↓
 Presupuestos
@@ -5633,6 +5635,532 @@ El smoke test valida:
 - aislamiento multiempresa.
 
 Con este módulo, Yacaré incorpora el primer circuito formal de cobros comerciales y garantías sin mezclar custodia de valores con ingresos reales.
+
+---
+
+## Facturación administrativa
+
+### Administrative invoicing
+
+Yacaré incorpora un modelo administrativo de facturación sin integrar todavía emisión fiscal con ARCA.
+
+La separación conceptual es:
+
+```text
+Invoice
+→ documento administrativo de venta
+
+Payment
+→ dinero efectivamente cobrado
+```
+
+La factura no reemplaza a `Payment` ni guarda un saldo pagado redundante.
+
+### Modelo de factura
+
+Se incorporan:
+
+```text
+Invoice
+InvoiceItem
+```
+
+Una factura puede relacionarse con:
+
+```text
+Client
+Quote?
+Operation?
+Payment[]
+```
+
+La relación con `Payment` permite calcular cobros, saldo y estado sin duplicar información financiera.
+
+### Estados
+
+Las facturas utilizan:
+
+```text
+DRAFT
+ISSUED
+PARTIALLY_PAID
+PAID
+CANCELLED
+```
+
+El flujo principal es:
+
+```text
+DRAFT
+↓
+ISSUED
+↓
+PARTIALLY_PAID
+↓
+PAID
+```
+
+y alternativamente:
+
+```text
+DRAFT / ISSUED
+↓
+CANCELLED
+```
+
+### Borrador
+
+Una factura en:
+
+```text
+DRAFT
+```
+
+puede editarse.
+
+En este estado pueden modificarse:
+
+- cliente;
+- Presupuesto;
+- Operación;
+- moneda;
+- fecha;
+- vencimiento;
+- notas;
+- líneas;
+- cantidades;
+- precios unitarios.
+
+### Emisión
+
+Al pasar a:
+
+```text
+ISSUED
+```
+
+la factura queda congelada administrativamente.
+
+Desde ese momento no pueden modificarse retroactivamente:
+
+- ítems;
+- cantidades;
+- precios;
+- total;
+- relaciones comerciales principales.
+
+Esto preserva la consistencia documental.
+
+### Ítems
+
+Cada `InvoiceItem` conserva:
+
+```text
+description
+quantity
+unitPrice
+lineTotal
+position
+```
+
+El total se calcula desde las líneas.
+
+No se permite una factura con total menor o igual a cero.
+
+### Numeración
+
+Las facturas utilizan numeración administrativa secuencial por empresa:
+
+```text
+INV-00000001
+INV-00000002
+INV-00000003
+```
+
+La generación utiliza lock transaccional para evitar duplicados concurrentes.
+
+Esta numeración es interna de Yacaré.
+
+No representa una numeración fiscal válida ante ARCA.
+
+### Integración con cobros
+
+Se incorpora:
+
+```text
+Payment.invoiceId?
+```
+
+La relación actual es:
+
+```text
+Invoice
+1
+↓
+N Payment
+```
+
+Los cobros continúan utilizando el módulo `Payments and guarantees`.
+
+No se crea un segundo sistema de cobros dentro de Facturación.
+
+### Cálculo de pagado y saldo
+
+El total pagado se obtiene desde:
+
+```text
+SUM(Payment.amount)
+```
+
+considerando únicamente cobros:
+
+```text
+status = REGISTERED
+```
+
+vinculados a la factura.
+
+La fórmula queda:
+
+```text
+Invoice.totalAmount
+-
+SUM(Payment REGISTERED)
+=
+saldo
+```
+
+No se almacena un `paidAmount` redundante.
+
+### Estados derivados por cobros
+
+Una factura emitida sin cobros permanece:
+
+```text
+ISSUED
+```
+
+Con un cobro parcial:
+
+```text
+ISSUED
++
+0 < pagado < total
+=
+PARTIALLY_PAID
+```
+
+Cuando el saldo llega a cero:
+
+```text
+PAID
+```
+
+Si posteriormente se anula un cobro, el estado se recalcula desde los cobros vigentes.
+
+Ejemplo:
+
+```text
+Factura: 100.000
+
+Cobro 1: 30.000
+→ PARTIALLY_PAID
+
+Cobro 2: 70.000
+→ PAID
+
+Cobro 2 VOIDED
+→ PARTIALLY_PAID
+```
+
+### Protección contra sobrecobro
+
+Cuando un `Payment` se vincula a una factura, Yacaré valida el saldo pendiente.
+
+Ejemplo:
+
+```text
+Saldo:       50.000
+Nuevo cobro: 60.000
+
+→ bloqueado
+```
+
+La validación se ejecuta dentro de una transacción protegida con lock sobre la factura para evitar sobrecobros concurrentes.
+
+### Registro de cobro desde Facturación
+
+La pantalla permite iniciar el registro de un cobro desde una factura emitida.
+
+La acción reutiliza:
+
+```text
+POST /api/payments
+```
+
+y el modelo:
+
+```text
+Payment
+```
+
+ya existente.
+
+Por lo tanto, Facturación no introduce un segundo ledger de ingresos.
+
+### Snapshots históricos
+
+Las facturas conservan snapshots comerciales para mantener legibilidad histórica.
+
+Entre otros:
+
+```text
+clientNameSnapshot
+quoteTitleSnapshot
+operationNameSnapshot
+```
+
+Así, cambios posteriores en los maestros no eliminan el contexto del documento administrativo.
+
+### Integración con Clientes
+
+La eliminación segura de Clientes considera también:
+
+```text
+Invoice
+```
+
+Un cliente con facturas no puede eliminarse físicamente.
+
+Se prioriza conservación o desactivación.
+
+### Cancelación
+
+Una factura puede cancelarse con motivo obligatorio.
+
+Sin embargo, no puede cancelarse mientras existan:
+
+```text
+Payment
+status = REGISTERED
+```
+
+vinculados.
+
+El flujo correcto es:
+
+```text
+anular cobros vigentes
+↓
+cancelar factura
+```
+
+Esto evita inconsistencias como:
+
+```text
+Invoice CANCELLED
++
+Payment REGISTERED
+```
+
+### Garantías
+
+Las garantías continúan completamente separadas de la facturación administrativa.
+
+La relación con Invoice aplica únicamente a:
+
+```text
+Payment
+```
+
+y no a:
+
+```text
+Guarantee
+```
+
+Por lo tanto:
+
+```text
+Guarantee
+≠
+Invoice payment
+```
+
+Durante la validación se corrigió el include de Prisma utilizado por Garantías para evitar intentar cargar una relación `invoice` inexistente.
+
+### ARCA
+
+Cada fila de la pantalla de Facturación incorpora un botón:
+
+```text
+ARCA
+```
+
+En esta etapa la acción es únicamente visual.
+
+No se implementan todavía:
+
+- emisión fiscal;
+- CAE;
+- punto de venta;
+- WSFE;
+- autorización fiscal;
+- consulta de comprobantes;
+- sincronización con ARCA.
+
+La integración fiscal será una épica independiente.
+
+### RBAC
+
+Se incorporan permisos:
+
+```text
+invoices.read
+invoices.create
+invoices.update
+invoices.issue
+invoices.cancel
+```
+
+Esto permite separar:
+
+```text
+consulta
+alta
+edición de borradores
+emisión
+cancelación
+```
+
+### Auditoría
+
+Se incorporan eventos:
+
+```text
+INVOICE_CHANGE
+INVOICE_ISSUE
+INVOICE_CANCEL
+```
+
+Se conserva trazabilidad sobre:
+
+- creación;
+- modificación;
+- emisión;
+- cancelación;
+- importe;
+- moneda;
+- número administrativo;
+- relaciones comerciales.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/invoices
+```
+
+La vista permite:
+
+- listar facturas;
+- buscar;
+- crear;
+- editar borradores;
+- emitir;
+- cancelar;
+- consultar total;
+- consultar pagado;
+- consultar saldo;
+- registrar cobros;
+- utilizar la interacción visual ARCA por fila.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Invoice
+InvoiceItem
+InvoiceStatus
+Payment.invoiceId
+```
+
+con relaciones hacia:
+
+```text
+Company
+Client
+Quote
+Operation
+Payment
+```
+
+La migración es:
+
+```text
+20261029080000_add_administrative_invoicing
+```
+
+### Integración futura
+
+Administrative invoicing queda preparado para integrarse posteriormente con:
+
+```text
+AccountEntry
+```
+
+dentro de Cuenta corriente.
+
+Conceptualmente:
+
+```text
+Invoice ISSUED
+→ movimiento de deuda
+
+Payment REGISTERED
+→ movimiento de cancelación
+```
+
+sin utilizar `client.balance` como fuente de verdad.
+
+También queda preparado para incorporar la futura épica ARCA sin convertir la numeración administrativa actual en una numeración fiscal falsa.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run invoicing:check
+npm run payments:check
+npm run build
+```
+
+El smoke test valida:
+
+- Invoice;
+- InvoiceItem;
+- estados;
+- permisos RBAC;
+- Client;
+- Quote;
+- Operation;
+- `Payment.invoiceId`;
+- emisión;
+- cobro parcial;
+- `PARTIALLY_PAID`;
+- cobro total;
+- `PAID`;
+- relación factura/cobro;
+- aislamiento multiempresa.
+
+Durante la validación también se corrigió la separación entre `paymentInclude` y `guaranteeInclude` en el módulo de cobros, evitando que Prisma intentara resolver una relación `invoice` inexistente sobre `Guarantee`.
+
+Con este módulo, Yacaré incorpora facturación administrativa trazable sin mezclar todavía el dominio interno con emisión fiscal ARCA.
 
 ---
 
