@@ -18,6 +18,7 @@ import {
   Building2,
   ShoppingCart,
   ReceiptText,
+  Landmark,
   type LucideIcon,
 } from "lucide-react";
 
@@ -82,6 +83,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/expenses",
     icon: ReceiptText,
     permission: "expenses.read",
+  },
+  {
+    name: "Cuentas por pagar",
+    href: "/dashboard/accounts-payable",
+    icon: Landmark,
+    permission: "accounts_payable.read",
   },
   {
     name: "Menús / Packs",

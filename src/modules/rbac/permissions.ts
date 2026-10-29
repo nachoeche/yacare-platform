@@ -43,6 +43,8 @@ export const PERMISSIONS = {
   EXPENSES_UPDATE: "expenses.update",
   EXPENSES_PAY: "expenses.pay",
 
+  ACCOUNTS_PAYABLE_READ: "accounts_payable.read",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -113,6 +115,7 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.EXPENSES_CREATE, name: "Crear gastos", description: "Crear gastos y gastos recurrentes." },
   { key: PERMISSIONS.EXPENSES_UPDATE, name: "Editar gastos", description: "Modificar, clasificar y anular gastos y recurrencias." },
   { key: PERMISSIONS.EXPENSES_PAY, name: "Registrar pagos de gastos", description: "Registrar pagos parciales o totales sobre gastos." },
+  { key: PERMISSIONS.ACCOUNTS_PAYABLE_READ, name: "Ver cuentas por pagar", description: "Consultar obligaciones con proveedores, saldos y vencimientos." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
