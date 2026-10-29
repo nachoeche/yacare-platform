@@ -1,3 +1,5 @@
+import { validateCarrierVehicle } from "@/modules/carriers/service";
+
 import {
   OperationOrigin,
   OperationStatus,
@@ -62,6 +64,8 @@ export async function createManualOperation(
     );
   }
   const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
   return prisma.operation.create({
     data: {
       companyId,
@@ -100,6 +104,10 @@ export async function createManualOperation(
       responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
         input.responsibleName
       ),
+      carrierId: deliveryAssignment.carrier?.id ?? null,
+      vehicleId: deliveryAssignment.vehicle?.id ?? null,
+      pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+      pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
       location:
         normalizeOptionalText(
           input.location
@@ -149,6 +157,8 @@ export async function createOperationFromQuote(
     input.name?.trim() ||
     quote.title;
   const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
   return prisma.$transaction(
     async (tx) => {
       const operation =
@@ -189,6 +199,10 @@ export async function createOperationFromQuote(
             responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
               input.responsibleName
             ),
+            carrierId: deliveryAssignment.carrier?.id ?? null,
+            vehicleId: deliveryAssignment.vehicle?.id ?? null,
+            pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+            pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
             location:
               normalizeOptionalText(
                 input.location
@@ -239,6 +253,8 @@ export async function updateOperation(
     );
   }
   const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
 
   return prisma.$transaction(
     async (tx) => {
@@ -279,6 +295,10 @@ export async function updateOperation(
             responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
               input.responsibleName
             ),
+            carrierId: deliveryAssignment.carrier?.id ?? null,
+            vehicleId: deliveryAssignment.vehicle?.id ?? null,
+            pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+            pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
             location:
               normalizeOptionalText(
                 input.location

@@ -158,6 +158,11 @@ export async function POST(
               body.responsibleEmployeeId
             ),
 
+          carrierId: normalizeOptionalString(body.carrierId),
+          vehicleId: normalizeOptionalString(body.vehicleId),
+          pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+          pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
+
           location:
             normalizeOptionalString(
               body.location
@@ -226,6 +231,15 @@ export async function POST(
           normalizeOptionalString(
             body.endsAt
           ),
+
+        deliveryAt: normalizeOptionalString(body.deliveryAt),
+        pickupAt: normalizeOptionalString(body.pickupAt),
+        responsibleName: normalizeOptionalString(body.responsibleName),
+        responsibleEmployeeId: normalizeOptionalString(body.responsibleEmployeeId),
+        carrierId: normalizeOptionalString(body.carrierId),
+        vehicleId: normalizeOptionalString(body.vehicleId),
+        pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+        pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
 
         location:
           normalizeOptionalString(

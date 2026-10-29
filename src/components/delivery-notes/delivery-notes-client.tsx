@@ -21,12 +21,16 @@ type NoteItem = {
   externalDeliveredQuantity: number;
 };
 
+type CarrierOption = { id: string; name: string; vehicles: Array<{ id: string; name: string; plate: string | null }> };
+
 type DeliveryNote = {
   id: string;
   number: string;
   status: "DRAFT" | "ISSUED" | "DELIVERED" | "VOIDED";
   issuedAt: string;
   carrierName: string | null;
+  carrierId?: string | null;
+  vehicleId?: string | null;
   notes: string | null;
   voidReason: string | null;
   operation: { id: string; name: string; startsAt: string | null; client: { name: string } | null };
@@ -49,19 +53,25 @@ export function DeliveryNotesClient() {
   const [creating, setCreating] = useState(false);
   const [selectedOperationId, setSelectedOperationId] = useState("");
   const [carrierName, setCarrierName] = useState("");
+  const [carriers, setCarriers] = useState<CarrierOption[]>([]);
+  const [carrierId, setCarrierId] = useState("");
+  const [vehicleId, setVehicleId] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [notesResponse, operationsResponse] = await Promise.all([
+      const [notesResponse, operationsResponse, carriersResponse] = await Promise.all([
         fetch("/api/delivery-notes", { cache: "no-store" }),
         fetch("/api/logistics/operations", { cache: "no-store" }),
+        fetch("/api/carriers/options", { cache: "no-store" }),
       ]);
       const notesData = await readJson(notesResponse);
       const operationsData = await readJson(operationsResponse);
+      const carriersData = await readJson(carriersResponse);
       setNotes(notesData.deliveryNotes);
       setOperations(operationsData.operations);
+      setCarriers(carriersData.carriers);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo cargar la información.");
     } finally {
@@ -85,10 +95,12 @@ export function DeliveryNotesClient() {
       await readJson(await fetch("/api/delivery-notes", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ operationId: selectedOperationId, carrierName: carrierName || null }),
+        body: JSON.stringify({ operationId: selectedOperationId, carrierName: carrierName || null, carrierId: carrierId || null, vehicleId: vehicleId || null }),
       }));
       setSelectedOperationId("");
       setCarrierName("");
+      setCarrierId("");
+      setVehicleId("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo generar el remito.");
@@ -167,7 +179,7 @@ export function DeliveryNotesClient() {
 
       <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 lg:grid-cols-[1fr_1fr_auto]">
         <label className="space-y-2 text-sm"><span className="font-medium text-slate-700">Operación preparada</span><select value={selectedOperationId} onChange={(e) => setSelectedOperationId(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">Seleccionar...</option>{operations.filter((op) => op.products.some((product) => product.prepared > 0)).map((op) => <option key={op.id} value={op.id}>{op.name}{op.client ? ` · ${op.client.name}` : ""}</option>)}</select></label>
-        <label className="space-y-2 text-sm"><span className="font-medium text-slate-700">Transportista (opcional)</span><input value={carrierName} onChange={(e) => setCarrierName(e.target.value)} placeholder="Nombre del transportista" className="w-full rounded-xl border border-slate-200 px-3 py-2" /></label>
+        <div className="grid gap-2"><label className="space-y-2 text-sm"><span className="font-medium text-slate-700">Transportista (opcional)</span><select value={carrierId} onChange={(e) => { setCarrierId(e.target.value); setVehicleId(""); setCarrierName(""); }} className="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">Sin maestro / texto libre</option>{carriers.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}</select></label>{carrierId ? <label className="space-y-2 text-sm"><span className="font-medium text-slate-700">Vehículo</span><select value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} className="w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">Sin vehículo</option>{(carriers.find((c) => c.id === carrierId)?.vehicles ?? []).map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate ? ` · ${vehicle.plate}` : ""}</option>)}</select></label> : <label className="space-y-2 text-sm"><span className="font-medium text-slate-700">Nombre libre</span><input value={carrierName} onChange={(e) => setCarrierName(e.target.value)} placeholder="Transportista no registrado" className="w-full rounded-xl border border-slate-200 px-3 py-2" /></label>}</div>
         <button disabled={!selectedOperationId || creating} onClick={() => void createNote()} className="inline-flex items-center justify-center gap-2 self-end rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"><Plus className="h-4 w-4" />{creating ? "Generando..." : "Generar remito"}</button>
       </div>
 

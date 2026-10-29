@@ -17,6 +17,8 @@ export async function POST(request: Request, context: Context) {
       responsibleName: String(body.responsibleName ?? ""),
       deliveredAt: body.deliveredAt ? new Date(body.deliveredAt) : undefined,
       carrierName: body.carrierName ?? null,
+      carrierId: body.carrierId ?? null,
+      vehicleId: body.vehicleId ?? null,
       notes: body.notes ?? null,
     });
     await recordAuditLogSafe({

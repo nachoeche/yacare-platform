@@ -69,6 +69,20 @@ enum EmploymentType {
   OTHER
 }
 
+enum CarrierType {
+  INTERNAL
+  EXTERNAL
+}
+
+enum VehicleType {
+  CAR
+  VAN
+  TRUCK
+  MOTORCYCLE
+  TRAILER
+  OTHER
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -249,6 +263,8 @@ model Company {
   deliveries               Delivery[]
   returnRecords            ReturnRecord[]
   employees                Employee[]
+  carriers                 Carrier[]
+  vehicles                 Vehicle[]
 
 }
 
@@ -734,6 +750,76 @@ model EmployeeDocument {
   @@index([expiresAt])
 }
 
+model Carrier {
+  id        String @id @default(cuid())
+  companyId String
+
+  name        String
+  legalName   String?
+  taxId       String?
+  phone       String?
+  type        CarrierType @default(EXTERNAL)
+
+  paymentMethod String?
+  paymentTerms  String?
+  bankName      String?
+  bankCbu       String?
+  bankAlias     String?
+
+  notes    String?
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  vehicles Vehicle[]
+
+  operations          Operation[] @relation("OperationCarrier")
+  pickupOperations    Operation[] @relation("OperationPickupCarrier")
+  deliveryNotes       DeliveryNote[]
+  deliveries          Delivery[]
+
+  @@unique([companyId, taxId])
+  @@index([companyId])
+  @@index([name])
+  @@index([type])
+  @@index([isActive])
+}
+
+model Vehicle {
+  id        String @id @default(cuid())
+  companyId String
+  carrierId String?
+
+  name        String
+  plate       String?
+  type        VehicleType @default(OTHER)
+  brand       String?
+  model       String?
+  dimensions  String?
+  capacity    String?
+  notes       String?
+  isActive    Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  carrier Carrier? @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+
+  operations       Operation[] @relation("OperationVehicle")
+  pickupOperations Operation[] @relation("OperationPickupVehicle")
+  deliveryNotes    DeliveryNote[]
+  deliveries       Delivery[]
+
+  @@unique([companyId, plate])
+  @@index([companyId])
+  @@index([carrierId])
+  @@index([type])
+  @@index([isActive])
+}
+
 model Pack {
   id        String @id @default(cuid())
   companyId String
@@ -1013,6 +1099,10 @@ model Operation {
 
   responsibleName       String?
   responsibleEmployeeId String?
+  carrierId             String?
+  vehicleId             String?
+  pickupCarrierId       String?
+  pickupVehicleId       String?
   location        String?
   internalNotes String?
 
@@ -1025,6 +1115,10 @@ model Operation {
   quote   Quote?  @relation(fields: [quoteId], references: [id], onDelete: SetNull)
   client  Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
   responsibleEmployee Employee? @relation(fields: [responsibleEmployeeId], references: [id], onDelete: SetNull)
+  carrier              Carrier? @relation("OperationCarrier", fields: [carrierId], references: [id], onDelete: SetNull)
+  vehicle              Vehicle? @relation("OperationVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
+  pickupCarrier        Carrier? @relation("OperationPickupCarrier", fields: [pickupCarrierId], references: [id], onDelete: SetNull)
+  pickupVehicle        Vehicle? @relation("OperationPickupVehicle", fields: [pickupVehicleId], references: [id], onDelete: SetNull)
 
   groups OperationGroup[]
   items  OperationItem[]
@@ -1050,6 +1144,10 @@ model Operation {
   @@index([pickupAt])
   @@index([responsibleName])
   @@index([responsibleEmployeeId])
+  @@index([carrierId])
+  @@index([vehicleId])
+  @@index([pickupCarrierId])
+  @@index([pickupVehicleId])
   @@index([confirmedAt])
   @@index([createdAt])
 }
@@ -1143,6 +1241,8 @@ model DeliveryNote {
   status         DeliveryNoteStatus @default(ISSUED)
 
   carrierName String?
+  carrierId   String?
+  vehicleId   String?
   notes       String?
   issuedAt    DateTime           @default(now())
   voidedAt    DateTime?
@@ -1153,6 +1253,8 @@ model DeliveryNote {
 
   company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   operation Operation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  carrier   Carrier? @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+  vehicle   Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
   items     DeliveryNoteItem[]
   delivery  Delivery?
 
@@ -1161,6 +1263,8 @@ model DeliveryNote {
   @@index([companyId])
   @@index([operationId])
   @@index([status])
+  @@index([carrierId])
+  @@index([vehicleId])
   @@index([issuedAt])
 }
 
@@ -1197,6 +1301,8 @@ model Delivery {
   deliveredAt     DateTime @default(now())
   responsibleName String
   carrierName     String?
+  carrierId       String?
+  vehicleId       String?
   notes           String?
 
   createdAt DateTime @default(now())
@@ -1204,9 +1310,13 @@ model Delivery {
   company      Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
   operation    Operation    @relation(fields: [operationId], references: [id], onDelete: Restrict)
   deliveryNote DeliveryNote @relation(fields: [deliveryNoteId], references: [id], onDelete: Restrict)
+  carrier      Carrier?      @relation(fields: [carrierId], references: [id], onDelete: SetNull)
+  vehicle      Vehicle?      @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@index([companyId])
   @@index([operationId])
+  @@index([carrierId])
+  @@index([vehicleId])
   @@index([deliveredAt])
 }
 
