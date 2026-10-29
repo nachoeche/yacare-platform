@@ -3,6 +3,8 @@
 import {
   ArrowLeft,
   Boxes,
+  Copy,
+  History,
   Edit3,
   Eye,
   Package,
@@ -25,6 +27,7 @@ import { useRouter } from "next/navigation";
 
 import { EditQuoteDialog } from "./edit-quote-dialog";
 import { EditQuoteItemDialog } from "./edit-quote-item-dialog";
+import { QuoteVersionHistoryDialog } from "./quote-version-history-dialog";
 
 import type {
   QuoteBuilderOptions,
@@ -89,6 +92,11 @@ export function QuoteBuilderClient({
 
   const [editQuoteOpen, setEditQuoteOpen] =
     useState(false);
+
+  const [versionHistoryOpen, setVersionHistoryOpen] =
+    useState(false);
+
+  const isFrozen = Boolean(quote.frozenAt);
 
   const [selectedItem, setSelectedItem] =
     useState<QuoteItemView | null>(null);
@@ -467,6 +475,22 @@ export function QuoteBuilderClient({
         ),
       "Cantidad actualizada."
     );
+  }
+
+  async function handleDuplicateQuote() {
+    setPendingKey("duplicate");
+    setMessage(null);
+    try {
+      const response = await fetch(`/api/quotes/${quote.id}/duplicate`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "No se pudo duplicar el presupuesto.");
+      router.push(`/dashboard/quotes/${data.id}`);
+      router.refresh();
+    } catch (error) {
+      setMessage({ type: "error", text: error instanceof Error ? error.message : "No se pudo duplicar el presupuesto." });
+    } finally {
+      setPendingKey(null);
+    }
   }
 
   async function handleStatusChange(
@@ -894,10 +918,28 @@ async function handleConfirmQuote() {
         <div className="flex w-full flex-col gap-3 sm:flex-row xl:w-auto">
           <button
             type="button"
+            onClick={() => setVersionHistoryOpen(true)}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+          >
+            <History size={16} />
+            Versiones
+          </button>
+          <button
+            type="button"
+            disabled={pendingKey === "duplicate"}
+            onClick={() => void handleDuplicateQuote()}
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50 disabled:opacity-50"
+          >
+            <Copy size={16} />
+            {pendingKey === "duplicate" ? "Duplicando..." : "Duplicar"}
+          </button>
+          <button
+            type="button"
+            disabled={isFrozen}
             onClick={() =>
               setEditQuoteOpen(true)
             }
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Edit3 size={16} />
             Editar datos
@@ -924,7 +966,7 @@ async function handleConfirmQuote() {
               }
               className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm font-medium text-slate-700 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
             >
-              <option value="DRAFT">
+              <option value="DRAFT" disabled={isFrozen}>
                 Borrador
               </option>
 
@@ -948,6 +990,12 @@ async function handleConfirmQuote() {
         </div>
       </div>
 
+      {isFrozen && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Este presupuesto está congelado comercialmente. Precios, costos y composición ya no pueden modificarse. Duplicalo para crear una nueva propuesta editable.
+        </div>
+      )}
+
       {message && (
         <div
           className={`rounded-xl border px-4 py-3 text-sm ${
@@ -962,7 +1010,7 @@ async function handleConfirmQuote() {
       )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <div className="space-y-4">
+        <div className={`space-y-4 ${isFrozen ? "pointer-events-none opacity-75" : ""}`}>
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
               Composición
@@ -1024,6 +1072,11 @@ async function handleConfirmQuote() {
         </div>
 
         <div className="space-y-5">
+          {isFrozen ? (
+            <div className="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 text-sm text-neutral-600">
+              La composición está congelada. Usá <strong>Duplicar</strong> para trabajar sobre una nueva propuesta.
+            </div>
+          ) : (
           <div className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
             <div className="border-b border-neutral-200 px-5 py-4">
               <h2 className="font-semibold text-slate-900">
@@ -1216,6 +1269,7 @@ async function handleConfirmQuote() {
                 )}
             </div>
           </div>
+          )}
 
           <div className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm">
             <h2 className="font-semibold text-slate-900">
@@ -1251,6 +1305,7 @@ async function handleConfirmQuote() {
                         min="0"
                         step="0.01"
                         value={finalPrice}
+                        disabled={isFrozen}
                         onChange={(event) =>
                             setFinalPrice(
                             event.target.value
@@ -1266,6 +1321,7 @@ async function handleConfirmQuote() {
                     <button
                         type="button"
                         disabled={
+                        isFrozen ||
                         pendingKey ===
                         "confirm-quote"
                         }
@@ -1370,6 +1426,12 @@ async function handleConfirmQuote() {
           </div>
         </div>
       </div>
+
+      <QuoteVersionHistoryDialog
+        open={versionHistoryOpen}
+        onClose={() => setVersionHistoryOpen(false)}
+        quote={quote}
+      />
 
       <EditQuoteDialog
         open={editQuoteOpen}
