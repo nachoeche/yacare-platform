@@ -118,6 +118,20 @@ enum GoodsReceiptStatus {
   CONFIRMED
 }
 
+enum ExpenseStatus {
+  PENDING
+  PARTIALLY_PAID
+  PAID
+  CANCELLED
+}
+
+enum RecurringExpenseFrequency {
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
 enum StockMovementType {
   INITIAL
   IN
@@ -310,6 +324,11 @@ model Company {
   suppliers                Supplier[]
   purchaseOrders           PurchaseOrder[]
   goodsReceipts            GoodsReceipt[]
+  expenseCategories        ExpenseCategory[]
+  expenseSubcategories     ExpenseSubcategory[]
+  expenses                 Expense[]
+  recurringExpenses        RecurringExpense[]
+  expensePayments          ExpensePayment[]
 
 }
 
@@ -900,6 +919,8 @@ model Supplier {
   subrentals     Subrental[]
   purchaseOrders PurchaseOrder[]
   goodsReceipts  GoodsReceipt[]
+  expenses       Expense[]
+  recurringExpenses RecurringExpense[]
 
   @@unique([companyId, taxId])
   @@index([companyId])
@@ -1026,6 +1047,139 @@ model GoodsReceiptItem {
   @@index([goodsReceiptId])
   @@index([purchaseOrderItemId])
   @@index([catalogItemId])
+}
+
+model ExpenseCategory {
+  id        String @id @default(cuid())
+  companyId String
+  name      String
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  subcategories ExpenseSubcategory[]
+  expenses Expense[]
+  recurringExpenses RecurringExpense[]
+
+  @@unique([companyId, name])
+  @@index([companyId, isActive])
+}
+
+model ExpenseSubcategory {
+  id         String @id @default(cuid())
+  companyId  String
+  categoryId String
+  name       String
+  isActive   Boolean @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+  recurringExpenses RecurringExpense[]
+
+  @@unique([categoryId, name])
+  @@index([companyId, isActive])
+  @@index([categoryId])
+}
+
+model Expense {
+  id            String @id @default(cuid())
+  companyId     String
+  categoryId    String
+  subcategoryId String?
+  supplierId    String?
+  operationId   String?
+  recurringExpenseId String?
+
+  description   String
+  documentType  String?
+  documentNumber String?
+  receiptFileName String?
+  receiptUrl      String?
+  issueDate      DateTime @default(now())
+  dueDate        DateTime?
+  totalAmount    Decimal @db.Decimal(14, 2)
+  currency       String @default("ARS")
+  status         ExpenseStatus @default(PENDING)
+  notes          String?
+  cancelledAt    DateTime?
+  cancellationReason String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory ExpenseSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  recurringExpense RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  payments ExpensePayment[]
+
+  @@index([companyId, status])
+  @@index([categoryId])
+  @@index([subcategoryId])
+  @@index([supplierId])
+  @@index([operationId])
+  @@index([dueDate])
+  @@index([issueDate])
+}
+
+model RecurringExpense {
+  id            String @id @default(cuid())
+  companyId     String
+  categoryId    String
+  subcategoryId String?
+  supplierId    String?
+  operationId   String?
+
+  name          String
+  description   String?
+  amount        Decimal @db.Decimal(14, 2)
+  currency      String @default("ARS")
+  frequency     RecurringExpenseFrequency
+  interval      Int @default(1)
+  startDate     DateTime
+  nextOccurrenceAt DateTime
+  endDate       DateTime?
+  dueDays       Int @default(0)
+  documentType  String?
+  notes         String?
+  isActive      Boolean @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory ExpenseSubcategory? @relation(fields: [subcategoryId], references: [id], onDelete: SetNull)
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  operation Operation? @relation(fields: [operationId], references: [id], onDelete: SetNull)
+  generatedExpenses Expense[]
+
+  @@index([companyId, isActive])
+  @@index([categoryId])
+  @@index([supplierId])
+  @@index([nextOccurrenceAt])
+}
+
+model ExpensePayment {
+  id        String @id @default(cuid())
+  companyId String
+  expenseId String
+  paymentDate DateTime @default(now())
+  amount    Decimal @db.Decimal(14, 2)
+  method    String?
+  reference String?
+  notes     String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, paymentDate])
+  @@index([expenseId])
 }
 
 model Pack {
@@ -1362,6 +1516,8 @@ model Operation {
   deliveryNotes                 DeliveryNote[]
   deliveries                   Delivery[]
   returnRecords                ReturnRecord[]
+  expenses                     Expense[]
+  recurringExpenses            RecurringExpense[]
 
   @@index([companyId])
   @@index([quoteId])
