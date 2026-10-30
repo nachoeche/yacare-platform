@@ -308,6 +308,11 @@ enum ResourceReservationStatus {
   CANCELLED
 }
 
+enum DocumentEntityType {
+  EMPLOYEE
+  EXPENSE
+}
+
 model User {
   id              String   @id @default(cuid())
   email           String   @unique
@@ -323,6 +328,7 @@ model User {
   image              String?
   sessions           Session[]
   accounts           Account[]
+  uploadedDocuments  Document[]           @relation("DocumentUploadedBy")
 
   @@index([activeCompanyId])
   @@map("user")
@@ -378,7 +384,28 @@ model Company {
   invoices                 Invoice[]
   currencies               Currency[]
   exchangeRates            ExchangeRate[]
+  documents                Document[]
 
+}
+
+model Document {
+  id          String             @id @default(cuid())
+  companyId   String
+  entityType  DocumentEntityType
+  entityId    String
+  storageKey  String             @unique
+  originalName String
+  mimeType    String
+  size        Int
+  uploadedBy  String
+  createdAt   DateTime           @default(now())
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  uploader    User    @relation("DocumentUploadedBy", fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([companyId, entityType, entityId])
+  @@index([companyId, createdAt])
+  @@index([uploadedBy])
 }
 
 model CompanyUser {

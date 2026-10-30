@@ -43,6 +43,8 @@ Monedas / tipos de cambio
 ↓
 Rentabilidad
 ↓
+Documentos privados
+↓
 Packs
 ↓
 Presupuestos
@@ -7931,6 +7933,462 @@ También valida:
 - integración con snapshots de cotización.
 
 Con este módulo, Yacaré incorpora análisis de rentabilidad trazable sin duplicar información financiera ni inventar costos o conversiones que el sistema todavía no puede justificar.
+
+---
+
+## Documentos privados
+
+### Private document storage
+
+Yacaré incorpora una capa central de almacenamiento privado para archivos empresariales sensibles.
+
+La regla principal de autorización es:
+
+```text
+Session
+→ Tenant
+→ Permission
+→ Entity
+→ Document
+```
+
+El objetivo es evitar que comprobantes, documentación de empleados u otros archivos internos queden disponibles mediante URLs públicas permanentes.
+
+### Modelo Document
+
+Se incorpora:
+
+```text
+Document
+```
+
+con información como:
+
+```text
+companyId
+entityType
+entityId
+storageKey
+originalName
+mimeType
+size
+uploadedBy
+createdAt
+```
+
+`Document` representa la metadata autorizable del archivo.
+
+El contenido binario se mantiene fuera de PostgreSQL.
+
+### Entidades iniciales
+
+La primera integración soporta:
+
+```text
+EMPLOYEE
+EXPENSE
+```
+
+mediante:
+
+```text
+DocumentEntityType
+```
+
+La estructura queda preparada para incorporar posteriormente documentos de otras entidades sin crear un sistema de archivos paralelo por módulo.
+
+### Aislamiento multiempresa
+
+Todo documento pertenece explícitamente a:
+
+```text
+companyId
+```
+
+Por lo tanto, conocer un `documentId` no es suficiente para acceder al archivo.
+
+El backend valida siempre que:
+
+```text
+Document.companyId
+=
+tenant activo
+```
+
+y que la entidad asociada pertenezca también al mismo tenant.
+
+### Autorización por contexto
+
+El permiso genérico de Documentos no reemplaza los permisos del dominio asociado.
+
+Ejemplo para legajos:
+
+```text
+documents.read
++
+employees.read
+```
+
+Para administrar documentación de empleados:
+
+```text
+documents.manage
++
+employees.update
+```
+
+Para Gastos:
+
+```text
+documents.read
++
+expenses.read
+```
+
+y para modificación:
+
+```text
+documents.manage
++
+expenses.update
+```
+
+Esto evita utilizar el módulo documental como bypass para consultar entidades que el usuario no puede ver normalmente.
+
+### Descarga privada
+
+Los archivos no se exponen directamente mediante rutas públicas.
+
+La descarga se realiza mediante un endpoint autenticado que vuelve a validar:
+
+```text
+Session
+Tenant
+Permission
+Entity
+Document
+```
+
+antes de acceder al almacenamiento físico.
+
+La solicitud incluye el contexto de:
+
+```text
+entityType
+entityId
+```
+
+para impedir utilizar únicamente un ID de documento como mecanismo de descubrimiento.
+
+### Storage privado
+
+Los archivos no se almacenan dentro de:
+
+```text
+/public
+```
+
+ni deben quedar accesibles mediante el servidor estático de Next.js.
+
+La configuración puede utilizar:
+
+```text
+PRIVATE_DOCUMENT_STORAGE_PATH
+```
+
+En desarrollo puede resolverse mediante un directorio privado fuera del repositorio.
+
+En producción la variable debe apuntar a almacenamiento persistente privado.
+
+La arquitectura queda preparada para evolucionar hacia proveedores como:
+
+```text
+persistent volume
+S3-compatible storage
+Azure Blob
+Google Cloud Storage
+```
+
+sin cambiar el modelo `Document`.
+
+### Protección contra configuración pública
+
+La capa de storage rechaza configuraciones que intenten guardar archivos dentro de:
+
+```text
+/public
+```
+
+Esto reduce el riesgo de publicar accidentalmente documentación empresarial sensible.
+
+### Storage keys
+
+Los archivos utilizan:
+
+```text
+storageKey
+```
+
+opaco.
+
+La clave física no depende directamente del nombre original del archivo.
+
+Esto evita exponer estructuras previsibles como:
+
+```text
+/empresa/empleado/dni.pdf
+```
+
+El nombre original se conserva únicamente como metadata y para la descarga autorizada.
+
+### Headers de descarga
+
+Las respuestas de archivos privados utilizan políticas orientadas a evitar cache público y sniffing de contenido.
+
+Entre otras:
+
+```text
+Cache-Control: private, no-store
+Pragma: no-cache
+X-Content-Type-Options: nosniff
+```
+
+### Empleados
+
+Los nuevos archivos de legajo se administran mediante `Document`.
+
+El flujo queda:
+
+```text
+Employee
+↓
+Document
+entityType = EMPLOYEE
+entityId = Employee.id
+```
+
+La interfaz permite:
+
+- consultar documentos privados;
+- subir archivos;
+- descargar;
+- eliminar según permisos.
+
+### EmployeeDocument legacy
+
+El modelo histórico:
+
+```text
+EmployeeDocument
+```
+
+se conserva para compatibilidad.
+
+Puede contener metadata previa como:
+
+```text
+type
+expiresAt
+notes
+fileUrl
+```
+
+No se realiza una migración automática del binario porque una URL histórica no garantiza que Yacaré controle realmente ese archivo.
+
+La regla queda:
+
+```text
+referencias legacy
+→ se conservan
+
+nuevas cargas
+→ Document privado
+```
+
+El mecanismo anterior de agregar documentación nueva mediante URL deja de ser el flujo normal.
+
+### Gastos
+
+Los comprobantes nuevos de Gastos utilizan también almacenamiento privado.
+
+El vínculo queda:
+
+```text
+Expense
+↓
+Document
+entityType = EXPENSE
+entityId = Expense.id
+```
+
+Desde la interfaz del Gasto pueden administrarse sus archivos asociados.
+
+### Expense.receiptUrl legacy
+
+El campo histórico:
+
+```text
+Expense.receiptUrl
+```
+
+se conserva temporalmente para no destruir referencias existentes.
+
+Sin embargo, las nuevas cargas dejan de depender de URLs públicas o externas como mecanismo principal.
+
+La experiencia nueva utiliza `Document`.
+
+### Binarios fuera de PostgreSQL
+
+PostgreSQL conserva únicamente metadata y relaciones.
+
+El contenido del archivo se almacena en la capa privada de storage.
+
+Esto evita utilizar la base relacional como repositorio de binarios y permite cambiar el proveedor de almacenamiento sin alterar las entidades de negocio.
+
+### Tamaño y formatos
+
+La primera política define un límite de archivo de:
+
+```text
+10 MB
+```
+
+y bloquea formatos especialmente riesgosos para carga documental directa, incluyendo contenido ejecutable o interpretable como HTML/JavaScript/SVG cuando corresponde.
+
+Los formatos documentales habituales continúan permitidos.
+
+### Uploaded by
+
+Cada documento conserva:
+
+```text
+uploadedBy
+```
+
+relacionado con el usuario que realizó la carga.
+
+Esto permite saber quién incorporó el archivo y deja la estructura preparada para auditoría documental más detallada.
+
+### Eliminación
+
+Eliminar un documento implica gestionar:
+
+```text
+metadata Document
++
+archivo físico privado
+```
+
+La operación continúa validando:
+
+```text
+companyId
+entityType
+entityId
+documentId
+```
+
+antes de actuar.
+
+No se permite eliminar un archivo perteneciente a otro tenant o entidad simplemente conociendo su ID.
+
+### RBAC
+
+Se incorporan:
+
+```text
+documents.read
+documents.manage
+```
+
+Estos permisos funcionan en combinación con los permisos propios de la entidad asociada.
+
+`documents.read` no otorga acceso universal a todos los archivos de la empresa.
+
+### Interfaz
+
+No se incorpora en esta etapa una biblioteca global de todos los documentos.
+
+Los archivos se administran desde el contexto de la entidad correspondiente.
+
+Inicialmente:
+
+```text
+/dashboard/employees
+/dashboard/expenses
+```
+
+Esta decisión evita crear una pantalla transversal que pueda omitir accidentalmente reglas de autorización específicas del dominio.
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Document
+DocumentEntityType
+```
+
+junto con los permisos:
+
+```text
+documents.read
+documents.manage
+```
+
+La migración es:
+
+```text
+20261029120000_add_private_documents
+```
+
+### Integración futura
+
+El módulo queda preparado para incorporar almacenamiento privado en:
+
+```text
+Invoices
+Suppliers
+Operations
+Purchase Orders
+Clients
+Delivery Notes
+```
+
+entre otras entidades.
+
+También permite reemplazar posteriormente el storage local por object storage sin modificar el modelo de autorización.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run private-documents:check
+npm run employees:check
+npm run expenses:check
+npm run build
+```
+
+El smoke test valida:
+
+- tabla `Document`;
+- relación por empresa;
+- `entityType`;
+- `entityId`;
+- `storageKey`;
+- `mimeType`;
+- tamaño;
+- usuario que realizó la carga;
+- entidades iniciales `EMPLOYEE` y `EXPENSE`;
+- permisos `documents.read` y `documents.manage`.
+
+También se validaron regresiones sobre Empleados y Gastos.
+
+Con este módulo, Yacaré deja de depender de URLs públicas permanentes para nueva documentación sensible y establece una capa reutilizable de archivos privados autorizados por tenant, permisos y entidad.
 
 ---
 
