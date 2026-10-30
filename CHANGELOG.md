@@ -9,6 +9,50 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Documentos privados
+
+- Se agregó el módulo `Private document storage`.
+- Se incorporó la entidad `Document` como metadata central para archivos privados.
+- Se incorporó `DocumentEntityType`.
+- La primera integración soporta documentos asociados a `EMPLOYEE` y `EXPENSE`.
+- Cada documento conserva `companyId`, `entityType`, `entityId`, `storageKey`, `originalName`, `mimeType`, `size`, `uploadedBy` y fecha de creación.
+- Los binarios no se almacenan dentro de PostgreSQL.
+- Los archivos dejan de depender de URLs públicas permanentes como mecanismo normal de acceso.
+- La autorización de descarga sigue `Session → Tenant → Permission → Entity → Document`.
+- Se valida el tenant antes de resolver el archivo.
+- Se valida también el permiso propio de la entidad asociada.
+- `documents.read` no permite consultar documentos de una entidad cuyo permiso de lectura no posee el usuario.
+- `documents.manage` se combina con el permiso de modificación de la entidad correspondiente.
+- La descarga utiliza un endpoint autenticado y no una ruta estática pública.
+- La descarga valida `entityType` y `entityId` además del `documentId`.
+- Los archivos no se almacenan dentro de `/public`.
+- Se agregó soporte para `PRIVATE_DOCUMENT_STORAGE_PATH`.
+- El backend rechaza configuraciones que apunten el storage privado dentro de `/public`.
+- Los `storageKey` son opacos y no dependen directamente del nombre original del archivo.
+- Se agregaron headers `private, no-store` y `nosniff` para la entrega de documentos.
+- Se integraron documentos privados en Empleados.
+- Las nuevas cargas de documentación de legajos utilizan `Document`.
+- Se conserva `EmployeeDocument` para compatibilidad histórica.
+- Las URLs legacy de `EmployeeDocument` no se convierten artificialmente en archivos privados si el binario original no está bajo control de Yacaré.
+- Se integraron documentos privados en Gastos.
+- Los nuevos comprobantes de Gastos utilizan `Document`.
+- Se conserva `Expense.receiptUrl` temporalmente para compatibilidad histórica.
+- La UI nueva deja de utilizar URLs externas como mecanismo principal para comprobantes.
+- Se incorporó un límite inicial de 10 MB por archivo.
+- Se agregaron restricciones iniciales sobre tipos de archivo potencialmente peligrosos.
+- Cada documento conserva el usuario que realizó la carga mediante `uploadedBy`.
+- La eliminación gestiona tanto metadata como archivo físico privado bajo autorización.
+- Se incorporaron permisos RBAC `documents.read` y `documents.manage`.
+- No se agregó una biblioteca documental global en esta etapa; los archivos se administran desde el contexto de Empleados y Gastos.
+- Se agregó la migración `20261029120000_add_private_documents`.
+- Se agregó `npm run private-documents:check`.
+- El smoke test valida Document, tenant, entidad, storage key, metadata, usuario de carga y permisos.
+- Se ejecutaron regresiones con `employees:check` y `expenses:check`.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, los checks relacionados y `npm run build`.
+- El módulo queda preparado para incorporar almacenamiento privado en Facturas, Proveedores, Operaciones, Compras y otras entidades sin cambiar el modelo central de autorización.
+
+
+
 ### Rentabilidad
 
 - Se agregó el módulo `Profitability`.

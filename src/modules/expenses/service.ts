@@ -128,7 +128,7 @@ export async function listExpenses(companyId: string) {
     const total = Number(expense.totalAmount);
     const balance = Math.max(0, total - paidAmount);
     const overdue = expense.status !== "CANCELLED" && balance > 0 && !!expense.dueDate && expense.dueDate < now;
-    return { ...expense, paidAmount, balance, overdue };
+    return { ...expense, receiptUrl: null, paidAmount, balance, overdue };
   });
 }
 
@@ -150,8 +150,8 @@ export async function createExpense(companyId: string, input: Record<string, unk
       description,
       documentType: text(input.documentType),
       documentNumber: text(input.documentNumber),
-      receiptFileName: text(input.receiptFileName),
-      receiptUrl: text(input.receiptUrl),
+      receiptFileName: null,
+      receiptUrl: null,
       issueDate,
       dueDate,
       totalAmount,
@@ -192,15 +192,15 @@ export async function updateExpense(companyId: string, expenseId: string, input:
     : { currency: current.currency, rate: current.exchangeRateSnapshot, rateDate: current.exchangeRateDateSnapshot, baseCurrency: current.baseCurrencySnapshot };
   const status: ExpenseStatus = paid <= 0 ? "PENDING" : paid + 0.000001 >= totalAmount ? "PAID" : "PARTIALLY_PAID";
 
-  return prisma.expense.update({
+  const updated = await prisma.expense.update({
     where: { id: expenseId },
     data: {
       ...refs,
       description: input.description === undefined ? current.description : text(input.description) ?? current.description,
       documentType: input.documentType === undefined ? current.documentType : text(input.documentType),
       documentNumber: input.documentNumber === undefined ? current.documentNumber : text(input.documentNumber),
-      receiptFileName: input.receiptFileName === undefined ? current.receiptFileName : text(input.receiptFileName),
-      receiptUrl: input.receiptUrl === undefined ? current.receiptUrl : text(input.receiptUrl),
+      receiptFileName: current.receiptFileName,
+      receiptUrl: current.receiptUrl,
       issueDate,
       dueDate,
       totalAmount,
@@ -213,6 +213,7 @@ export async function updateExpense(companyId: string, expenseId: string, input:
       status,
     },
   });
+  return { ...updated, receiptUrl: null };
 }
 
 export async function registerExpensePayment(companyId: string, expenseId: string, input: Record<string, unknown>) {

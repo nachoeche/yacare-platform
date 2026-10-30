@@ -64,6 +64,9 @@ export const PERMISSIONS = {
 
   PROFITABILITY_READ: "profitability.read",
 
+  DOCUMENTS_READ: "documents.read",
+  DOCUMENTS_MANAGE: "documents.manage",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -149,6 +152,8 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.CURRENCIES_READ, name: "Ver monedas", description: "Consultar monedas y cotizaciones históricas." },
   { key: PERMISSIONS.CURRENCIES_MANAGE, name: "Gestionar monedas", description: "Crear monedas y registrar cotizaciones históricas." },
   { key: PERMISSIONS.PROFITABILITY_READ, name: "Ver rentabilidad", description: "Consultar rentabilidad por operación, cliente, producto y período." },
+  { key: PERMISSIONS.DOCUMENTS_READ, name: "Ver documentos privados", description: "Consultar y descargar documentos privados autorizados." },
+  { key: PERMISSIONS.DOCUMENTS_MANAGE, name: "Gestionar documentos privados", description: "Subir y eliminar documentos privados autorizados." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },
