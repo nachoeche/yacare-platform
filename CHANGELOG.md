@@ -9,6 +9,54 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Monedas y tipos de cambio
+
+- Se agregó el módulo `Currencies and exchange rates`.
+- Se incorporó la entidad `Currency`.
+- Se incorporó la entidad `ExchangeRate`.
+- Se agregaron `ARS` y `USD` como monedas iniciales por empresa.
+- `ARS` se define como moneda base inicial.
+- Se definió la convención `rate = cantidad de ARS por 1 unidad de moneda extranjera`.
+- Las cotizaciones se almacenan históricamente por fecha.
+- La resolución utiliza la última cotización disponible con `rateDate <= fecha del documento`.
+- Se evita modificar documentos históricos cuando cambia una cotización posterior.
+- Se incorporaron `exchangeRateSnapshot`, `exchangeRateDateSnapshot` y `baseCurrencySnapshot` en `Quote`.
+- Se incorporaron snapshots equivalentes en `Expense`.
+- Se incorporaron snapshots equivalentes en `Invoice`.
+- Los Presupuestos pueden seleccionar monedas activas al crearse.
+- Se valida compatibilidad entre `Quote.currency` y `PriceList.currency`.
+- La moneda de un Presupuesto existente se conserva para preservar la negociación original.
+- `QuoteVersion` conserva el contexto monetario y de cotización histórica.
+- La duplicación de Presupuestos preserva snapshots monetarios.
+- Los Gastos resuelven la cotización según `Expense.issueDate`.
+- Cambiar fecha o moneda de un Gasto vuelve a resolver el snapshot.
+- Modificar campos no monetarios no reescribe innecesariamente la cotización histórica.
+- Los Gastos recurrentes no congelan una tasa futura en la plantilla.
+- Cada ocurrencia de `RecurringExpense` obtiene la cotización correspondiente a su propia fecha.
+- Las Facturas consolidan su cotización definitiva al pasar a `ISSUED`.
+- Una Factura `DRAFT` no congela anticipadamente la tasa definitiva de emisión.
+- El backfill de documentos históricos en ARS utiliza cotización `1`.
+- Los documentos históricos USD sin cotización confiable conservan `exchangeRateSnapshot = null`.
+- No se utiliza la cotización actual para inventar información histórica faltante.
+- Los registros legacy USD sin snapshot continúan permitiendo cambios no monetarios cuando corresponde.
+- Cobros y Cuenta corriente continúan conservando sus monedas originales.
+- Los saldos de Cuenta corriente permanecen separados por moneda.
+- Cuentas por pagar mantiene indicadores separados por moneda.
+- Se corrigieron los indicadores de Gastos para no sumar ARS y USD dentro de una misma métrica.
+- Se incorporaron permisos RBAC `currencies.read` y `currencies.manage`.
+- Se agregaron eventos de auditoría `CURRENCY_CHANGE` y `EXCHANGE_RATE_CHANGE`.
+- Se agregó la pantalla `/dashboard/currencies`.
+- Se agregó `Monedas` a la navegación principal.
+- La interfaz permite gestionar monedas, estado, moneda base, cotizaciones, fechas, fuentes, notas e histórico.
+- Se agregó la migración `20261029100000_add_currencies_exchange_rates`.
+- Se agregó `npm run currencies:check`.
+- El smoke test valida Currency, ExchangeRate, ARS, USD, moneda base, snapshots, RBAC e aislamiento multiempresa.
+- Se ejecutaron regresiones con `pricing:check`, `quote-versioning:check`, `expenses:check`, `invoicing:check`, `current-accounts:check` y `payments:check`.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, todos los checks financieros relacionados y `npm run build`.
+- El módulo queda preparado para Rentabilidad, valuación histórica y reportes financieros multi-moneda.
+
+
+
 ### Cuenta corriente
 
 - Se agregó el módulo `Current account ledger`.

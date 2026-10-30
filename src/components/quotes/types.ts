@@ -80,6 +80,7 @@ export type QuotePackOption = {
 };
 
 export type QuotePriceListOption = { id: string; name: string; currency: string; isDefault: boolean };
+export type QuoteCurrencyOption = { id: string; code: string; name: string; symbol: string | null; isBase: boolean };
 
 export type QuoteBuilderOptions = {
   clients: QuoteClientOption[];
@@ -87,6 +88,7 @@ export type QuoteBuilderOptions = {
   resources?: QuoteResourceOption[];
   packs?: QuotePackOption[];
   priceLists?: QuotePriceListOption[];
+  currencies?: QuoteCurrencyOption[];
 };
 
 export type QuoteGroupView = {

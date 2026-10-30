@@ -7,6 +7,7 @@ type InvoiceStatus = "DRAFT" | "ISSUED" | "PARTIALLY_PAID" | "PAID" | "CANCELLED
 type ClientOption = { id: string; name: string; legalName: string | null };
 type QuoteOption = { id: string; clientId: string; title: string; status: string; currency: string; finalPrice: string | number | null };
 type OperationOption = { id: string; clientId: string | null; quoteId: string | null; name: string; status: string };
+type CurrencyOption = { id: string; code: string; name: string; symbol: string | null; isBase: boolean };
 type InvoiceItem = { id?: string; description: string; quantity: string | number; unitPrice: string | number; lineTotal?: string | number };
 type Invoice = {
   id: string;
@@ -34,6 +35,7 @@ type Props = {
   clients: ClientOption[];
   quotes: QuoteOption[];
   operations: OperationOption[];
+  currencies: CurrencyOption[];
 };
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none transition focus:border-slate-400";
@@ -82,7 +84,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
   return <label className={wide ? "md:col-span-2" : ""}><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}</label>;
 }
 
-export function InvoicesClient({ initialInvoices, clients, quotes, operations }: Props) {
+export function InvoicesClient({ initialInvoices, clients, quotes, operations, currencies }: Props) {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"ALL" | InvoiceStatus>("ALL");
@@ -228,7 +230,7 @@ export function InvoicesClient({ initialInvoices, clients, quotes, operations }:
       </div></td></tr>)}{filtered.length===0&&<tr><td colSpan={9} className="px-4 py-10 text-center text-slate-500">No hay facturas para mostrar.</td></tr>}</tbody></table></div>
     </div>
 
-    {showForm && <Modal title={editing?`Editar ${editing.number}`:"Nueva factura administrativa"} onClose={()=>setShowForm(false)}><div className="grid gap-4 md:grid-cols-2"><Field label="Cliente"><select value={form.clientId} onChange={(e)=>setForm({...form,clientId:e.target.value,quoteId:"",operationId:""})} className={inputClass}><option value="">Seleccionar...</option>{clients.map((c)=><option key={c.id} value={c.id}>{c.legalName??c.name}</option>)}</select></Field><Field label="Presupuesto"><select value={form.quoteId} onChange={(e)=>setQuote(e.target.value)} className={inputClass}><option value="">Sin presupuesto</option>{availableQuotes(form.clientId).map((q)=><option key={q.id} value={q.id}>{q.title} · {q.status}</option>)}</select></Field><Field label="Operación"><select value={form.operationId} onChange={(e)=>setOperation(e.target.value)} className={inputClass}><option value="">Sin operación</option>{availableOperations(form.clientId).map((o)=><option key={o.id} value={o.id}>{o.name} · {o.status}</option>)}</select></Field><Field label="Moneda"><input value={form.currency} disabled={!!form.quoteId} onChange={(e)=>setForm({...form,currency:e.target.value.toUpperCase()})} className={`${inputClass} disabled:bg-slate-100`}/></Field><Field label="Vencimiento"><input type="date" value={form.dueDate} onChange={(e)=>setForm({...form,dueDate:e.target.value})} className={inputClass}/></Field><Field label="Notas"><input value={form.notes} onChange={(e)=>setForm({...form,notes:e.target.value})} className={inputClass}/></Field></div>
+    {showForm && <Modal title={editing?`Editar ${editing.number}`:"Nueva factura administrativa"} onClose={()=>setShowForm(false)}><div className="grid gap-4 md:grid-cols-2"><Field label="Cliente"><select value={form.clientId} onChange={(e)=>setForm({...form,clientId:e.target.value,quoteId:"",operationId:""})} className={inputClass}><option value="">Seleccionar...</option>{clients.map((c)=><option key={c.id} value={c.id}>{c.legalName??c.name}</option>)}</select></Field><Field label="Presupuesto"><select value={form.quoteId} onChange={(e)=>setQuote(e.target.value)} className={inputClass}><option value="">Sin presupuesto</option>{availableQuotes(form.clientId).map((q)=><option key={q.id} value={q.id}>{q.title} · {q.status}</option>)}</select></Field><Field label="Operación"><select value={form.operationId} onChange={(e)=>setOperation(e.target.value)} className={inputClass}><option value="">Sin operación</option>{availableOperations(form.clientId).map((o)=><option key={o.id} value={o.id}>{o.name} · {o.status}</option>)}</select></Field><Field label="Moneda"><select value={form.currency} disabled={!!form.quoteId} onChange={(e)=>setForm({...form,currency:e.target.value})} className={`${inputClass} disabled:bg-slate-100`}>{currencies.map((currency)=><option key={currency.id} value={currency.code}>{currency.code} · {currency.name}</option>)}</select></Field><Field label="Vencimiento"><input type="date" value={form.dueDate} onChange={(e)=>setForm({...form,dueDate:e.target.value})} className={inputClass}/></Field><Field label="Notas"><input value={form.notes} onChange={(e)=>setForm({...form,notes:e.target.value})} className={inputClass}/></Field></div>
       <div className="mt-6"><div className="mb-2 flex items-center justify-between"><h3 className="text-sm font-semibold">Ítems</h3><button onClick={()=>setForm({...form,items:[...form.items,{description:"",quantity:"1",unitPrice:""}]})} className={secondaryButtonClass}>Agregar ítem</button></div><div className="space-y-3">{form.items.map((item,index)=><div key={index} className="grid gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[1fr_110px_140px_40px]"><input placeholder="Descripción" value={item.description} onChange={(e)=>updateItem(index,"description",e.target.value)} className={inputClass}/><input type="number" min="0" step="0.001" value={item.quantity} onChange={(e)=>updateItem(index,"quantity",e.target.value)} className={inputClass}/><input type="number" min="0" step="0.01" value={item.unitPrice} onChange={(e)=>updateItem(index,"unitPrice",e.target.value)} className={inputClass}/><button disabled={form.items.length===1} onClick={()=>setForm({...form,items:form.items.filter((_,i)=>i!==index)})} className="rounded-lg p-2 text-red-600 hover:bg-red-50 disabled:opacity-30"><Trash2 className="h-4 w-4"/></button></div>)}</div></div>
       {message&&<p className="mt-3 text-sm text-red-600">{message}</p>}<div className="mt-5 flex justify-end gap-2"><button onClick={()=>setShowForm(false)} className={secondaryButtonClass}>Cancelar</button><button disabled={busy} onClick={saveInvoice} className={primaryButtonClass}>Guardar borrador</button></div></Modal>}
 

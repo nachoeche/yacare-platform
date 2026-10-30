@@ -18,6 +18,7 @@ export default async function ExpensesPage() {
       initialCategories={JSON.parse(JSON.stringify(categories))}
       suppliers={JSON.parse(JSON.stringify(options.suppliers))}
       operations={JSON.parse(JSON.stringify(options.operations))}
+      currencies={JSON.parse(JSON.stringify(options.currencies))}
     />
   );
 }

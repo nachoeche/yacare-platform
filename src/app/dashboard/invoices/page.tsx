@@ -15,6 +15,7 @@ export default async function InvoicesPage() {
       clients={JSON.parse(JSON.stringify(options.clients))}
       quotes={JSON.parse(JSON.stringify(options.quotes))}
       operations={JSON.parse(JSON.stringify(options.operations))}
+      currencies={JSON.parse(JSON.stringify(options.currencies))}
     />
   );
 }

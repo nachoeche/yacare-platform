@@ -1,5 +1,6 @@
 import { Prisma, ExpenseStatus, RecurringExpenseFrequency } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { listActiveCurrencies, resolveExchangeRateSnapshot } from "@/modules/currencies/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -54,7 +55,7 @@ async function validateReferences(db: Db, companyId: string, input: Record<strin
 }
 
 export async function expenseOptions(companyId: string) {
-  const [categories, suppliers, operations] = await Promise.all([
+  const [categories, suppliers, operations, currencies] = await Promise.all([
     prisma.expenseCategory.findMany({
       where: { companyId, isActive: true },
       include: { subcategories: { where: { isActive: true }, orderBy: { name: "asc" } } },
@@ -71,8 +72,9 @@ export async function expenseOptions(companyId: string) {
       orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
       take: 200,
     }),
+    listActiveCurrencies(companyId),
   ]);
-  return { categories, suppliers, operations };
+  return { categories, suppliers, operations, currencies };
 }
 
 export async function listExpenseCategories(companyId: string) {
@@ -129,6 +131,8 @@ export async function createExpense(companyId: string, input: Record<string, unk
   const issueDate = dateValue(input.issueDate, "La fecha", false) ?? new Date();
   const dueDate = dateValue(input.dueDate, "El vencimiento");
   if (dueDate && dueDate < issueDate) throw new Error("El vencimiento no puede ser anterior a la fecha del gasto.");
+  const currency = text(input.currency)?.toUpperCase() ?? "ARS";
+  const fx = await resolveExchangeRateSnapshot(companyId, currency, issueDate);
 
   return prisma.expense.create({
     data: {
@@ -142,7 +146,10 @@ export async function createExpense(companyId: string, input: Record<string, unk
       issueDate,
       dueDate,
       totalAmount,
-      currency: text(input.currency) ?? "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
       notes: text(input.notes),
     },
     include: { payments: true, category: true, subcategory: true, supplier: true, operation: true },
@@ -167,6 +174,12 @@ export async function updateExpense(companyId: string, expenseId: string, input:
   const issueDate = input.issueDate === undefined ? current.issueDate : (dateValue(input.issueDate, "La fecha") ?? current.issueDate);
   const dueDate = input.dueDate === undefined ? current.dueDate : dateValue(input.dueDate, "El vencimiento");
   if (dueDate && dueDate < issueDate) throw new Error("El vencimiento no puede ser anterior a la fecha del gasto.");
+  const currency = input.currency === undefined ? current.currency : text(input.currency)?.toUpperCase() ?? "ARS";
+  const currencyChanged = currency !== current.currency;
+  const dateChanged = issueDate.getTime() !== current.issueDate.getTime();
+  const fx = currencyChanged || dateChanged
+    ? await resolveExchangeRateSnapshot(companyId, currency, issueDate)
+    : { currency: current.currency, rate: current.exchangeRateSnapshot, rateDate: current.exchangeRateDateSnapshot, baseCurrency: current.baseCurrencySnapshot };
   const status: ExpenseStatus = paid <= 0 ? "PENDING" : paid + 0.000001 >= totalAmount ? "PAID" : "PARTIALLY_PAID";
 
   return prisma.expense.update({
@@ -181,7 +194,10 @@ export async function updateExpense(companyId: string, expenseId: string, input:
       issueDate,
       dueDate,
       totalAmount,
-      currency: input.currency === undefined ? current.currency : text(input.currency) ?? "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
       notes: input.notes === undefined ? current.notes : text(input.notes),
       status,
     },
@@ -259,6 +275,9 @@ export async function createRecurringExpense(companyId: string, input: Record<st
   if (!Object.values(RecurringExpenseFrequency).includes(frequency)) throw new Error("La frecuencia no es válida.");
   const interval = Math.max(1, nonNegativeInt(input.interval ?? 1, "El intervalo"));
   const dueDays = nonNegativeInt(input.dueDays ?? 0, "Los días de vencimiento");
+  const recurringCurrency = text(input.currency)?.toUpperCase() ?? "ARS";
+  const activeCurrency = (await listActiveCurrencies(companyId)).find((item) => item.code === recurringCurrency);
+  if (!activeCurrency) throw new Error(`La moneda ${recurringCurrency} no existe o está inactiva.`);
   return prisma.recurringExpense.create({
     data: {
       companyId,
@@ -266,7 +285,7 @@ export async function createRecurringExpense(companyId: string, input: Record<st
       name,
       description: text(input.description),
       amount,
-      currency: text(input.currency) ?? "ARS",
+      currency: recurringCurrency,
       frequency,
       interval,
       startDate,
@@ -302,6 +321,11 @@ export async function updateRecurringExpense(companyId: string, recurringId: str
   }
   const endDate = input.endDate === undefined ? current.endDate : dateValue(input.endDate, "La fecha de fin");
   if (endDate && endDate < startDate) throw new Error("La fecha de fin no puede ser anterior al inicio.");
+  const recurringCurrency = input.currency === undefined ? current.currency : text(input.currency)?.toUpperCase() ?? "ARS";
+  if (recurringCurrency !== current.currency) {
+    const activeCurrencies = await listActiveCurrencies(companyId);
+    if (!activeCurrencies.some((item) => item.code === recurringCurrency)) throw new Error(`La moneda ${recurringCurrency} no existe o está inactiva.`);
+  }
   return prisma.recurringExpense.update({
     where: { id: recurringId },
     data: {
@@ -309,7 +333,7 @@ export async function updateRecurringExpense(companyId: string, recurringId: str
       name: input.name === undefined ? current.name : text(input.name) ?? current.name,
       description: input.description === undefined ? current.description : text(input.description),
       amount: input.amount === undefined ? current.amount : positive(input.amount, "El importe"),
-      currency: input.currency === undefined ? current.currency : text(input.currency) ?? "ARS",
+      currency: recurringCurrency,
       frequency,
       interval: input.interval === undefined ? current.interval : Math.max(1, nonNegativeInt(input.interval, "El intervalo")),
       startDate,
@@ -334,6 +358,7 @@ export async function generateRecurringExpense(companyId: string, recurringId: s
     const issueDate = recurring.nextOccurrenceAt;
     const dueDate = new Date(issueDate);
     dueDate.setDate(dueDate.getDate() + recurring.dueDays);
+    const fx = await resolveExchangeRateSnapshot(companyId, recurring.currency, issueDate, tx);
     const expense = await tx.expense.create({
       data: {
         companyId,
@@ -347,7 +372,10 @@ export async function generateRecurringExpense(companyId: string, recurringId: s
         issueDate,
         dueDate,
         totalAmount: recurring.amount,
-        currency: recurring.currency,
+        currency: fx.currency,
+        exchangeRateSnapshot: fx.rate,
+        exchangeRateDateSnapshot: fx.rateDate,
+        baseCurrencySnapshot: fx.baseCurrency,
         notes: recurring.notes,
       },
     });

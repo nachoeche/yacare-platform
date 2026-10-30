@@ -5,6 +5,7 @@ import {
 } from "./snapshot";
 import { resolveRate } from "@/modules/pricing/service";
 import { createQuoteVersion } from "./versioning";
+import { resolveExchangeRateSnapshot } from "@/modules/currencies/service";
 
 import type {
   AddPackToQuoteInput,
@@ -55,6 +56,11 @@ async function assertQuoteBelongsToCompany(
         id: true,
         status: true,
         frozenAt: true,
+        currency: true,
+        pricingDate: true,
+        exchangeRateSnapshot: true,
+        exchangeRateDateSnapshot: true,
+        baseCurrencySnapshot: true,
       },
     });
 
@@ -76,9 +82,10 @@ async function assertQuoteEditable(companyId: string, quoteId: string) {
 }
 
 async function assertPriceListBelongsToCompany(companyId: string, priceListId?: string | null) {
-  if (!priceListId) return;
-  const list = await prisma.priceList.findFirst({ where: { id: priceListId, companyId, isActive: true }, select: { id: true } });
+  if (!priceListId) return null;
+  const list = await prisma.priceList.findFirst({ where: { id: priceListId, companyId, isActive: true }, select: { id: true, currency: true } });
   if (!list) throw new Error("Lista de precios no encontrada o inactiva.");
+  return list;
 }
 
 export async function createQuote(
@@ -88,7 +95,7 @@ export async function createQuote(
     input.companyId,
     input.clientId
   );
-  await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
+  const priceList = await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -98,6 +105,13 @@ export async function createQuote(
       "El título del presupuesto es obligatorio."
     );
   }
+
+  const currency = input.currency?.trim().toUpperCase() || "ARS";
+  if (priceList && priceList.currency.toUpperCase() !== currency) {
+    throw new Error(`La lista de precios seleccionada está configurada en ${priceList.currency}.`);
+  }
+  const snapshotDate = input.pricingDate ?? new Date();
+  const fx = await resolveExchangeRateSnapshot(input.companyId, currency, snapshotDate);
 
   return prisma.quote.create({
     data: {
@@ -117,9 +131,10 @@ export async function createQuote(
         input.validUntil ??
         null,
 
-      currency:
-        input.currency?.trim() ||
-        "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
 
       priceListId: input.priceListId ?? null,
       pricingDate: input.pricingDate ?? null,
@@ -142,7 +157,7 @@ export async function createQuote(
 export async function updateQuote(
   input: UpdateQuoteInput
 ) {
-  await assertQuoteEditable(
+  const currentQuote = await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -151,7 +166,7 @@ export async function updateQuote(
     input.companyId,
     input.clientId
   );
-  await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
+  const priceList = await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -161,6 +176,16 @@ export async function updateQuote(
       "El título del presupuesto es obligatorio."
     );
   }
+
+  const currency = currentQuote.currency;
+  if (priceList && priceList.currency.toUpperCase() !== currency) {
+    throw new Error(`La lista de precios seleccionada está configurada en ${priceList.currency}.`);
+  }
+  const pricingDate = input.pricingDate ?? null;
+  const dateChanged = (pricingDate?.getTime() ?? null) !== (currentQuote.pricingDate?.getTime() ?? null);
+  const fx = dateChanged
+    ? await resolveExchangeRateSnapshot(input.companyId, currency, pricingDate ?? new Date())
+    : { currency: currentQuote.currency, rate: currentQuote.exchangeRateSnapshot, rateDate: currentQuote.exchangeRateDateSnapshot, baseCurrency: currentQuote.baseCurrencySnapshot };
 
   return prisma.quote.update({
     where: {
@@ -181,9 +206,10 @@ export async function updateQuote(
         input.validUntil ??
         null,
 
-      currency:
-        input.currency?.trim() ||
-        "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
 
       priceListId: input.priceListId ?? null,
       pricingDate: input.pricingDate ?? null,

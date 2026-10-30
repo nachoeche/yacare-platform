@@ -39,6 +39,9 @@ export type QuoteVersionSnapshot = {
     status: QuoteStatus;
     validUntil: string | null;
     currency: string;
+    exchangeRateSnapshot: number | null;
+    exchangeRateDateSnapshot: string | null;
+    baseCurrencySnapshot: string;
     priceListId: string | null;
     pricingDate: string | null;
     finalPrice: number | null;
@@ -109,7 +112,7 @@ export async function buildQuoteVersionSnapshot(companyId: string, quoteId: stri
   const items: SnapshotItem[] = quote.items.map((i) => ({ id: i.id, groupId: i.groupId, sourceCatalogItemId: i.sourceCatalogItemId, sourceResourceId: i.sourceResourceId, type: i.type, operationalTypeSnapshot: i.operationalTypeSnapshot, name: i.name, description: i.description, unit: i.unit, quantity: Number(i.quantity), unitCost: Number(i.unitCost), unitPrice: Number(i.unitPrice), pricingModeSnapshot: i.pricingModeSnapshot, pricingMultiplierSnapshot: Number(i.pricingMultiplierSnapshot), priceListNameSnapshot: i.priceListNameSnapshot, pricePeriodNameSnapshot: i.pricePeriodNameSnapshot, position: i.position }));
   const finalPrice = quote.finalPrice === null ? null : Number(quote.finalPrice);
   return {
-    quote: { id: quote.id, title: quote.title, description: quote.description, status: statusOverride ?? quote.status, validUntil: quote.validUntil?.toISOString() ?? null, currency: quote.currency, priceListId: quote.priceListId, pricingDate: quote.pricingDate?.toISOString() ?? null, finalPrice, internalNotes: quote.internalNotes, commercialNotes: quote.commercialNotes },
+    quote: { id: quote.id, title: quote.title, description: quote.description, status: statusOverride ?? quote.status, validUntil: quote.validUntil?.toISOString() ?? null, currency: quote.currency, exchangeRateSnapshot: quote.exchangeRateSnapshot === null ? null : Number(quote.exchangeRateSnapshot), exchangeRateDateSnapshot: quote.exchangeRateDateSnapshot?.toISOString() ?? null, baseCurrencySnapshot: quote.baseCurrencySnapshot, priceListId: quote.priceListId, pricingDate: quote.pricingDate?.toISOString() ?? null, finalPrice, internalNotes: quote.internalNotes, commercialNotes: quote.commercialNotes },
     client: quote.client,
     groups,
     items,
@@ -140,7 +143,7 @@ export async function duplicateQuote(companyId: string, quoteId: string) {
   if (!source) throw new Error("Presupuesto no encontrado.");
   return prisma.$transaction(async (tx) => {
     const duplicate = await tx.quote.create({
-      data: { companyId, clientId: source.clientId, title: `${source.title} (copia)`, description: source.description, status: "DRAFT", validUntil: source.validUntil, currency: source.currency, priceListId: source.priceListId, pricingDate: source.pricingDate, finalPrice: source.finalPrice, internalNotes: source.internalNotes, commercialNotes: source.commercialNotes },
+      data: { companyId, clientId: source.clientId, title: `${source.title} (copia)`, description: source.description, status: "DRAFT", validUntil: source.validUntil, currency: source.currency, exchangeRateSnapshot: source.exchangeRateSnapshot, exchangeRateDateSnapshot: source.exchangeRateDateSnapshot, baseCurrencySnapshot: source.baseCurrencySnapshot, priceListId: source.priceListId, pricingDate: source.pricingDate, finalPrice: source.finalPrice, internalNotes: source.internalNotes, commercialNotes: source.commercialNotes },
     });
     const groupMap = new Map<string, string>();
     const pending = [...source.groups];

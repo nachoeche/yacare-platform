@@ -39,6 +39,8 @@ Facturación administrativa
 ↓
 Cuenta corriente
 ↓
+Monedas / tipos de cambio
+↓
 Packs
 ↓
 Presupuestos
@@ -6704,6 +6706,590 @@ También se validan:
 - regresión de Cobros.
 
 Con este módulo, Yacaré incorpora una fuente de verdad financiera auditable para cuentas corrientes de clientes basada en movimientos y no en saldos persistidos manualmente.
+
+---
+
+## Monedas y tipos de cambio
+
+### Currencies and exchange rates
+
+Yacaré incorpora soporte inicial multimoneda con histórico de cotizaciones y snapshots financieros.
+
+La separación conceptual es:
+
+```text
+Currency
+→ maestro de monedas
+
+ExchangeRate
+→ cotización histórica por fecha
+```
+
+Inicialmente se crean por empresa:
+
+```text
+ARS
+USD
+```
+
+### Moneda base
+
+La moneda base inicial es:
+
+```text
+ARS
+```
+
+La convención utilizada para monedas extranjeras es:
+
+```text
+cantidad de ARS por 1 unidad de moneda extranjera
+```
+
+Ejemplo:
+
+```text
+1 USD = 1.450 ARS
+
+rate = 1450
+```
+
+Esta convención queda centralizada para evitar interpretaciones distintas entre módulos.
+
+### Currency
+
+Se incorpora:
+
+```text
+Currency
+```
+
+con información como:
+
+- código;
+- nombre;
+- símbolo;
+- cantidad de decimales;
+- moneda base;
+- estado activo/inactivo;
+- empresa.
+
+ARS se crea como moneda base activa.
+
+USD se crea como moneda extranjera activa.
+
+El modelo queda preparado para agregar nuevas monedas posteriormente sin cambiar la arquitectura.
+
+### ExchangeRate
+
+Se incorpora:
+
+```text
+ExchangeRate
+```
+
+Cada cotización conserva:
+
+```text
+currency
+rateDate
+rate
+source
+notes
+```
+
+Existe una única cotización por:
+
+```text
+Currency + fecha
+```
+
+Registrar nuevamente una cotización para la misma moneda y fecha actualiza el registro correspondiente en lugar de generar duplicados.
+
+### Resolución histórica
+
+Cuando un documento necesita una cotización, Yacaré busca:
+
+```text
+última ExchangeRate
+con rateDate <= fecha del documento
+```
+
+Ejemplo:
+
+```text
+01/11 → USD 1.400
+05/11 → USD 1.450
+10/11 → USD 1.500
+```
+
+Un documento del:
+
+```text
+07/11
+```
+
+utiliza:
+
+```text
+1.450
+```
+
+La incorporación posterior de una cotización nueva no modifica documentos existentes.
+
+### Snapshots financieros
+
+Presupuestos, Gastos y Facturas incorporan snapshots como:
+
+```text
+exchangeRateSnapshot
+exchangeRateDateSnapshot
+baseCurrencySnapshot
+```
+
+Ejemplo:
+
+```text
+currency = USD
+exchangeRateSnapshot = 1450
+exchangeRateDateSnapshot = 2026-10-29
+baseCurrencySnapshot = ARS
+```
+
+Estos valores representan el contexto monetario histórico del documento.
+
+### Inmutabilidad histórica
+
+Una vez consolidado el snapshot:
+
+```text
+cambiar ExchangeRate
+≠
+cambiar documento histórico
+```
+
+Por ejemplo:
+
+```text
+Factura emitida
+USD = 1450
+```
+
+Si luego:
+
+```text
+USD = 1500
+```
+
+la Factura continúa conservando:
+
+```text
+exchangeRateSnapshot = 1450
+```
+
+No se realiza revaluación retroactiva automática.
+
+### Presupuestos
+
+Al crear un Presupuesto puede seleccionarse una moneda activa.
+
+La moneda queda integrada con la política tarifaria.
+
+Se valida que:
+
+```text
+PriceList.currency
+=
+Quote.currency
+```
+
+Por lo tanto no se permite combinar accidentalmente:
+
+```text
+Quote USD
++
+PriceList ARS
+```
+
+La cotización del Presupuesto se resuelve utilizando su fecha de tarifación cuando corresponde.
+
+### Cambio de moneda en Presupuestos
+
+La moneda se define al crear el Presupuesto.
+
+Una propuesta existente conserva su moneda.
+
+Esto evita transformar retroactivamente una negociación comercial ya iniciada.
+
+Cuando se necesita trabajar la misma propuesta en otra moneda, se prioriza:
+
+```text
+Duplicar presupuesto
+o
+crear una nueva propuesta
+```
+
+en lugar de alterar el significado económico del documento original.
+
+### Versionado de Presupuestos
+
+`QuoteVersion` incorpora también el contexto de moneda y cotización.
+
+De esta forma, una versión histórica conserva:
+
+- moneda;
+- cotización aplicada;
+- fecha de cotización;
+- moneda base;
+- precios;
+- costos;
+- totales.
+
+Esto permite reconstruir correctamente una propuesta comercial histórica.
+
+### Duplicación
+
+Al duplicar un Presupuesto se preservan los snapshots monetarios correspondientes.
+
+La nueva propuesta continúa siendo independiente y editable según las reglas de Quote versioning.
+
+### Gastos
+
+Los Gastos conservan la cotización correspondiente a:
+
+```text
+Expense.issueDate
+```
+
+Cuando cambia:
+
+```text
+moneda
+o
+fecha relevante
+```
+
+se vuelve a resolver el snapshot.
+
+Modificar información no monetaria como:
+
+```text
+descripción
+proveedor
+notas
+comprobante
+```
+
+no reescribe innecesariamente la cotización histórica.
+
+### Gastos recurrentes
+
+`RecurringExpense` funciona como plantilla.
+
+No congela una cotización futura.
+
+Cada ocurrencia generada obtiene la cotización correspondiente a su propia fecha.
+
+Ejemplo:
+
+```text
+RecurringExpense
+USD 100
+
+Octubre
+→ cotización octubre
+
+Noviembre
+→ cotización noviembre
+```
+
+Esto evita reutilizar incorrectamente la tasa existente al momento de crear la plantilla.
+
+### Facturación
+
+Las Facturas distinguen entre:
+
+```text
+DRAFT
+y
+ISSUED
+```
+
+La cotización definitiva se consolida al emitir.
+
+Ejemplo:
+
+```text
+Factura creada DRAFT
+01/11
+USD = 1400
+
+Factura emitida
+05/11
+USD = 1450
+```
+
+El snapshot definitivo queda:
+
+```text
+1450
+```
+
+porque la emisión representa el momento administrativo consolidado.
+
+Una vez emitida, la cotización queda preservada.
+
+### Históricos existentes
+
+El backfill evita inventar información financiera.
+
+Para registros históricos en ARS:
+
+```text
+exchangeRateSnapshot = 1
+baseCurrencySnapshot = ARS
+```
+
+Para registros históricos en USD cuya cotización real no puede reconstruirse:
+
+```text
+exchangeRateSnapshot = null
+```
+
+No se utiliza automáticamente la cotización actual para completar el pasado.
+
+La regla es:
+
+```text
+dato desconocido
+≠
+dato inventado
+```
+
+### Compatibilidad con históricos USD
+
+Un documento histórico USD con:
+
+```text
+exchangeRateSnapshot = null
+```
+
+puede continuar siendo consultado y recibir cambios no monetarios cuando el lifecycle lo permita.
+
+Sólo las acciones que requieren una nueva valuación monetaria deben resolver una cotización válida.
+
+Esto evita bloquear registros legacy por falta de información que nunca fue almacenada.
+
+### Cobros
+
+Los Cobros continúan conservando su propia moneda.
+
+Cuando están relacionados con un documento comercial, las validaciones de moneda existentes continúan aplicándose.
+
+El módulo de Monedas centraliza qué monedas están disponibles, pero no crea un segundo mecanismo de cobros.
+
+### Cuenta corriente
+
+`AccountEntry` continúa almacenando la moneda original del movimiento.
+
+Los saldos se mantienen separados por moneda.
+
+Ejemplo:
+
+```text
+ARS 1.500.000
+USD 2.400
+```
+
+No se genera automáticamente un único saldo convertido.
+
+La Cuenta corriente conserva el hecho financiero original y la capa de cotizaciones queda disponible para valuaciones futuras.
+
+### Cuentas por pagar
+
+Cuentas por pagar continúa mostrando importes agrupados por moneda.
+
+No se suman:
+
+```text
+ARS
++
+USD
+```
+
+sin una regla explícita de conversión.
+
+### Indicadores de Gastos
+
+Los indicadores de Gastos fueron alineados con el comportamiento multi-moneda.
+
+En lugar de:
+
+```text
+ARS 100.000
++
+USD 500
+=
+100.500
+```
+
+se presentan valores separados:
+
+```text
+ARS 100.000
+USD 500
+```
+
+para:
+
+- total;
+- pagado;
+- saldo;
+- vencido.
+
+### RBAC
+
+Se incorporan permisos:
+
+```text
+currencies.read
+currencies.manage
+```
+
+La separación permite:
+
+```text
+currencies.read
+→ consultar monedas y cotizaciones
+
+currencies.manage
+→ crear monedas
+→ activar/desactivar
+→ registrar o actualizar cotizaciones
+```
+
+### Auditoría
+
+Se incorporan eventos:
+
+```text
+CURRENCY_CHANGE
+EXCHANGE_RATE_CHANGE
+```
+
+para conservar trazabilidad sobre modificaciones del maestro y del histórico de tasas.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/currencies
+```
+
+La pantalla permite:
+
+- visualizar monedas;
+- identificar moneda base;
+- consultar estado;
+- crear nuevas monedas;
+- activar/desactivar;
+- consultar última cotización;
+- registrar cotizaciones;
+- indicar fecha;
+- indicar fuente;
+- registrar observaciones;
+- consultar historial.
+
+La interfaz explicita la convención:
+
+```text
+ARS por 1 unidad de moneda extranjera
+```
+
+### Base de datos
+
+La implementación incorpora:
+
+```text
+Currency
+ExchangeRate
+```
+
+y snapshots monetarios en:
+
+```text
+Quote
+Expense
+Invoice
+```
+
+La migración es:
+
+```text
+20261029100000_add_currencies_exchange_rates
+```
+
+La migración también:
+
+- crea ARS y USD para empresas existentes;
+- define ARS como moneda base;
+- realiza backfill seguro de documentos ARS;
+- preserva `null` cuando no existe una cotización histórica USD confiable;
+- incorpora permisos RBAC.
+
+### Integración futura
+
+El módulo queda preparado para soportar funcionalidades posteriores como:
+
+```text
+Rentabilidad
+Reportes financieros
+Valuación consolidada
+Conversión histórica
+```
+
+sin modificar los importes originales de los documentos.
+
+La cotización snapshot representa el valor histórico del hecho financiero.
+
+Una valuación posterior en otra moneda deberá tratarse como una proyección y no como una reescritura de la historia.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run currencies:check
+npm run pricing:check
+npm run quote-versioning:check
+npm run expenses:check
+npm run invoicing:check
+npm run current-accounts:check
+npm run payments:check
+npm run build
+```
+
+El smoke test valida:
+
+- Currency;
+- ExchangeRate;
+- ARS;
+- USD;
+- moneda base;
+- histórico de cotizaciones;
+- snapshots de Quote;
+- snapshots de Expense;
+- snapshots de Invoice;
+- permisos RBAC;
+- aislamiento multiempresa.
+
+También se ejecutaron regresiones sobre Pricing, Quote versioning, Gastos, Facturación, Cuenta corriente y Cobros.
+
+Con este módulo, Yacaré incorpora una base multimoneda histórica sin reescribir hechos financieros ni mezclar monedas incompatibles.
 
 ---
 
