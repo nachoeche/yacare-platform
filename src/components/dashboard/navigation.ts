@@ -21,6 +21,7 @@ import {
   Landmark,
   CircleDollarSign,
   BadgeDollarSign,
+  Coins,
   type LucideIcon,
 } from "lucide-react";
 
@@ -109,6 +110,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/current-accounts",
     icon: FileText,
     permission: "current_accounts.read",
+  },
+  {
+    name: "Monedas",
+    href: "/dashboard/currencies",
+    icon: Coins,
+    permission: "currencies.read",
   },
   {
     name: "Menús / Packs",

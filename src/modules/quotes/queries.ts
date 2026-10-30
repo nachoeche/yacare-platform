@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ensureDefaultCurrencies } from "@/modules/currencies/service";
 
 export async function getQuotes(
   companyId: string
@@ -74,12 +75,14 @@ export async function getQuoteById(
 export async function getQuoteBuilderOptions(
   companyId: string
 ) {
+  await ensureDefaultCurrencies(companyId);
   const [
     clients,
     catalogItems,
     resources,
     packs,
     priceLists,
+    currencies,
   ] = await Promise.all([
     prisma.client.findMany({
       where: {
@@ -163,6 +166,11 @@ export async function getQuoteBuilderOptions(
       select: { id: true, name: true, currency: true, isDefault: true },
       orderBy: [{ isDefault: "desc" }, { name: "asc" }],
     }),
+    prisma.currency.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, code: true, name: true, symbol: true, isBase: true },
+      orderBy: [{ isBase: "desc" }, { code: "asc" }],
+    }),
   ]);
 
   return {
@@ -171,5 +179,6 @@ export async function getQuoteBuilderOptions(
     resources,
     packs,
     priceLists,
+    currencies,
   };
 }

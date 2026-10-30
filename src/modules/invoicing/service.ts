@@ -1,6 +1,7 @@
 import { InvoiceStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postInvoiceCancelledEntry, postInvoiceIssuedEntry } from "@/modules/current-accounts/service";
+import { listActiveCurrencies, resolveExchangeRateSnapshot } from "@/modules/currencies/service";
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
@@ -146,7 +147,7 @@ async function nextInvoiceNumber(tx: Prisma.TransactionClient, companyId: string
 }
 
 export async function invoiceOptions(companyId: string) {
-  const [clients, quotes, operations] = await Promise.all([
+  const [clients, quotes, operations, currencies] = await Promise.all([
     prisma.client.findMany({
       where: { companyId, isActive: true },
       select: { id: true, name: true, legalName: true },
@@ -164,8 +165,9 @@ export async function invoiceOptions(companyId: string) {
       orderBy: { createdAt: "desc" },
       take: 300,
     }),
+    listActiveCurrencies(companyId),
   ]);
-  return { clients, quotes, operations };
+  return { clients, quotes, operations, currencies };
 }
 
 export async function listInvoices(companyId: string) {
@@ -183,6 +185,7 @@ export async function createInvoice(companyId: string, input: Record<string, unk
     const { items, totalAmount } = normalizeItems(input.items);
     const number = await nextInvoiceNumber(tx, companyId);
     const dueDate = dateValue(input.dueDate, "La fecha de vencimiento");
+    const draftFx = refs.currency === "ARS" ? await resolveExchangeRateSnapshot(companyId, refs.currency, new Date(), tx) : null;
 
     const invoice = await tx.invoice.create({
       data: {
@@ -192,6 +195,9 @@ export async function createInvoice(companyId: string, input: Record<string, unk
         operationId: refs.operationId,
         number,
         currency: refs.currency,
+        exchangeRateSnapshot: draftFx?.rate ?? null,
+        exchangeRateDateSnapshot: draftFx?.rateDate ?? null,
+        baseCurrencySnapshot: draftFx?.baseCurrency ?? "ARS",
         totalAmount,
         dueDate,
         notes: text(input.notes),
@@ -215,6 +221,12 @@ export async function updateInvoice(companyId: string, invoiceId: string, input:
 
     const refs = await validateReferences(tx, companyId, input);
     const { items, totalAmount } = normalizeItems(input.items);
+    const currencyChanged = refs.currency !== current.currency;
+    const draftFx = refs.currency === "ARS"
+      ? await resolveExchangeRateSnapshot(companyId, refs.currency, new Date(), tx)
+      : currencyChanged
+        ? null
+        : { rate: current.exchangeRateSnapshot, rateDate: current.exchangeRateDateSnapshot, baseCurrency: current.baseCurrencySnapshot };
 
     await tx.invoiceItem.deleteMany({ where: { invoiceId } });
     const invoice = await tx.invoice.update({
@@ -224,6 +236,9 @@ export async function updateInvoice(companyId: string, invoiceId: string, input:
         quoteId: refs.quoteId,
         operationId: refs.operationId,
         currency: refs.currency,
+        exchangeRateSnapshot: draftFx?.rate ?? null,
+        exchangeRateDateSnapshot: draftFx?.rateDate ?? null,
+        baseCurrencySnapshot: draftFx?.baseCurrency ?? "ARS",
         totalAmount,
         dueDate: dateValue(input.dueDate, "La fecha de vencimiento"),
         notes: text(input.notes),
@@ -250,9 +265,10 @@ export async function issueInvoice(companyId: string, invoiceId: string, issueDa
     if (!current.items.length || Number(current.totalAmount) <= 0) throw new Error("La factura no tiene un total válido para emitir.");
 
     const issueDate = dateValue(issueDateValue, "La fecha de emisión") ?? new Date();
+    const fx = await resolveExchangeRateSnapshot(companyId, current.currency, issueDate, tx);
     const invoice = await tx.invoice.update({
       where: { id: invoiceId },
-      data: { status: InvoiceStatus.ISSUED, issueDate },
+      data: { status: InvoiceStatus.ISSUED, issueDate, exchangeRateSnapshot: fx.rate, exchangeRateDateSnapshot: fx.rateDate, baseCurrencySnapshot: fx.baseCurrency },
       include: invoiceInclude,
     });
     await postInvoiceIssuedEntry(tx, invoice);

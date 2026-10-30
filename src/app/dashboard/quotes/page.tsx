@@ -61,6 +61,7 @@ export default async function QuotesPage() {
       email: client.email,
     })),
     priceLists: options.priceLists,
+    currencies: options.currencies,
   };
 
   return (
