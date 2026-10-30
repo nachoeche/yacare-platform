@@ -22,6 +22,7 @@ import {
   CircleDollarSign,
   BadgeDollarSign,
   Coins,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -122,6 +123,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     href: "/dashboard/profitability",
     icon: CircleDollarSign,
     permission: "profitability.read",
+  },
+  {
+    name: "Reportes",
+    href: "/dashboard/reports",
+    icon: BarChart3,
+    permission: "reporting.read",
   },
   {
     name: "Menús / Packs",

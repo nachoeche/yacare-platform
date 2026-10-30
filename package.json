@@ -34,7 +34,8 @@
     "currencies:check": "node --env-file=.env scripts/check-currencies.mjs",
     "profitability:check": "node --env-file=.env scripts/check-profitability.mjs",
     "private-documents:check": "node --env-file=.env scripts/check-private-documents.mjs",
-    "import-framework:check": "node scripts/check-import-framework.mjs"
+    "import-framework:check": "node scripts/check-import-framework.mjs",
+    "reporting:check": "node scripts/check-reporting.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

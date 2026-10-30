@@ -84,7 +84,7 @@ function commercialValue(item: {
   return round(price * effective);
 }
 
-export async function buildProfitabilityReport(companyId: string) {
+export async function buildProfitabilityReport(companyId: string, range?: { from?: Date; to?: Date }) {
   const baseCurrency = await prisma.currency.findFirst({
     where: { companyId, isBase: true, isActive: true },
     select: { code: true },
@@ -93,7 +93,18 @@ export async function buildProfitabilityReport(companyId: string) {
   const base = baseCurrency?.code ?? "ARS";
 
   const operations = await prisma.operation.findMany({
-    where: { companyId, status: { in: ["PLANNED", "IN_PREPARATION", "IN_PROGRESS", "COMPLETED"] } },
+    where: {
+      companyId,
+      status: { in: ["PLANNED", "IN_PREPARATION", "IN_PROGRESS", "COMPLETED"] },
+      ...(range?.from || range?.to
+        ? {
+            OR: [
+              { startsAt: { ...(range.from ? { gte: range.from } : {}), ...(range.to ? { lte: range.to } : {}) } },
+              { startsAt: null, createdAt: { ...(range.from ? { gte: range.from } : {}), ...(range.to ? { lte: range.to } : {}) } },
+            ],
+          }
+        : {}),
+    },
     include: {
       client: { select: { id: true, name: true, legalName: true } },
       groups: { select: { id: true, parentGroupId: true, quantity: true } },
