@@ -9,6 +9,60 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Reportes
+
+- Se agregó el módulo `Reporting`.
+- Se incorporó la pantalla `/dashboard/reports`.
+- Se agregó `Reportes` a la navegación principal.
+- Se incorporaron los grupos `Comercial`, `Operaciones`, `Inventario`, `Finanzas` y `Rentabilidad`.
+- Reporting reutiliza las fuentes reales del sistema y no crea una tabla paralela de métricas.
+- El reporte Comercial se construye desde Presupuestos.
+- Comercial incluye cantidad de Presupuestos, distribución por estado, importes por moneda, principales clientes y detalle.
+- Los importes comerciales mantienen separación por moneda.
+- El reporte de Operaciones se construye desde `Operation`.
+- Operaciones permite analizar estado, tipo, logística, responsable, fechas y distribución operativa.
+- El reporte de Inventario reutiliza el motor central de Stock.
+- Inventario muestra stock físico, reservado, disponible, faltante, mínimo, estado y tipo operativo.
+- No se implementó una segunda fórmula de inventario dentro de Reporting.
+- Inventario representa el estado actual y no simula stock histórico mediante filtros de fecha.
+- El reporte Financiero puede incluir Facturas, Gastos y Cuenta corriente.
+- La subsección de Facturas reutiliza el módulo de Facturación administrativa.
+- La subsección de Gastos reutiliza `Expense + ExpensePayment`.
+- La subsección de Cuenta corriente reutiliza `AccountEntry`.
+- Reporting no persiste saldos financieros redundantes.
+- El reporte de Rentabilidad reutiliza directamente `buildProfitabilityReport(...)`.
+- No se agregó un segundo cálculo de rentabilidad.
+- Se extendió Rentabilidad para aceptar filtros opcionales de período.
+- Se incorporaron filtros `Desde` y `Hasta`.
+- Los filtros de período aplican sobre Comercial, Operaciones, Finanzas y Rentabilidad.
+- Se agregó exportación CSV.
+- Se agregó exportación Excel.
+- Se agregó exportación PDF.
+- Las exportaciones Excel pueden generar múltiples hojas según las secciones del reporte.
+- Finanzas puede exportar hojas separadas para Facturas, Gastos y Cuenta corriente.
+- Rentabilidad puede exportar hojas separadas para Operaciones, Clientes, Productos y Períodos.
+- Las exportaciones PDF incluyen empresa, reporte, período y secciones autorizadas.
+- Los PDFs de Reporting no se publican mediante URLs permanentes.
+- Se incorporó el permiso RBAC `reporting.read`.
+- `reporting.read` habilita el módulo pero no reemplaza los permisos del dominio fuente.
+- Comercial requiere además `quotes.read`.
+- Operaciones requiere además `operations.read`.
+- Inventario requiere además `inventory.read`.
+- Rentabilidad requiere además `profitability.read`.
+- Finanzas autoriza individualmente `invoices.read`, `expenses.read` y `current_accounts.read`.
+- Cada endpoint de exportación vuelve a validar tenant y permisos.
+- La regla de autorización queda alineada como `lo que el usuario puede ver = lo que puede exportar`.
+- Todas las consultas permanecen limitadas al tenant activo.
+- No se agregó una entidad `Report` ni una segunda fuente de verdad.
+- Se agregó la migración `20261029130000_add_reporting_permission`.
+- Se agregó `npm run reporting:check`.
+- El smoke test valida 23 assertions sobre grupos, permisos, tenant, exportaciones y reutilización de servicios existentes.
+- Se ejecutaron regresiones con `profitability:check`, `current-accounts:check`, `expenses:check` e `invoicing:check`.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, los checks relacionados y `npm run build`.
+- El módulo queda preparado para dashboards ejecutivos, KPIs, comparaciones entre períodos, reportes programados y futuras vistas analíticas.
+
+
+
 ### Framework de importaciones
 
 - Se agregó el módulo `Import framework`.

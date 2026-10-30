@@ -47,6 +47,8 @@ Documentos privados
 ↓
 Framework de importaciones
 ↓
+Reportes
+↓
 Packs
 ↓
 Presupuestos
@@ -8614,6 +8616,530 @@ El smoke test valida:
 También se validaron regresiones sobre Empleados y Gastos.
 
 Con este módulo, Yacaré deja de depender de URLs públicas permanentes para nueva documentación sensible y establece una capa reutilizable de archivos privados autorizados por tenant, permisos y entidad.
+
+---
+
+## Reportes
+
+### Reporting
+
+Yacaré incorpora una capa transversal de reporting construida sobre las fuentes reales del sistema.
+
+La arquitectura conceptual es:
+
+```text
+Fuentes reales
+↓
+Reporting services
+↓
+Filtros / agrupaciones
+↓
+Comercial
+Operaciones
+Inventario
+Finanzas
+Rentabilidad
+↓
+CSV / Excel / PDF
+```
+
+El módulo evita persistir una segunda copia de métricas o resultados que pueda quedar desactualizada.
+
+### Fuente única de verdad
+
+Reporting no crea una tabla paralela con totales precalculados.
+
+Los reportes se construyen reutilizando módulos existentes como:
+
+```text
+Quote
+Operation
+Stock
+Invoice
+Expense
+AccountEntry
+Profitability
+```
+
+De esta forma, una modificación válida en el dominio se refleja automáticamente en el reporte correspondiente.
+
+### Grupos de reportes
+
+La primera versión incorpora:
+
+```text
+Comercial
+Operaciones
+Inventario
+Finanzas
+Rentabilidad
+```
+
+Cada grupo mantiene sus propias reglas y permisos.
+
+### Comercial
+
+El reporte Comercial se alimenta principalmente desde Presupuestos.
+
+Permite analizar:
+
+- cantidad de Presupuestos;
+- distribución por estado;
+- importes por moneda;
+- principales clientes;
+- detalle de Presupuestos;
+- evolución dentro del período seleccionado.
+
+Los importes continúan manteniendo separación por moneda.
+
+No se realizan sumas incorrectas como:
+
+```text
+ARS
++
+USD
+```
+
+sin una regla de conversión explícita.
+
+### Operaciones
+
+El reporte de Operaciones utiliza directamente `Operation`.
+
+Incluye información como:
+
+- Operación;
+- Cliente;
+- tipo;
+- estado operativo;
+- estado logístico;
+- responsable;
+- fecha;
+- cantidad de Operaciones por estado;
+- cantidad por tipo.
+
+Esto permite analizar carga operativa y distribución del trabajo sin crear una fuente paralela.
+
+### Inventario
+
+El reporte de Inventario reutiliza el motor existente de Stock.
+
+Se muestran conceptos como:
+
+```text
+Stock físico
+Reservado
+Disponible
+Faltante
+Stock mínimo
+Estado
+Tipo operativo
+```
+
+La lógica es la misma que utiliza la pantalla de Stock.
+
+Por lo tanto, Reporting no implementa una segunda fórmula para `CONSUMABLE` o `RETURNABLE`.
+
+### Estado actual del inventario
+
+El reporte de Inventario representa el estado actual.
+
+No intenta reconstruir una fotografía histórica simplemente aplicando un filtro de fechas.
+
+Una futura funcionalidad de stock histórico requerirá eventos o snapshots específicamente diseñados para ese objetivo.
+
+### Finanzas
+
+El reporte Financiero puede incorporar:
+
+```text
+Facturas
+Gastos
+Cuenta corriente
+```
+
+Las subsecciones se habilitan individualmente según los permisos del usuario.
+
+### Facturas
+
+La subsección de Facturas permite consultar, entre otros datos:
+
+- fecha;
+- número;
+- Cliente;
+- estado;
+- moneda;
+- importe;
+- vencimiento.
+
+La información proviene directamente del módulo de Facturación administrativa.
+
+### Gastos
+
+La subsección de Gastos permite consultar:
+
+- fecha;
+- descripción;
+- proveedor;
+- estado;
+- moneda;
+- importe;
+- pagado;
+- saldo;
+- vencimiento.
+
+Los saldos continúan derivándose desde `Expense + ExpensePayment`.
+
+Reporting no persiste otro saldo financiero.
+
+### Cuenta corriente
+
+La subsección de Cuenta corriente utiliza `AccountEntry`.
+
+Permite consultar movimientos comerciales como:
+
+- fecha;
+- Cliente;
+- tipo;
+- descripción;
+- referencia;
+- moneda;
+- importe.
+
+Los movimientos informativos que no afectan saldo pueden tratarse separadamente según el contexto del reporte.
+
+### Rentabilidad
+
+Reporting reutiliza directamente el motor de P2.26.
+
+Conceptualmente:
+
+```text
+buildProfitabilityReport(...)
+```
+
+continúa siendo la fuente de cálculo.
+
+La fórmula sigue siendo:
+
+```text
+Ingresos
+- Costo snapshot
+- Personal
+- Subalquiler
+- Logística
+- Gastos directos
+= Resultado
+```
+
+No existe un segundo cálculo de rentabilidad dentro de Reporting.
+
+### Filtro por período
+
+La interfaz incorpora:
+
+```text
+Desde
+Hasta
+```
+
+El período puede aplicarse sobre:
+
+```text
+Comercial
+Operaciones
+Finanzas
+Rentabilidad
+```
+
+Rentabilidad fue extendida para aceptar un rango opcional sin modificar su comportamiento original cuando el filtro no está presente.
+
+La pantalla específica:
+
+```text
+/dashboard/profitability
+```
+
+continúa funcionando de manera independiente.
+
+### Exportación CSV
+
+Los reportes pueden exportarse como:
+
+```text
+CSV
+```
+
+La exportación contiene únicamente la información que el usuario está autorizado a consultar.
+
+Cuando un grupo contiene más de una subsección, la salida mantiene separación lógica entre ellas.
+
+### Exportación Excel
+
+Los reportes pueden exportarse como:
+
+```text
+.xlsx
+```
+
+Cuando corresponde, el archivo utiliza múltiples hojas.
+
+Ejemplo para Finanzas:
+
+```text
+Facturas
+Gastos
+Cuenta corriente
+```
+
+Ejemplo para Rentabilidad:
+
+```text
+Operaciones
+Clientes
+Productos
+Periodos
+```
+
+Esto permite conservar una estructura útil para análisis posterior.
+
+### Exportación PDF
+
+También se incorpora exportación:
+
+```text
+PDF
+```
+
+Los documentos incluyen contexto como:
+
+- empresa;
+- reporte;
+- período;
+- secciones autorizadas;
+- tablas correspondientes.
+
+Los PDFs se generan como documentos privados de respuesta y no como archivos públicos permanentes.
+
+### Seguridad de exportaciones
+
+La autorización de una exportación sigue la misma lógica que la visualización.
+
+Conceptualmente:
+
+```text
+Session
+↓
+Tenant activo
+↓
+reporting.read
+↓
+permiso del dominio
+↓
+datos del tenant
+↓
+exportación
+```
+
+La regla central es:
+
+```text
+lo que el usuario puede ver
+=
+lo que el usuario puede exportar
+```
+
+No existe un endpoint de exportación con permisos más amplios que la pantalla.
+
+### RBAC
+
+Se incorpora:
+
+```text
+reporting.read
+```
+
+Este permiso habilita el acceso al módulo de Reportes, pero no concede automáticamente acceso a todos los dominios.
+
+Cada grupo requiere además el permiso correspondiente.
+
+### Comercial
+
+Requiere:
+
+```text
+reporting.read
++
+quotes.read
+```
+
+### Operaciones
+
+Requiere:
+
+```text
+reporting.read
++
+operations.read
+```
+
+### Inventario
+
+Requiere:
+
+```text
+reporting.read
++
+inventory.read
+```
+
+### Rentabilidad
+
+Requiere:
+
+```text
+reporting.read
++
+profitability.read
+```
+
+### Finanzas
+
+Las subsecciones se autorizan individualmente mediante:
+
+```text
+invoices.read
+expenses.read
+current_accounts.read
+```
+
+Por lo tanto, un usuario puede acceder a Reportes financieros sin necesariamente visualizar todos los componentes administrativos.
+
+### Aislamiento multiempresa
+
+Todas las consultas se ejecutan dentro del tenant activo.
+
+El `companyId` no se toma desde parámetros arbitrarios del navegador como autoridad.
+
+El usuario no puede modificar la URL para construir un reporte perteneciente a otra empresa.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/reports
+```
+
+La pantalla incorpora navegación entre:
+
+```text
+Comercial
+Operaciones
+Inventario
+Finanzas
+Rentabilidad
+```
+
+junto con filtro por período y acciones de exportación.
+
+### Navegación
+
+Se incorpora:
+
+```text
+Reportes
+```
+
+a la navegación principal para usuarios autorizados.
+
+Esto reemplaza el estado histórico donde la opción había sido retirada temporalmente hasta contar con una implementación funcional real.
+
+### Persistencia
+
+Reporting no crea una entidad:
+
+```text
+Report
+```
+
+ni almacena resultados consolidados redundantes.
+
+Los datos se calculan como proyecciones sobre las fuentes existentes.
+
+Esto mantiene una única fuente de verdad para cada dominio.
+
+### Base de datos
+
+La única migración necesaria para esta primera versión incorpora el permiso:
+
+```text
+reporting.read
+```
+
+La migración es:
+
+```text
+20261029130000_add_reporting_permission
+```
+
+El permiso se incorpora inicialmente a los roles de sistema correspondientes según la política RBAC existente.
+
+### Integración futura
+
+La arquitectura queda preparada para extender Reporting con:
+
+- dashboards ejecutivos;
+- comparación entre períodos;
+- KPIs configurables;
+- gráficos;
+- reportes programados;
+- envío automático;
+- histórico de stock;
+- reporting financiero consolidado;
+- nuevas exportaciones;
+- vistas específicas por rol.
+
+Estas extensiones pueden construirse encima de los mismos servicios sin duplicar los dominios actuales.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run reporting:check
+npm run profitability:check
+npm run current-accounts:check
+npm run expenses:check
+npm run invoicing:check
+npm run build
+```
+
+El smoke test específico valida 23 assertions relacionadas con:
+
+- Comercial;
+- Operaciones;
+- Inventario;
+- Finanzas;
+- Rentabilidad;
+- CSV;
+- Excel;
+- PDF;
+- `reporting.read`;
+- navegación;
+- tenant scope;
+- reutilización del motor de Stock;
+- reutilización del motor de Rentabilidad;
+- Facturas;
+- Gastos;
+- Cuenta corriente;
+- autorización de exportaciones;
+- respuestas privadas sin cache público.
+
+Con este módulo, Yacaré completa una primera capa transversal de reporting reutilizando los datos reales del producto y manteniendo aislamiento multiempresa, RBAC y trazabilidad.
 
 ---
 
