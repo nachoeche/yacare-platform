@@ -9,6 +9,60 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Rentabilidad
+
+- Se agregó el módulo `Profitability`.
+- Se incorporó el cálculo de rentabilidad por Operación.
+- La fórmula considera `Ingresos - Costo snapshot - Personal - Subalquiler - Logística - Gastos directos = Resultado`.
+- Los ingresos se obtienen desde Facturas vinculadas a la Operación en estados `ISSUED`, `PARTIALLY_PAID` y `PAID`.
+- Los Cobros no se utilizan como fuente de ingresos de rentabilidad para evitar mezclar margen con timing de caja.
+- Las Facturas `DRAFT` y `CANCELLED` quedan excluidas.
+- La rentabilidad se expresa en la moneda base de la empresa.
+- Las Facturas en moneda extranjera utilizan `exchangeRateSnapshot` histórico.
+- Las Operaciones con documentos que requieren cotización pero no poseen snapshot confiable se marcan como valuación incompleta.
+- Las valuaciones incompletas se excluyen de consolidados que requieren importes comparables.
+- El costo snapshot se obtiene desde `OperationItem.unitCost`.
+- Los cambios posteriores en costos maestros no reescriben la rentabilidad histórica.
+- El costo de Personal se deriva de `OperationItem` de tipo `RESOURCE` vinculados a `Employee`.
+- El costo de Personal utiliza `OperationItem.unitCost` y no `Employee.cost` actual.
+- Los recursos contabilizados como Personal se excluyen del costo snapshot general para evitar doble conteo.
+- `Operation.responsibleEmployeeId` no genera costo automáticamente al no contener horas, jornadas o tarifa imputable.
+- Los Subalquileres `CONFIRMED` y `COMPLETED` vinculados a una Operación aportan `Subrental.totalCost`.
+- Se incorporó `ExpenseProfitabilityType` con `DIRECT`, `LOGISTICS` y `EXCLUDED`.
+- Los Gastos `DIRECT` vinculados a una Operación se consideran Gastos directos.
+- Los Gastos `LOGISTICS` vinculados a una Operación se consideran costo de Logística.
+- Los Gastos `EXCLUDED` no impactan la rentabilidad.
+- No se infiere Logística por nombres de categorías, proveedores o descripciones.
+- `RecurringExpense` incorpora `profitabilityType` y las ocurrencias generadas heredan la clasificación.
+- Los Gastos en moneda extranjera utilizan su snapshot histórico de cotización.
+- El resultado se calcula como ingreso menos costo total.
+- El margen porcentual se calcula como resultado dividido ingresos cuando existe ingreso mayor a cero.
+- Se consideran Operaciones `PLANNED`, `IN_PREPARATION`, `IN_PROGRESS` y `COMPLETED`.
+- Se excluyen Operaciones `DRAFT` y `CANCELLED`.
+- Se agregó reporte de margen por Operación.
+- Se agregó reporte consolidado por Cliente.
+- Se agregó reporte por Período.
+- Se agregó reporte de margen directo por Producto.
+- El ingreso por Producto se distribuye según el peso comercial de los ítems del Presupuesto cuando no existe vínculo estructurado directo entre InvoiceItem y CatalogItem.
+- No se distribuyen automáticamente Personal, Subalquiler, Logística ni Gastos directos entre Productos sin una política formal de prorrateo.
+- La interfaz informa explícitamente que el reporte de Producto representa margen directo.
+- Se agregaron indicadores de Ingresos, Costo total, Resultado y Margen.
+- Se agregó identificación de Operaciones con valuación incompleta.
+- No se creó una tabla `Profitability`; los resultados se derivan dinámicamente desde las fuentes existentes.
+- La rentabilidad reutiliza `Operation`, `Invoice`, `OperationItem`, `Resource`, `Employee`, `Subrental`, `Expense` y snapshots de cotización.
+- Se incorporó el permiso RBAC `profitability.read`.
+- Se agregó la pantalla `/dashboard/profitability`.
+- Se agregó `Rentabilidad` a la navegación principal.
+- Se agregó la migración `20261029110000_add_profitability`.
+- Los Gastos existentes se clasifican inicialmente como `DIRECT` para evitar perder costos silenciosamente.
+- Se agregó `npm run profitability:check`.
+- El smoke test valida ingresos, costo snapshot, Personal, Logística, Gasto directo, Resultado, clasificación de Gastos y RBAC.
+- Se ejecutaron regresiones con `expenses:check`, `currencies:check`, `invoicing:check` y `quote-versioning:check`.
+- Se validaron correctamente `npx prisma migrate dev`, `npx prisma generate`, `npx tsc --noEmit`, los checks relacionados y `npm run build`.
+- El módulo queda preparado para reporting avanzado, asignación horaria de Personal, costos logísticos estructurados y políticas futuras de prorrateo.
+
+
+
 ### Monedas y tipos de cambio
 
 - Se agregó el módulo `Currencies and exchange rates`.

@@ -118,6 +118,12 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
     permission: "currencies.read",
   },
   {
+    name: "Rentabilidad",
+    href: "/dashboard/profitability",
+    icon: CircleDollarSign,
+    permission: "profitability.read",
+  },
+  {
     name: "Menús / Packs",
     href: "/dashboard/packs",
     icon: Boxes,

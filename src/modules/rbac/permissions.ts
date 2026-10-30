@@ -62,6 +62,8 @@ export const PERMISSIONS = {
   CURRENCIES_READ: "currencies.read",
   CURRENCIES_MANAGE: "currencies.manage",
 
+  PROFITABILITY_READ: "profitability.read",
+
   PACKS_READ: "packs.read",
   PACKS_CREATE: "packs.create",
   PACKS_UPDATE: "packs.update",
@@ -146,6 +148,7 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: PERMISSIONS.CURRENT_ACCOUNTS_ADJUST, name: "Ajustar cuenta corriente", description: "Registrar créditos, débitos y ajustes manuales auditables." },
   { key: PERMISSIONS.CURRENCIES_READ, name: "Ver monedas", description: "Consultar monedas y cotizaciones históricas." },
   { key: PERMISSIONS.CURRENCIES_MANAGE, name: "Gestionar monedas", description: "Crear monedas y registrar cotizaciones históricas." },
+  { key: PERMISSIONS.PROFITABILITY_READ, name: "Ver rentabilidad", description: "Consultar rentabilidad por operación, cliente, producto y período." },
   { key: PERMISSIONS.PACKS_READ, name: "Ver packs", description: "Consultar packs." },
   { key: PERMISSIONS.PACKS_CREATE, name: "Crear packs", description: "Crear packs." },
   { key: PERMISSIONS.PACKS_UPDATE, name: "Editar packs", description: "Modificar packs y su composición." },

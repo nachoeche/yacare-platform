@@ -17,6 +17,15 @@ function nonNegativeInt(value: unknown, label: string) {
   if (!Number.isInteger(n) || n < 0) throw new Error(`${label} debe ser un entero mayor o igual a cero.`);
   return n;
 }
+
+function profitabilityType(value: unknown, fallback = "DIRECT") {
+  const normalized = typeof value === "string" ? value.trim().toUpperCase() : fallback;
+  if (!["DIRECT", "LOGISTICS", "EXCLUDED"].includes(normalized)) {
+    throw new Error("La clasificación de rentabilidad no es válida.");
+  }
+  return normalized as "DIRECT" | "LOGISTICS" | "EXCLUDED";
+}
+
 function dateValue(value: unknown, label: string, required = false) {
   if (value === undefined || value === null || value === "") {
     if (required) throw new Error(`${label} es obligatoria.`);
@@ -147,6 +156,7 @@ export async function createExpense(companyId: string, input: Record<string, unk
       dueDate,
       totalAmount,
       currency: fx.currency,
+      profitabilityType: profitabilityType(input.profitabilityType),
       exchangeRateSnapshot: fx.rate,
       exchangeRateDateSnapshot: fx.rateDate,
       baseCurrencySnapshot: fx.baseCurrency,
@@ -195,6 +205,7 @@ export async function updateExpense(companyId: string, expenseId: string, input:
       dueDate,
       totalAmount,
       currency: fx.currency,
+      profitabilityType: input.profitabilityType === undefined ? current.profitabilityType : profitabilityType(input.profitabilityType),
       exchangeRateSnapshot: fx.rate,
       exchangeRateDateSnapshot: fx.rateDate,
       baseCurrencySnapshot: fx.baseCurrency,
@@ -286,6 +297,7 @@ export async function createRecurringExpense(companyId: string, input: Record<st
       description: text(input.description),
       amount,
       currency: recurringCurrency,
+      profitabilityType: profitabilityType(input.profitabilityType),
       frequency,
       interval,
       startDate,
@@ -334,6 +346,7 @@ export async function updateRecurringExpense(companyId: string, recurringId: str
       description: input.description === undefined ? current.description : text(input.description),
       amount: input.amount === undefined ? current.amount : positive(input.amount, "El importe"),
       currency: recurringCurrency,
+      profitabilityType: input.profitabilityType === undefined ? current.profitabilityType : profitabilityType(input.profitabilityType),
       frequency,
       interval: input.interval === undefined ? current.interval : Math.max(1, nonNegativeInt(input.interval, "El intervalo")),
       startDate,
@@ -373,6 +386,7 @@ export async function generateRecurringExpense(companyId: string, recurringId: s
         dueDate,
         totalAmount: recurring.amount,
         currency: fx.currency,
+        profitabilityType: recurring.profitabilityType,
         exchangeRateSnapshot: fx.rate,
         exchangeRateDateSnapshot: fx.rateDate,
         baseCurrencySnapshot: fx.baseCurrency,

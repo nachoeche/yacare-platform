@@ -125,6 +125,12 @@ enum ExpenseStatus {
   CANCELLED
 }
 
+enum ExpenseProfitabilityType {
+  DIRECT
+  LOGISTICS
+  EXCLUDED
+}
+
 enum InvoiceStatus {
   DRAFT
   ISSUED
@@ -1150,6 +1156,7 @@ model Expense {
   dueDate        DateTime?
   totalAmount    Decimal @db.Decimal(14, 2)
   currency       String @default("ARS")
+  profitabilityType ExpenseProfitabilityType @default(DIRECT)
   exchangeRateSnapshot Decimal? @db.Decimal(18, 6)
   exchangeRateDateSnapshot DateTime? @db.Date
   baseCurrencySnapshot String @default("ARS")
@@ -1175,6 +1182,7 @@ model Expense {
   @@index([operationId])
   @@index([dueDate])
   @@index([issueDate])
+  @@index([companyId, operationId, profitabilityType])
 }
 
 model RecurringExpense {
@@ -1189,6 +1197,7 @@ model RecurringExpense {
   description   String?
   amount        Decimal @db.Decimal(14, 2)
   currency      String @default("ARS")
+  profitabilityType ExpenseProfitabilityType @default(DIRECT)
   frequency     RecurringExpenseFrequency
   interval      Int @default(1)
   startDate     DateTime
