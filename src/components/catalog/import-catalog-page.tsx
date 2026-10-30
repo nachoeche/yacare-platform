@@ -188,7 +188,7 @@ export function ImportCatalogPage({
        * qué filas serán CREATE o UPDATE.
        */
       const response = await fetch(
-        "/api/catalog/import/preview",
+        "/api/imports/catalog/preview",
         {
           method: "POST",
           headers: {
@@ -244,7 +244,7 @@ export function ImportCatalogPage({
 
     try {
       const response = await fetch(
-        "/api/catalog/import",
+        "/api/imports/catalog/confirm",
         {
           method: "POST",
           headers: {

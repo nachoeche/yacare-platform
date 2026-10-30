@@ -45,6 +45,8 @@ Rentabilidad
 ↓
 Documentos privados
 ↓
+Framework de importaciones
+↓
 Packs
 ↓
 Presupuestos
@@ -255,26 +257,249 @@ De esta manera, Stock y Operaciones comparten el mismo flujo de inventario.
 
 ---
 
-### Importación masiva
+### Framework de importaciones
 
-Yacaré permite realizar cargas masivas mediante archivos Excel y CSV para agilizar la configuración inicial de una empresa.
+Yacaré incorpora un pipeline común para importaciones masivas reutilizable entre módulos.
 
-Actualmente se soporta importación para:
+La secuencia estándar es:
 
-- Catálogo.
-- Recursos.
+```text
+UPLOAD
+↓
+PARSE
+↓
+VALIDATE
+↓
+PREVIEW
+↓
+CONFIRM
+↓
+PROCESS
+↓
+RESULT
+```
 
-La importación incluye:
+El framework centraliza:
 
-- Plantillas descargables.
-- Validación previa.
-- Vista previa.
-- Detección de errores y duplicados.
-- Creación y actualización de registros.
+- lectura de archivos Excel y CSV;
+- normalización de encabezados;
+- normalización de texto;
+- parseo de números y booleanos;
+- detección de aliases de columnas;
+- validación previa;
+- generación de preview;
+- confirmación;
+- procesamiento;
+- resultado final;
+- registro de adapters por módulo.
 
-En Catálogo, la actualización se realiza por SKU.
+Las reglas específicas de negocio permanecen dentro de cada adapter.
 
-En Recursos, la coincidencia se realiza por nombre dentro de la empresa, ignorando mayúsculas y minúsculas.
+Actualmente se encuentran habilitados:
+
+```text
+CATALOG
+RESOURCES
+```
+
+y quedan registrados para habilitación futura:
+
+```text
+CLIENTS
+SUPPLIERS
+EMPLOYEES
+STOCK
+PRICING
+```
+
+Los módulos futuros permanecen deshabilitados hasta contar con un adapter completo.
+
+### Adapters
+
+Cada módulo define su comportamiento mediante un adapter propio.
+
+Conceptualmente:
+
+```text
+Import framework
+↓
+adapter del módulo
+↓
+reglas de negocio
+```
+
+El adapter puede definir:
+
+```text
+columns
+parser / normalizer
+validator
+preview mapping
+processor
+permission
+```
+
+De esta manera, el framework no contiene condicionales de negocio específicos de Catálogo, Recursos, Clientes, Proveedores u otros dominios.
+
+### Catálogo
+
+La importación de Catálogo continúa utilizando sus reglas propias.
+
+Entre otras:
+
+```text
+match por SKU
+```
+
+y mantiene compatibilidad con:
+
+- productos;
+- servicios;
+- costos;
+- precios;
+- stock;
+- comportamiento operativo;
+- archivos legacy compatibles.
+
+La experiencia visible de importación se conserva, pero el flujo pasa a utilizar el motor compartido.
+
+### Recursos
+
+La importación de Recursos conserva sus reglas existentes.
+
+Entre otras:
+
+```text
+match por nombre dentro de la empresa
+```
+
+ignorando mayúsculas y minúsculas según la lógica previa.
+
+También conserva validaciones de cantidad, capacidad, costo y política de liberación.
+
+La experiencia visible permanece compatible con el flujo anterior.
+
+### Parseo compartido
+
+Las utilidades de Excel/CSV dejan de duplicarse entre módulos.
+
+La capa común resuelve tareas como:
+
+```text
+normalizar encabezados
+detectar fila de encabezado
+leer aliases
+parsear números
+parsear booleanos
+normalizar strings
+leer Excel / CSV
+```
+
+Los adapters reciben la información parseada y aplican únicamente sus reglas de dominio.
+
+### Endpoints genéricos
+
+El framework incorpora endpoints compartidos:
+
+```text
+POST /api/imports/[type]/preview
+POST /api/imports/[type]/confirm
+```
+
+Ejemplos:
+
+```text
+/api/imports/catalog/preview
+/api/imports/catalog/confirm
+
+/api/imports/resources/preview
+/api/imports/resources/confirm
+```
+
+Los próximos módulos pueden incorporarse al mismo pipeline sin crear otra implementación completa de preview/confirm.
+
+### Compatibilidad con rutas existentes
+
+Las rutas históricas de Catálogo y Recursos se conservan como wrappers de compatibilidad.
+
+Esto evita romper integraciones o navegación existente mientras el procesamiento real queda centralizado en el framework.
+
+Conceptualmente:
+
+```text
+/api/catalog/import/*
+/api/resources/import/*
+        ↓
+Import framework
+        ↓
+adapter correspondiente
+```
+
+### Permisos
+
+El framework no introduce un permiso genérico que reemplace la autorización del dominio.
+
+Cada adapter conserva su permiso correspondiente.
+
+Actualmente:
+
+```text
+catalog.import
+resources.import
+```
+
+Los futuros adapters deberán declarar explícitamente el permiso requerido.
+
+Esto evita que el framework se convierta en un bypass de RBAC.
+
+### Persistencia
+
+El framework no incorpora una tabla paralela de importaciones.
+
+En esta etapa no se crea:
+
+```text
+ImportJob
+```
+
+Los datos procesados continúan persistiendo directamente en sus modelos reales:
+
+```text
+CatalogItem
+Resource
+```
+
+y futuros modelos habilitados.
+
+Esto evita crear una segunda fuente de verdad innecesaria.
+
+Un historial persistente de jobs podrá agregarse posteriormente sin modificar la arquitectura de adapters.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma generate
+npx tsc --noEmit
+npm run import-framework:check
+npm run build
+```
+
+El smoke test específico valida 25 assertions relacionadas con:
+
+- las siete etapas del pipeline;
+- tipos de importación registrados;
+- Catálogo habilitado;
+- Recursos habilitado;
+- módulos futuros deshabilitados;
+- parser compartido;
+- backend compartido;
+- endpoints genéricos;
+- integración de Catálogo;
+- integración de Recursos.
+
+Con este módulo, Yacaré deja de duplicar infraestructura de importación entre dominios y queda preparado para incorporar nuevas cargas masivas mediante adapters reutilizables.
 
 ---
 

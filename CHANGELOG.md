@@ -9,6 +9,41 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ## [Unreleased]
 
 
+### Framework de importaciones
+
+- Se agregó el módulo `Import framework`.
+- Se generalizó el flujo de importación masiva mediante un pipeline común.
+- El pipeline estándar queda definido como `UPLOAD → PARSE → VALIDATE → PREVIEW → CONFIRM → PROCESS → RESULT`.
+- Se centralizó el parseo compartido de archivos Excel y CSV.
+- Se centralizó la normalización de encabezados, strings, números y booleanos.
+- Se centralizó la detección de aliases de columnas.
+- Se agregó un registro central de tipos de importación.
+- Se agregó un modelo de adapters por módulo.
+- Cada adapter mantiene sus propias reglas de negocio, validaciones, preview, procesamiento y permiso.
+- El framework no incorpora reglas específicas de Catálogo o Recursos dentro de su núcleo.
+- Se migró Catálogo para utilizar el framework compartido.
+- Catálogo conserva su regla de creación/actualización por SKU.
+- Se migró Recursos para utilizar el framework compartido.
+- Recursos conserva su regla de coincidencia por nombre dentro de la empresa.
+- Se agregaron endpoints genéricos `POST /api/imports/[type]/preview` y `POST /api/imports/[type]/confirm`.
+- Catálogo utiliza los endpoints genéricos del framework.
+- Recursos utiliza los endpoints genéricos del framework.
+- Las rutas históricas de importación de Catálogo y Recursos se mantienen como wrappers de compatibilidad.
+- Se preserva el comportamiento visible de las pantallas existentes de importación.
+- Se mantienen los permisos `catalog.import` y `resources.import`.
+- No se agregó un permiso genérico que permita evitar la autorización específica del módulo.
+- Se registraron como destinos futuros `CLIENTS`, `SUPPLIERS`, `EMPLOYEES`, `STOCK` y `PRICING`.
+- Los destinos futuros permanecen deshabilitados hasta contar con un adapter completo.
+- No se creó una entidad `ImportJob` ni una tabla paralela de importaciones.
+- Los datos procesados continúan escribiéndose directamente en sus modelos de negocio reales.
+- El framework queda preparado para incorporar posteriormente historial persistente de jobs sin modificar el contrato de adapters.
+- Se agregó `npm run import-framework:check`.
+- El smoke test valida 25 assertions sobre pipeline, registry, adapters, parser, endpoints e integración con Catálogo y Recursos.
+- Se validaron correctamente `npx prisma generate`, `npx tsc --noEmit`, `npm run import-framework:check` y `npm run build`.
+- El módulo queda preparado para extender importaciones a Clientes, Proveedores, Empleados, Stock y Tarifas sin duplicar infraestructura.
+
+
+
 ### Documentos privados
 
 - Se agregó el módulo `Private document storage`.
