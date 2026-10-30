@@ -31,7 +31,8 @@
     "payments:check": "node --env-file=.env scripts/check-payments-guarantees.mjs",
     "invoicing:check": "node --env-file=.env scripts/check-invoicing.mjs",
     "current-accounts:check": "node --env-file=.env scripts/check-current-accounts.mjs",
-    "currencies:check": "node --env-file=.env scripts/check-currencies.mjs"
+    "currencies:check": "node --env-file=.env scripts/check-currencies.mjs",
+    "profitability:check": "node --env-file=.env scripts/check-profitability.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

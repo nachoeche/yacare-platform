@@ -41,6 +41,8 @@ Cuenta corriente
 ↓
 Monedas / tipos de cambio
 ↓
+Rentabilidad
+↓
 Packs
 ↓
 Presupuestos
@@ -7290,6 +7292,645 @@ El smoke test valida:
 También se ejecutaron regresiones sobre Pricing, Quote versioning, Gastos, Facturación, Cuenta corriente y Cobros.
 
 Con este módulo, Yacaré incorpora una base multimoneda histórica sin reescribir hechos financieros ni mezclar monedas incompatibles.
+
+---
+
+## Rentabilidad
+
+### Profitability
+
+Yacaré incorpora análisis de rentabilidad real por Operación utilizando ingresos y costos trazables existentes.
+
+La fórmula conceptual es:
+
+```text
+Ingresos
+- Costo snapshot
+- Personal
+- Subalquiler
+- Logística
+- Gastos directos
+= Resultado
+```
+
+El módulo no persiste una tabla paralela de resultados de rentabilidad.
+
+La información se deriva desde las fuentes de verdad existentes.
+
+### Fuente de ingresos
+
+Los ingresos de rentabilidad se obtienen desde Facturas vinculadas a la Operación.
+
+Se consideran Facturas en estados:
+
+```text
+ISSUED
+PARTIALLY_PAID
+PAID
+```
+
+No se consideran:
+
+```text
+DRAFT
+CANCELLED
+```
+
+La separación conceptual es:
+
+```text
+Invoice
+→ ingreso reconocido para rentabilidad
+
+Payment
+→ cobranza / tesorería
+```
+
+Por lo tanto, el margen operativo no depende del momento en que el cliente efectivamente paga.
+
+### Moneda base
+
+La rentabilidad se presenta en la moneda base de la empresa.
+
+Actualmente:
+
+```text
+ARS
+```
+
+Los documentos en moneda extranjera utilizan sus snapshots históricos de cotización.
+
+Ejemplo:
+
+```text
+Factura USD 1.000
+exchangeRateSnapshot = 1450
+
+Ingreso rentabilidad:
+ARS 1.450.000
+```
+
+No se utiliza la cotización actual para revaluar hechos históricos.
+
+### Valuación incompleta
+
+Si un documento en moneda extranjera requiere una cotización histórica pero no posee snapshot confiable:
+
+```text
+exchangeRateSnapshot = null
+```
+
+la Operación queda marcada como:
+
+```text
+Valuación incompleta
+```
+
+No se asume una cotización ficticia ni se convierte el importe como si fuera moneda base.
+
+Las Operaciones incompletas quedan identificadas y se excluyen de consolidados que requieran una valuación correcta.
+
+### Costo snapshot
+
+Los costos operativos directos se obtienen desde:
+
+```text
+OperationItem.unitCost
+```
+
+utilizando el costo congelado en la Operación.
+
+Por lo tanto:
+
+```text
+Costo maestro actual
+≠
+Costo histórico de la Operación
+```
+
+Modificar posteriormente el costo de Catálogo o Recurso no reescribe la rentabilidad histórica.
+
+### Personal
+
+El costo de Personal se deriva desde recursos operativos vinculados a Empleados.
+
+Conceptualmente:
+
+```text
+OperationItem
+type = RESOURCE
+↓
+Resource
+↓
+Employee
+```
+
+El costo utilizado continúa siendo:
+
+```text
+OperationItem.unitCost
+```
+
+y no:
+
+```text
+Employee.cost actual
+```
+
+Esto preserva la trazabilidad del costo existente al momento de ejecutar la Operación.
+
+Los ítems clasificados como Personal se excluyen del bloque general de `Costo snapshot` para evitar doble contabilización.
+
+### Responsable de Operación
+
+El campo:
+
+```text
+Operation.responsibleEmployeeId
+```
+
+no genera automáticamente un costo.
+
+La relación de responsable no contiene por sí sola información suficiente como:
+
+```text
+horas
+jornadas
+cantidad
+tarifa
+```
+
+Por lo tanto, el costo de Personal se reconoce únicamente cuando existe una participación operativa trazable mediante Resource/OperationItem.
+
+### Subalquiler
+
+Los costos de Subalquiler se obtienen desde:
+
+```text
+Subrental.totalCost
+```
+
+para registros vinculados a la Operación en estados relevantes como:
+
+```text
+CONFIRMED
+COMPLETED
+```
+
+Los Subalquileres `DRAFT` o `CANCELLED` no impactan la rentabilidad.
+
+Actualmente `Subrental.totalCost` no posee una moneda propia, por lo que se interpreta en la moneda base de la empresa.
+
+### Clasificación de Gastos
+
+Para separar Logística de Gastos directos se incorpora:
+
+```text
+ExpenseProfitabilityType
+```
+
+con valores:
+
+```text
+DIRECT
+LOGISTICS
+EXCLUDED
+```
+
+### Gasto directo
+
+Un Expense vinculado a una Operación con:
+
+```text
+profitabilityType = DIRECT
+```
+
+se incluye como:
+
+```text
+Gastos directos
+```
+
+Esto permite representar costos específicos de una Operación que no forman parte del snapshot original.
+
+### Logística
+
+Un Expense vinculado a una Operación con:
+
+```text
+profitabilityType = LOGISTICS
+```
+
+se incluye como:
+
+```text
+Logística
+```
+
+No se infiere el costo logístico por nombre de categoría, proveedor o descripción.
+
+La clasificación es explícita.
+
+### Excluido
+
+Un Expense con:
+
+```text
+profitabilityType = EXCLUDED
+```
+
+no impacta el cálculo de rentabilidad.
+
+Esto permite vincular un gasto operacionalmente sin necesariamente incluirlo dentro del margen de la Operación.
+
+### Gastos recurrentes
+
+`RecurringExpense` incorpora también:
+
+```text
+profitabilityType
+```
+
+Cada ocurrencia generada hereda esa clasificación.
+
+Por ejemplo:
+
+```text
+RecurringExpense
+profitabilityType = LOGISTICS
+
+↓ genera
+
+Expense
+profitabilityType = LOGISTICS
+```
+
+### Gastos multimoneda
+
+Los Gastos en moneda extranjera utilizan:
+
+```text
+Expense.exchangeRateSnapshot
+```
+
+para convertir su costo a moneda base.
+
+Ejemplo:
+
+```text
+Expense USD 200
+exchangeRateSnapshot = 1450
+
+Costo:
+ARS 290.000
+```
+
+Nuevamente, se utiliza la cotización histórica del documento.
+
+### Resultado
+
+Para cada Operación:
+
+```text
+totalCost =
+  snapshotCost
++ personnelCost
++ subrentalCost
++ logisticsCost
++ directExpenses
+```
+
+y:
+
+```text
+result =
+revenue - totalCost
+```
+
+El margen porcentual se calcula como:
+
+```text
+margin =
+result / revenue × 100
+```
+
+cuando existe ingreso mayor a cero.
+
+### Operaciones incluidas
+
+Se consideran Operaciones en estados:
+
+```text
+PLANNED
+IN_PREPARATION
+IN_PROGRESS
+COMPLETED
+```
+
+Se excluyen:
+
+```text
+DRAFT
+CANCELLED
+```
+
+Esto permite analizar Operaciones confirmadas y en ejecución, además de las ya completadas.
+
+Una Operación todavía no facturada puede aparecer con:
+
+```text
+Ingresos = 0
+```
+
+lo que permite identificar trabajo operativo sin ingreso reconocido todavía.
+
+### Reporte por Operación
+
+La vista muestra:
+
+- Operación;
+- Cliente;
+- Fecha;
+- Ingresos;
+- Costo snapshot;
+- Personal;
+- Subalquiler;
+- Logística;
+- Gastos directos;
+- Resultado;
+- Margen;
+- estado de valuación.
+
+Este reporte representa la vista más detallada de rentabilidad real.
+
+### Reporte por Cliente
+
+El reporte por Cliente consolida las Operaciones correctamente valuadas de cada cliente.
+
+Muestra conceptos como:
+
+```text
+Ingresos
+Costos
+Resultado
+Margen
+Cantidad de Operaciones
+```
+
+Las Operaciones con valuación incompleta se identifican por separado para no contaminar el consolidado.
+
+### Reporte por Período
+
+El reporte por período agrupa resultados mensualmente.
+
+La fecha principal utilizada es:
+
+```text
+Operation.startsAt
+```
+
+con fallback sobre:
+
+```text
+Operation.createdAt
+```
+
+El reporte muestra:
+
+- período;
+- ingresos;
+- costos;
+- resultado;
+- margen;
+- cantidad de Operaciones.
+
+### Margen por Producto
+
+El reporte por Producto representa:
+
+```text
+Margen directo por producto
+```
+
+y no una rentabilidad completamente distribuida.
+
+Los ingresos reales existen a nivel de Factura/Operación.
+
+Cuando no existe una relación estructurada directa entre `InvoiceItem` y `CatalogItem`, Yacaré distribuye el ingreso de la Operación utilizando el peso comercial de los ítems del Presupuesto.
+
+Ejemplo:
+
+```text
+Ingreso facturado Operación:
+1.000.000
+
+Producto A:
+60 % del valor comercial
+
+Producto B:
+40 % del valor comercial
+```
+
+Resultado:
+
+```text
+Producto A
+→ ingreso asignado 600.000
+
+Producto B
+→ ingreso asignado 400.000
+```
+
+Luego se resta el costo snapshot directo correspondiente.
+
+### Costos indirectos por Producto
+
+No se distribuyen automáticamente:
+
+```text
+Personal
+Subalquiler
+Logística
+Gastos directos
+```
+
+entre productos.
+
+Hacerlo requeriría una política de prorrateo explícita.
+
+Ejemplos posibles serían:
+
+```text
+por ingreso
+por costo
+por cantidad
+por horas
+por peso logístico
+```
+
+Como esa regla todavía no existe, Yacaré evita presentar una precisión artificial.
+
+### Indicadores
+
+La pantalla presenta indicadores consolidados de:
+
+```text
+Ingresos
+Costo total
+Resultado
+Margen
+```
+
+en moneda base.
+
+También informa cuando existen:
+
+```text
+Operaciones con valuación incompleta
+```
+
+### Fuente única de verdad
+
+No se crea una entidad:
+
+```text
+Profitability
+```
+
+con resultados persistidos.
+
+El reporte se deriva desde:
+
+```text
+Operation
+Invoice
+OperationItem
+Resource
+Employee
+Subrental
+Expense
+ExchangeRate snapshots
+```
+
+Esto evita mantener un segundo total que pueda quedar desactualizado.
+
+### RBAC
+
+Se incorpora:
+
+```text
+profitability.read
+```
+
+El acceso al análisis de rentabilidad queda protegido por RBAC debido al carácter sensible de la información financiera.
+
+### Interfaz
+
+La gestión se encuentra disponible en:
+
+```text
+/dashboard/profitability
+```
+
+La pantalla incorpora las vistas:
+
+```text
+Por operación
+Por cliente
+Por producto
+Por período
+```
+
+y permite consultar indicadores consolidados y Operaciones con valuación pendiente.
+
+### Base de datos
+
+El módulo no crea una tabla de resultados de rentabilidad.
+
+La migración agrega:
+
+```text
+ExpenseProfitabilityType
+Expense.profitabilityType
+RecurringExpense.profitabilityType
+profitability.read
+```
+
+La migración es:
+
+```text
+20261029110000_add_profitability
+```
+
+Los Gastos existentes reciben inicialmente:
+
+```text
+DIRECT
+```
+
+para evitar excluirlos silenciosamente del análisis.
+
+Posteriormente pueden reclasificarse como:
+
+```text
+LOGISTICS
+EXCLUDED
+```
+
+cuando corresponda.
+
+### Integración futura
+
+La estructura queda preparada para evolucionar hacia:
+
+- reporting financiero avanzado;
+- costos logísticos estructurados;
+- asignación de personal por horas/jornadas;
+- reglas formales de prorrateo;
+- dashboards ejecutivos;
+- análisis histórico y comparativo.
+
+Estas extensiones podrán mejorar la precisión sin reescribir los hechos históricos actuales.
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run profitability:check
+npm run expenses:check
+npm run currencies:check
+npm run invoicing:check
+npm run quote-versioning:check
+npm run build
+```
+
+El smoke test valida un escenario conceptual como:
+
+```text
+Ingreso factura       1.200
+Costo snapshot         -400
+Personal               -300
+Logística               -50
+Gasto directo           -25
+---------------------------
+Resultado                425
+```
+
+También valida:
+
+- clasificación de Gastos;
+- Personal separado del costo snapshot;
+- ExpenseProfitabilityType;
+- RecurringExpense;
+- permiso RBAC;
+- moneda base;
+- integración con snapshots de cotización.
+
+Con este módulo, Yacaré incorpora análisis de rentabilidad trazable sin duplicar información financiera ni inventar costos o conversiones que el sistema todavía no puede justificar.
 
 ---
 
