@@ -8,6 +8,18 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.39 — Design System (P4 UX foundation)
+
+- Define semantic CSS and Tailwind tokens for background, surfaces, foreground, muted, border, primary, success, warning and danger.
+- Prepare an opt-in dark color palette without changing the currently selected theme.
+- Add shared UI foundations for Button, Input, Select, Textarea, Table, Badge, Tabs, EmptyState, Skeleton, Toast, Dialog and Drawer.
+- Migrate shared deletion confirmation, Operations table and Company Settings toward semantic tokens.
+- Update application title, description and language.
+- Document the patterns and limitations in `docs/DESIGN_SYSTEM.md`.
+- Add `npm run design-system:check`. No changes to database, permissions or business rules.
+- Remaining: progressive rollout through other modules and focus trapping for overlay components.
+
+
 ### P3.38 — Operations table / Excel-like
 
 - Replaced the Operations card list with a compact, sortable table and a sticky header.
