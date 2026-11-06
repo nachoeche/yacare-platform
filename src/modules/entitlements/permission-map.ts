@@ -19,6 +19,12 @@ const MODULE_BY_PERMISSION_PREFIX: ReadonlyArray<[string, ModuleKey]> = [
   ["reporting.", MODULE_KEYS.REPORTING],
   ["packs.", MODULE_KEYS.PACKS],
   ["inventory.", MODULE_KEYS.INVENTORY],
+  ["pricing.", MODULE_KEYS.PRICING],
+  ["subrentals.", MODULE_KEYS.SUBRENTALS],
+  ["logistics.", MODULE_KEYS.LOGISTICS],
+  ["delivery_notes.", MODULE_KEYS.DELIVERY_NOTES],
+  ["returns.", MODULE_KEYS.RETURNS],
+  ["agenda.", MODULE_KEYS.AGENDA],
   ["quotes.", MODULE_KEYS.QUOTES],
   ["operations.", MODULE_KEYS.OPERATIONS],
 ];

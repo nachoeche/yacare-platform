@@ -8,6 +8,15 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.34 — RBAC Completeness / autorización granular
+
+- Se completó la revisión de permisos granulares y su aplicación consistente en acciones visibles de los módulos, conservando la autorización obligatoria del backend.
+- Se verificó la distinción entre permisos de consulta y de gestión, especialmente `subrentals.read` y `subrentals.manage`.
+- Se corrigió la recepción de `canManage` en `SubrentalsPageClient`, de modo que la interfaz de Subalquileres muestra las acciones de creación y edición únicamente a usuarios autorizados.
+- Se preserva el principio de acceso efectivo: **módulo habilitado + permiso RBAC**, con aislamiento por empresa y sin otorgar capacidades por ocultamiento o visibilidad de UI.
+- Se validaron `npx tsc --noEmit`, `npm run rbac-completeness:check`, `npm run rbac:check`, `npm run company-modules:check`, `npm run audit:check` y `npm run build`.
+- Se completaron las pruebas funcionales de roles, acciones limitadas, bloqueos del backend, módulos por empresa y aislamiento multiempresa.
+
 ### Variantes de módulos, feature flags y providers por tenant
 
 - Se agregó `ModuleVariant` para resolver variantes funcionales estructuradas por empresa.

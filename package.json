@@ -42,7 +42,8 @@
     "company-modules:check": "node --env-file=.env scripts/check-company-modules.mjs",
     "module-variants:check": "node --env-file=.env scripts/check-module-variants.mjs",
     "module-providers:check": "node scripts/check-module-providers.mjs",
-    "module-providers-global:check": "node scripts/check-global-module-providers.mjs"
+    "module-providers-global:check": "node scripts/check-global-module-providers.mjs",
+    "rbac-completeness:check": "node --env-file=.env scripts/check-rbac-completeness.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

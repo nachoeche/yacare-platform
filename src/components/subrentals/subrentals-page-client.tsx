@@ -57,6 +57,7 @@ type Props = {
   products: Product[];
   operations: Operation[];
   suppliers: SupplierOption[];
+  canManage: boolean;
 };
 
 type FormState = {
@@ -109,6 +110,7 @@ export function SubrentalsPageClient({
   products,
   operations,
   suppliers,
+  canManage,
 }: Props) {
   const router = useRouter();
   const [items, setItems] = useState(initialSubrentals);
@@ -255,9 +257,9 @@ export function SubrentalsPageClient({
             Capacidad externa temporal para cubrir faltantes de inventario retornable sin alterar el stock propio.
           </p>
         </div>
-        <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+        {canManage ? <button onClick={openCreate} className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
           <Plus className="h-4 w-4" /> Nuevo subalquiler
-        </button>
+        </button> : null}
       </div>
 
       {message && (
@@ -321,15 +323,15 @@ export function SubrentalsPageClient({
                     <div className="flex justify-end gap-1">
                       {item.status === "DRAFT" && (
                         <>
-                          <IconButton title="Editar" onClick={() => openEdit(item)} disabled={pendingId === item.id}><Pencil className="h-4 w-4" /></IconButton>
-                          <IconButton title="Confirmar" onClick={() => changeStatus(item, "CONFIRMED")} disabled={pendingId === item.id}><Check className="h-4 w-4" /></IconButton>
-                          <IconButton title="Eliminar" onClick={() => remove(item)} disabled={pendingId === item.id}><Trash2 className="h-4 w-4" /></IconButton>
+                          {canManage ? <IconButton title="Editar" onClick={() => openEdit(item)} disabled={pendingId === item.id}><Pencil className="h-4 w-4" /></IconButton> : null}
+                          {canManage ? <IconButton title="Confirmar" onClick={() => changeStatus(item, "CONFIRMED")} disabled={pendingId === item.id}><Check className="h-4 w-4" /></IconButton> : null}
+                          {canManage ? <IconButton title="Eliminar" onClick={() => remove(item)} disabled={pendingId === item.id}><Trash2 className="h-4 w-4" /></IconButton> : null}
                         </>
                       )}
                       {item.status === "CONFIRMED" && (
                         <>
-                          <IconButton title="Completar" onClick={() => changeStatus(item, "COMPLETED")} disabled={pendingId === item.id}><Check className="h-4 w-4" /></IconButton>
-                          <IconButton title="Cancelar" onClick={() => changeStatus(item, "CANCELLED")} disabled={pendingId === item.id}><X className="h-4 w-4" /></IconButton>
+                          {canManage ? <IconButton title="Completar" onClick={() => changeStatus(item, "COMPLETED")} disabled={pendingId === item.id}><Check className="h-4 w-4" /></IconButton> : null}
+                          {canManage ? <IconButton title="Cancelar" onClick={() => changeStatus(item, "CANCELLED")} disabled={pendingId === item.id}><X className="h-4 w-4" /></IconButton> : null}
                         </>
                       )}
                     </div>

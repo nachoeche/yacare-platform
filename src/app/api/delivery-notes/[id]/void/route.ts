@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function POST(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("operations.update", "delivery_notes");
+    const { company, session } = await getActiveCompany("delivery_notes.void", "delivery_notes");
     const body = await request.json();
     const deliveryNote = await voidDeliveryNote(company.id, id, String(body.reason ?? ""));
     await recordAuditLogSafe({

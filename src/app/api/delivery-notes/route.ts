@@ -5,7 +5,7 @@ import { createDeliveryNote, listDeliveryNotes } from "@/modules/delivery-notes/
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("operations.read", "delivery_notes");
+    const { company } = await getActiveCompany("delivery_notes.read", "delivery_notes");
     return NextResponse.json({ deliveryNotes: await listDeliveryNotes(company.id) });
   } catch (error) {
     return apiErrorResponse(error, "No se pudieron obtener los remitos.", 400);
@@ -14,7 +14,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { company } = await getActiveCompany("operations.update", "delivery_notes");
+    const { company } = await getActiveCompany("delivery_notes.create", "delivery_notes");
     const body = await request.json();
     const deliveryNote = await createDeliveryNote({
       companyId: company.id,
