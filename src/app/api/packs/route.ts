@@ -84,7 +84,7 @@ export async function GET() {
           "No se pudieron obtener los packs.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -239,7 +239,7 @@ export async function POST(
             : "No se pudo crear el pack.",
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }

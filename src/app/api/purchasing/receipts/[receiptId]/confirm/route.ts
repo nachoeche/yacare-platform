@@ -12,6 +12,6 @@ export async function POST(_request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.GOODS_RECEIPT_CONFIRM, entityType: "GoodsReceipt", entityId: receiptId, metadata: { number: result.receipt.number, purchaseOrderStatus: result.purchaseOrderStatus } });
     return Response.json(result);
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo confirmar la recepción." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo confirmar la recepción." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

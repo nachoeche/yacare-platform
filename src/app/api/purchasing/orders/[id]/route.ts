@@ -13,7 +13,7 @@ export async function PUT(request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.PURCHASE_ORDER_CHANGE, entityType: "PurchaseOrder", entityId: id, metadata: { change: "UPDATE", number: order.number } });
     return Response.json({ order });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la orden." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la orden." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -25,6 +25,6 @@ export async function DELETE(_request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.DELETE, entityType: "PurchaseOrder", entityId: id, metadata: { number: order.number } });
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar la orden." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar la orden." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

@@ -12,7 +12,7 @@ export async function POST(request: Request, context: { params: Promise<{ type: 
     console.error("Error generating import preview:", error);
     return Response.json(
       { error: error instanceof Error ? error.message : "No se pudo analizar la importación." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

@@ -136,7 +136,7 @@ export async function POST(
           getErrorMessage(error),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }

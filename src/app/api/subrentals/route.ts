@@ -10,19 +10,19 @@ import {
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("inventory.read");
+    const { company } = await getActiveCompany("inventory.read", "subrentals");
     return NextResponse.json({ subrentals: await listSubrentals(company.id) });
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudieron obtener los subalquileres." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
     const body = await request.json();
 
     const created = await createSubrental(company.id, {
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudo crear el subalquiler." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

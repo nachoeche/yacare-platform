@@ -20,7 +20,7 @@ export async function GET(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "No se pudo obtener el inventario retornable.";
-    return Response.json({ error: message }, { status: 400 });
+    return Response.json({ error: message }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -79,6 +79,6 @@ export async function POST(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "No se pudo registrar el movimiento físico.";
-    return Response.json({ error: message }, { status: 400 });
+    return Response.json({ error: message }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

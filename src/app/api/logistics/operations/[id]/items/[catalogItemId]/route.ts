@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string; catalogItemId: string }> };
 export async function PATCH(request: Request, context: Context) {
   try {
     const { id, catalogItemId } = await context.params;
-    const { company, session } = await getActiveCompany("operations.update");
+    const { company, session } = await getActiveCompany("operations.update", "logistics");
     const body = await request.json();
     const result = await setPreparedQuantity(company.id, id, catalogItemId, Number(body.preparedQuantity));
     await recordAuditLogSafe({
@@ -18,6 +18,6 @@ export async function PATCH(request: Request, context: Context) {
     });
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la cantidad preparada." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la cantidad preparada." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

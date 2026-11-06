@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createEmployee, listEmployees } from "@/modules/employees/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("employees.read");
     return Response.json(await listEmployees(company.id));
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los empleados." }, { status: 500 });
+    return apiErrorResponse(error, "No se pudieron obtener los empleados.", 500);
   }
 }
 
@@ -20,6 +21,6 @@ export async function POST(request: Request) {
     return Response.json(employee, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "No se pudo crear el empleado.";
-    return Response.json({ error: message }, { status: 400 });
+    return Response.json({ error: message }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

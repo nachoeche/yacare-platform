@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createManualAccountEntry, listCurrentAccountEntries } from "@/modules/current-accounts/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("current_accounts.read");
     return Response.json({ entries: await listCurrentAccountEntries(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo obtener la cuenta corriente." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo obtener la cuenta corriente.", 400);
   }
 }
 
@@ -26,6 +27,6 @@ export async function POST(request: Request) {
     });
     return Response.json({ entry }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo registrar el movimiento." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo registrar el movimiento.", 400);
   }
 }

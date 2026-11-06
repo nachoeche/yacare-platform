@@ -13,10 +13,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       key: String(body.key ?? ""),
       enabled: Boolean(body.enabled),
       ...(body.config !== undefined ? { config: body.config as Prisma.InputJsonValue } : {}),
+      ...(body.configVersion !== undefined ? { configVersion: Number(body.configVersion) } : {}),
     });
     return Response.json({ module });
   } catch (error) {
     if (error instanceof PlatformAuthorizationError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el módulo." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el módulo." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

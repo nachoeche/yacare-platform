@@ -9,6 +9,6 @@ export async function POST(request: Request) {
     return Response.json(await previewImport("RESOURCES", company.id, body.rows as ResourceImportRow[]));
   } catch (error) {
     console.error("Error generating resource import preview:", error);
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo analizar la importación." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo analizar la importación." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

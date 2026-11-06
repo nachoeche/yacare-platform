@@ -8,6 +8,6 @@ export async function GET(request: Request) {
     return Response.json({ provisionings: await listCompanyProvisionings(Number.isFinite(take) ? take : 50) });
   } catch (error) {
     if (error instanceof PlatformAuthorizationError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: "No se pudo consultar el historial de provisioning." }, { status: 400 });
+    return Response.json({ error: "No se pudo consultar el historial de provisioning." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

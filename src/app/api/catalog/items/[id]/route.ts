@@ -92,7 +92,7 @@ export async function PUT(
 
     return Response.json(
       { error: "No se pudo actualizar el ítem." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -128,7 +128,7 @@ export async function PATCH(
 
     return Response.json(
       { error: "No se pudo actualizar el estado." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

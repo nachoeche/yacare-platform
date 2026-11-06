@@ -10,7 +10,7 @@ import {
   isDashboardNavigationActive,
 } from "@/components/dashboard/navigation";
 
-export function Sidebar({ permissions }: { permissions: string[] }) {
+export function Sidebar({ permissions, enabledModules }: { permissions: string[]; enabledModules: string[] }) {
   const pathname = usePathname();
 
   return (
@@ -37,7 +37,7 @@ export function Sidebar({ permissions }: { permissions: string[] }) {
       </div>
 
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3">
-        {dashboardNavigation.filter((item) => permissions.includes(item.permission)).map((item) => {
+        {dashboardNavigation.filter((item) => permissions.includes(item.permission) && (!item.moduleKey || enabledModules.includes(item.moduleKey))).map((item) => {
           const Icon = item.icon;
           const active = isDashboardNavigationActive(pathname, item.href);
 

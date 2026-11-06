@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createExpense, listExpenses } from "@/modules/expenses/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("expenses.read");
     return Response.json({ expenses: await listExpenses(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los gastos." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron obtener los gastos.", 400);
   }
 }
 
@@ -19,6 +20,6 @@ export async function POST(request: Request) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.EXPENSE_CHANGE, entityType: "Expense", entityId: expense.id, metadata: { change: "CREATE", description: expense.description, status: expense.status } });
     return Response.json({ expense }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear el gasto." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo crear el gasto.", 400);
   }
 }

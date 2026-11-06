@@ -34,6 +34,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ grou
     const pdf = await renderReportingPdf({ companyName: company.name, title: `Reporte ${REPORT_GROUP_LABELS[group]}`, period, sheets });
     return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${baseName}.pdf"`, "Cache-Control": "private, no-store" } });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo exportar el reporte." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo exportar el reporte." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

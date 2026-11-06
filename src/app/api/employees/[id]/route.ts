@@ -13,7 +13,7 @@ export async function PATCH(request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.EMPLOYEE_CHANGE, entityType: "Employee", entityId: employee.id, metadata: { change: "UPDATE", name: employee.name, status: employee.status } });
     return Response.json(employee);
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el empleado." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el empleado." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -25,6 +25,6 @@ export async function DELETE(_request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.EMPLOYEE_CHANGE, entityType: "Employee", entityId: id, metadata: { change: "DELETE", name: employee.name } });
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el empleado." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el empleado." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

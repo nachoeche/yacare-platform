@@ -220,11 +220,23 @@ La reactivación no se permite cuando el estado de migración o infraestructura 
 
 ### Módulos por empresa
 
-El Control Plane permite consultar y modificar registros `CompanyModule`.
+El Control Plane permite consultar y administrar los entitlements efectivos de cada empresa mediante `CompanyModule`.
 
-En esta etapa, esto administra la metadata de capacidades contratadas y deja preparada la base para el enforcement transversal del roadmap posterior.
+Cada módulo utiliza una clave estable perteneciente al catálogo central de módulos.
 
-La activación o desactivación efectiva de módulos en navegación, APIs y funcionalidades pertenece a la siguiente etapa de entitlements por empresa.
+La regla de acceso queda:
+
+```text
+Módulo habilitado
++
+Permiso RBAC
+=
+Acceso efectivo
+```
+
+Deshabilitar un módulo bloquea su navegación, acciones y APIs para ese tenant sin eliminar los datos existentes.
+
+Al volver a habilitarlo, la funcionalidad y los datos previos quedan nuevamente disponibles.
 
 ### Auditoría de plataforma
 
@@ -548,6 +560,253 @@ También se validó funcionalmente:
 - aislamiento de datos entre tenants.
 
 Con este módulo, una empresa queda lista para continuar su onboarding sin depender de un signup público arbitrario.
+
+---
+
+
+## Entitlements / módulos por empresa
+
+Yacaré permite configurar qué módulos están disponibles para cada compañía sin crear forks de código ni variantes distintas del producto.
+
+`CompanyModule` deja de funcionar únicamente como metadata comercial y pasa a representar el entitlement efectivo del tenant.
+
+La regla central es:
+
+```text
+Acceso efectivo
+=
+Módulo habilitado
++
+Permiso RBAC
+```
+
+Tener un permiso no alcanza si el módulo correspondiente se encuentra deshabilitado.
+
+### Catálogo estable de módulos
+
+Se incorpora un catálogo central de module keys para evitar claves arbitrarias o inconsistentes.
+
+Actualmente incluye 25 módulos, entre ellos:
+
+```text
+clients
+catalog
+resources
+employees
+carriers
+suppliers
+purchasing
+expenses
+accounts_payable
+payments
+invoicing
+current_accounts
+currencies
+profitability
+reporting
+packs
+inventory
+pricing
+subrentals
+logistics
+delivery_notes
+returns
+agenda
+quotes
+operations
+```
+
+Platform Admin y Provisioning validan las claves contra este catálogo.
+
+### Autorización
+
+Se incorporan guards centrales para validar disponibilidad de módulos:
+
+```text
+requireModule(...)
+assertModule(...)
+```
+
+La autorización se combina con el RBAC existente.
+
+Conceptualmente:
+
+```text
+Session
+↓
+TenantContext
+↓
+CompanyModule.enabled
+↓
+Permissions
+↓
+Authorized / Forbidden
+```
+
+Cuando un módulo se encuentra deshabilitado, las APIs correspondientes responden con acceso denegado aunque el rol todavía conserve los permisos históricos del dominio.
+
+Esto evita que el ocultamiento de UI se convierta en la única barrera de seguridad.
+
+### Permisos efectivos
+
+El `TenantContext` calcula permisos efectivos considerando tanto RBAC como módulos habilitados.
+
+Ejemplo:
+
+```text
+OWNER
+→ operations.read
+
+operations = false
+
+Resultado:
+operations.read deja de estar disponible efectivamente
+```
+
+Los permisos almacenados en los roles no se eliminan ni reescriben.
+
+Al reactivar el módulo, vuelven a estar disponibles según el RBAC existente.
+
+### Navegación
+
+La navegación desktop y mobile se genera considerando:
+
+```text
+módulo habilitado
++
+permiso requerido
+```
+
+Por lo tanto, deshabilitar un módulo hace que desaparezca de la interfaz y además bloquea sus endpoints.
+
+Los módulos que comparten permisos con otros dominios utilizan su `moduleKey` explícito para mantener una frontera correcta.
+
+Ejemplos:
+
+```text
+operations = true
+agenda = false
+logistics = false
+delivery_notes = false
+```
+
+permite utilizar Operaciones sin habilitar automáticamente Agenda, Logística o Remitos.
+
+### Datos y reactivación
+
+Deshabilitar un módulo nunca elimina su información.
+
+La regla es:
+
+```text
+enabled = false
+→ acceso bloqueado
+→ datos conservados
+
+enabled = true
+→ acceso restaurado
+→ datos previos disponibles
+```
+
+Esto permite modificar planes, contratos o capacidades de una empresa sin destruir historial.
+
+### Configuración simple por módulo
+
+`CompanyModule` incorpora:
+
+```text
+config
+configVersion
+```
+
+La configuración JSON queda reservada para settings simples y versionados.
+
+Configuraciones complejas o información de dominio deben utilizar modelos propios en lugar de convertir `CompanyModule.config` en una fuente de datos genérica.
+
+### Backfill y compatibilidad
+
+Los tenants existentes antes de este módulo mantienen habilitados sus módulos actuales para evitar regresiones.
+
+Las empresas creadas mediante provisioning controlado conservan exclusivamente los módulos contratados durante el alta.
+
+### Administración desde Platform Admin
+
+La página principal `/platform` incorpora búsqueda y filtros para localizar tenants por información relevante como empresa, slug, OWNER, estado, plan, modo de tenant y health.
+
+Cada tenant puede administrarse desde:
+
+```text
+/platform/companies/[id]
+```
+
+La ficha de empresa organiza la administración en:
+
+```text
+Resumen
+Módulos
+Suscripción
+Infraestructura
+Auditoría
+```
+
+La pestaña Módulos permite:
+
+- buscar módulos;
+- filtrar por habilitados/deshabilitados;
+- filtrar por grupo funcional;
+- visualizar nombre legible y key técnica;
+- habilitar o deshabilitar mediante switch;
+- confirmar cambios antes de aplicarlos;
+- informar explícitamente que deshabilitar no elimina datos.
+
+Los cambios de estado se guardan de forma individual y quedan auditados.
+
+### Health e infraestructura
+
+El detalle del tenant conserva las acciones de health check y la información de infraestructura.
+
+La pestaña Infraestructura permite consultar datos como:
+
+```text
+modo
+estado
+migración
+schema
+último health check
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+
+npm run company-modules:check
+npm run company-provisioning:check
+npm run platform-admin:check
+npm run tenant-db:check
+npm run rbac:check
+npm run audit:check
+
+npm run build
+```
+
+También se validó funcionalmente:
+
+- activación y desactivación desde Platform Admin;
+- ocultamiento de módulos en la UI;
+- bloqueo backend de módulos deshabilitados;
+- conservación de datos al deshabilitar;
+- recuperación de funcionalidad al reactivar;
+- combinación correcta entre módulo y permiso;
+- administración desde la nueva ficha de tenant;
+- búsqueda y filtros en el Control Plane;
+- health check desde el detalle de empresa.
+
+Con este módulo, Yacaré puede venderse en configuraciones diferentes por empresa sin mantener forks de código y sin reducir la seguridad a un simple ocultamiento de menú.
 
 ---
 

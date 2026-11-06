@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createPayment, listPayments } from "@/modules/payments/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("payments.read");
     return Response.json({ payments: await listPayments(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los cobros." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron obtener los cobros.", 400);
   }
 }
 
@@ -34,6 +35,6 @@ export async function POST(request: Request) {
     });
     return Response.json({ payment }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo registrar el cobro." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo registrar el cobro.", 400);
   }
 }

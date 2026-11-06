@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import {
   renderToBuffer,
 } from "@react-pdf/renderer";
@@ -31,6 +32,7 @@ export async function GET(
   _request: Request,
   context: RouteContext
 ) {
+  try {
   const { id } =
     await context.params;
 
@@ -147,6 +149,10 @@ export async function GET(
       },
     }
   );
+
+  } catch (error) {
+    return apiErrorResponse(error, "No se pudo generar el PDF de la operación.", 400);
+  }
 }
 
 function sanitizeFilename(

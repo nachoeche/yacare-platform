@@ -77,7 +77,7 @@ export async function GET() {
         error:
           "No se pudieron obtener los presupuestos.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -266,7 +266,7 @@ export async function POST(
       {
         error: message,
       },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

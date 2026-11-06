@@ -6,6 +6,6 @@ export async function GET() {
     const { company } = await getActiveCompany("suppliers.read");
     return Response.json({ suppliers: await supplierOptions(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los proveedores." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los proveedores." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

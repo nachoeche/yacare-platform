@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createSupplier, listSuppliers } from "@/modules/suppliers/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("suppliers.read");
     return Response.json({ suppliers: await listSuppliers(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los proveedores." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron obtener los proveedores.", 400);
   }
 }
 
@@ -26,6 +27,6 @@ export async function POST(request: Request) {
     });
     return Response.json({ supplier }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear el proveedor." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo crear el proveedor.", 400);
   }
 }

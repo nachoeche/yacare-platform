@@ -33,6 +33,7 @@ type TopbarProps = {
   activeCompanyId: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
   permissions: string[];
+  enabledModules: string[];
   companies: { id: string; name: string }[];
 };
 
@@ -65,6 +66,7 @@ export function Topbar({
   activeCompanyId,
   role,
   permissions,
+  enabledModules,
   companies,
 }: TopbarProps) {
   const router = useRouter();
@@ -476,6 +478,7 @@ export function Topbar({
           companyName={companyName}
           onClose={() => setMobileNavOpen(false)}
           permissions={permissions}
+          enabledModules={enabledModules}
         />
       ) : null}
 
@@ -533,11 +536,13 @@ function MobileNavigation({
   companyName,
   onClose,
   permissions,
+  enabledModules,
 }: {
   pathname: string;
   companyName: string;
   onClose: () => void;
   permissions: string[];
+  enabledModules: string[];
 }) {
   return (
     <div className="fixed inset-0 z-50 lg:hidden" onMouseDown={onClose}>
@@ -568,7 +573,7 @@ function MobileNavigation({
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          {dashboardNavigation.filter((item) => permissions.includes(item.permission)).map((item) => {
+          {dashboardNavigation.filter((item) => permissions.includes(item.permission) && (!item.moduleKey || enabledModules.includes(item.moduleKey))).map((item) => {
             const Icon = item.icon;
             const active = isDashboardNavigationActive(pathname, item.href);
 

@@ -8,6 +8,6 @@ export async function GET(request: Request) {
     return Response.json({ audit: await listPlatformAuditLogs(Number.isFinite(take) ? take : 100) });
   } catch (error) {
     if (error instanceof PlatformAuthorizationError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: "No se pudo consultar la auditoría de plataforma." }, { status: 400 });
+    return Response.json({ error: "No se pudo consultar la auditoría de plataforma." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

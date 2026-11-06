@@ -47,7 +47,7 @@ export async function POST(
 
     return Response.json(
       { error: "No se pudo ajustar el stock." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

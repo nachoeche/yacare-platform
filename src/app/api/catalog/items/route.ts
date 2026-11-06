@@ -98,7 +98,7 @@ export async function POST(request: Request) {
 
     return Response.json(
       { error: "No se pudo crear el ítem." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

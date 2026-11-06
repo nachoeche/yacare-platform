@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     await requirePermission(entityPermission(entityType, "read"));
     return Response.json({ documents: await listDocuments(company.id, entityType, entityId) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron consultar los documentos." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron consultar los documentos." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -29,6 +29,6 @@ export async function POST(request: Request) {
     const document = await createDocument({ companyId: company.id, entityType, entityId, uploadedBy: session.user.id, file });
     return Response.json(document, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo guardar el documento." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo guardar el documento." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

@@ -17,6 +17,6 @@ export async function DELETE(request: Request, context: Context) {
     await removeDocument(company.id, entityType, entityId, id);
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el documento." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el documento." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

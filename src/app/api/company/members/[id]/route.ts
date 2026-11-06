@@ -32,7 +32,7 @@ export async function PATCH(
   } catch (error) {
     return Response.json(
       { error: error instanceof Error ? error.message : "No se pudo actualizar la membresía." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

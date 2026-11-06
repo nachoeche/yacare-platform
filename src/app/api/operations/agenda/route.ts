@@ -23,7 +23,7 @@ const TYPES = new Set([
 
 export async function GET(request: Request) {
   try {
-    const { company } = await getActiveCompany("operations.read");
+    const { company } = await getActiveCompany("operations.read", "agenda");
     const url = new URL(request.url);
     const from = parseDate(url.searchParams.get("from"));
     const to = parseDate(url.searchParams.get("to"));
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
     console.error("GET /api/operations/agenda", error);
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudo cargar la agenda." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

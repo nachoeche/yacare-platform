@@ -60,6 +60,6 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
 
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron actualizar los roles." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron actualizar los roles." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

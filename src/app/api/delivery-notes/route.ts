@@ -1,19 +1,20 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createDeliveryNote, listDeliveryNotes } from "@/modules/delivery-notes/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("operations.read");
+    const { company } = await getActiveCompany("operations.read", "delivery_notes");
     return NextResponse.json({ deliveryNotes: await listDeliveryNotes(company.id) });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudieron obtener los remitos." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron obtener los remitos.", 400);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const { company } = await getActiveCompany("operations.update");
+    const { company } = await getActiveCompany("operations.update", "delivery_notes");
     const body = await request.json();
     const deliveryNote = await createDeliveryNote({
       companyId: company.id,
@@ -25,6 +26,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ deliveryNote }, { status: 201 });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo generar el remito." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo generar el remito.", 400);
   }
 }

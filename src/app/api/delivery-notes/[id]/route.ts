@@ -7,17 +7,17 @@ type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("operations.read");
+    const { company } = await getActiveCompany("operations.read", "delivery_notes");
     return NextResponse.json({ deliveryNote: await getDeliveryNote(company.id, id) });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo obtener el remito." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo obtener el remito." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
 export async function PATCH(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("operations.update");
+    const { company } = await getActiveCompany("operations.update", "delivery_notes");
     const body = await request.json();
     const deliveryNote = await updateDeliveryNote({
       companyId: company.id,
@@ -28,6 +28,6 @@ export async function PATCH(request: Request, context: Context) {
     });
     return NextResponse.json({ deliveryNote });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el remito." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el remito." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
 import { recordAuditLogSafe } from "@/modules/audit/service";
@@ -6,16 +7,16 @@ import { getReturnOverview, registerReturn } from "@/modules/returns/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("operations.read");
+    const { company } = await getActiveCompany("operations.read", "returns");
     return NextResponse.json(await getReturnOverview(company.id));
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudieron cargar las devoluciones." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron cargar las devoluciones.", 400);
   }
 }
 
 export async function POST(request: Request) {
   try {
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "returns");
     const body = await request.json();
     const record = await registerReturn({
       companyId: company.id,
@@ -41,6 +42,6 @@ export async function POST(request: Request) {
     });
     return NextResponse.json({ returnRecord: record });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo registrar la devolución." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo registrar la devolución.", 400);
   }
 }

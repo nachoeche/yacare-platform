@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("operations.read");
+    const { company } = await getActiveCompany("operations.read", "delivery_notes");
     const note = await getDeliveryNote(company.id, id);
     const buffer = await renderToBuffer(
       <DeliveryNotePdfDocument
@@ -45,6 +45,6 @@ export async function GET(_request: Request, context: Context) {
       },
     });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo generar el PDF del remito." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo generar el PDF del remito." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

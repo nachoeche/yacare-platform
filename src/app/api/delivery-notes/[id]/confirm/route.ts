@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function POST(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "delivery_notes");
     const body = await request.json();
     const result = await confirmDelivery({
       companyId: company.id,
@@ -31,6 +31,6 @@ export async function POST(request: Request, context: Context) {
     });
     return NextResponse.json(result);
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo confirmar la entrega." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo confirmar la entrega." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

@@ -145,7 +145,7 @@ export async function PUT(
           getErrorMessage(error),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }
@@ -186,7 +186,7 @@ export async function DELETE(
           getErrorMessage(error),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }
