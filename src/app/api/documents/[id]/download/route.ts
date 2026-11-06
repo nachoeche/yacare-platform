@@ -31,6 +31,6 @@ export async function GET(request: Request, context: Context) {
       },
     });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo descargar el documento." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo descargar el documento." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400, headers: { "Cache-Control": "no-store" } });
   }
 }

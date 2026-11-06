@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentSession } from "@/lib/session";
 import { getMembershipPermissions } from "@/modules/rbac/service";
+import { effectivePermissions } from "@/modules/entitlements/permission-map";
 
 export type TenantContext = {
   userId: string;
@@ -11,6 +12,7 @@ export type TenantContext = {
   membershipStatus: "ACTIVE";
   role: "OWNER" | "ADMIN" | "MEMBER";
   permissions: string[];
+  enabledModules: string[];
   company: {
     id: string;
     name: string;
@@ -94,7 +96,17 @@ export async function getTenantContext(): Promise<{
     redirect("/register");
   }
 
-  const permissions = await getMembershipPermissions(membership.id);
+  const [rawPermissions, enabledModules] = await Promise.all([
+    getMembershipPermissions(membership.id),
+    prisma.companyModule.findMany({
+      where: { companyId: membership.companyId, enabled: true },
+      select: { key: true },
+      orderBy: { key: "asc" },
+    }),
+  ]);
+
+  const enabledModuleKeys = enabledModules.map((item) => item.key);
+  const permissions = effectivePermissions(rawPermissions, enabledModuleKeys);
 
   return {
     session,
@@ -106,6 +118,7 @@ export async function getTenantContext(): Promise<{
       membershipStatus: "ACTIVE",
       role: membership.role,
       permissions,
+      enabledModules: enabledModuleKeys,
       company: {
         id: membership.company.id,
         name: membership.company.name,

@@ -6,7 +6,7 @@ export async function GET() {
     const { company } = await getActiveCompany("expenses.read");
     return Response.json({ categories: await listExpenseCategories(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener las categorías." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener las categorías." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -15,6 +15,6 @@ export async function POST(request: Request) {
     const { company } = await getActiveCompany("expenses.update");
     return Response.json({ category: await createExpenseCategory(company.id, await request.json()) }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear la categoría." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear la categoría." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

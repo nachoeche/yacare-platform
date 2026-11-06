@@ -67,7 +67,7 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
 
     return Response.json(role);
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el rol." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el rol." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -91,6 +91,6 @@ export async function DELETE(_request: Request, context: { params: Promise<{ id:
 
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el rol." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar el rol." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

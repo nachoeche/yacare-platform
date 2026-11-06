@@ -24,9 +24,20 @@ export async function GET(request: Request) {
     OPERATION: "operations.read",
   };
 
+
+  const moduleByType: Record<string, string> = {
+    CLIENT: "clients",
+    CATALOG_ITEM: "catalog",
+    RESOURCE: "resources",
+    PACK: "packs",
+    QUOTE: "quotes",
+    OPERATION: "operations",
+  };
+
   const filtered = results.filter((result) => {
     const permission = permissionByType[result.type];
-    return !permission || tenant.permissions.includes(permission);
+    const moduleKey = moduleByType[result.type];
+    return (!permission || tenant.permissions.includes(permission)) && (!moduleKey || tenant.enabledModules.includes(moduleKey));
   });
 
   return NextResponse.json({ results: filtered });

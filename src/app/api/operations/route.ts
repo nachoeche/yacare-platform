@@ -48,7 +48,7 @@ export async function GET() {
           getErrorMessage(error),
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -276,7 +276,7 @@ export async function POST(
           getErrorMessage(error),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }

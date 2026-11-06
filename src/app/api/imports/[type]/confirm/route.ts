@@ -12,7 +12,7 @@ export async function POST(request: Request, context: { params: Promise<{ type: 
     console.error("Error processing import:", error);
     return Response.json(
       { error: error instanceof Error ? error.message : "No se pudo procesar la importación." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

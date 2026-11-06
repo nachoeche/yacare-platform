@@ -111,7 +111,7 @@ export async function GET(
         error:
           "No se pudo obtener el presupuesto.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -319,7 +319,7 @@ export async function PUT(
       {
         error: message,
       },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }
@@ -417,7 +417,7 @@ export async function PATCH(
       {
         error: message,
       },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }
@@ -469,7 +469,7 @@ export async function DELETE(
       {
         error: message,
       },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

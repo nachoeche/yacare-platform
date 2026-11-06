@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("operations.update");
+    const { company, session } = await getActiveCompany("operations.update", "logistics");
     const operation = await startLogisticsPreparation(company.id, id);
     await recordAuditLogSafe({
       companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.LOGISTICS_PREPARATION_CHANGE,
@@ -17,6 +17,6 @@ export async function PATCH(_request: Request, context: Context) {
     });
     return NextResponse.json({ operation });
   } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo iniciar la preparación." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "No se pudo iniciar la preparación." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

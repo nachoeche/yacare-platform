@@ -28,7 +28,7 @@ export async function GET() {
         error:
           "No se pudieron obtener los clientes.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -108,7 +108,7 @@ export async function POST(
         error:
           "No se pudo crear el cliente.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

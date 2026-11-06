@@ -47,6 +47,6 @@ export async function POST(request: Request) {
 
     return Response.json(role, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear el rol." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear el rol." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

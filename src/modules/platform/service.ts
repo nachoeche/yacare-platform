@@ -3,6 +3,7 @@ import { controlDb } from "@/lib/control-db";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
 import { recordAuditLog } from "@/modules/audit/service";
 import { getTenantDb, invalidateTenantDb } from "@/modules/tenancy/tenant-db";
+import { getModuleDefinition, isModuleKey } from "@/modules/entitlements/catalog";
 
 export async function listPlatformCompanies() {
   return controlDb.company.findMany({
@@ -86,9 +87,16 @@ export async function setPlatformCompanyModule(input: {
   key: string;
   enabled: boolean;
   config?: Prisma.InputJsonValue;
+  configVersion?: number;
 }) {
   const key = input.key.trim().toLowerCase();
   if (!key) throw new Error("La clave del módulo es obligatoria.");
+  if (!isModuleKey(key)) throw new Error("La clave del módulo no pertenece al catálogo estable de Yacaré.");
+  const definition = getModuleDefinition(key)!;
+  const configVersion = input.configVersion ?? definition.configVersion;
+  if (configVersion !== definition.configVersion) {
+    throw new Error(`Versión de configuración inválida para ${key}. Esperada: ${definition.configVersion}.`);
+  }
   const current = await controlDb.companyModule.findUnique({
     where: { companyId_key: { companyId: input.companyId, key } },
   });
@@ -100,10 +108,12 @@ export async function setPlatformCompanyModule(input: {
         companyId: input.companyId,
         key,
         enabled: input.enabled,
+        configVersion,
         ...(input.config !== undefined ? { config: input.config } : {}),
       },
       update: {
         enabled: input.enabled,
+        configVersion,
         ...(input.config !== undefined ? { config: input.config } : {}),
       },
     });
@@ -114,8 +124,8 @@ export async function setPlatformCompanyModule(input: {
       action: AUDIT_ACTIONS.PLATFORM_MODULE_CHANGE,
       entityType: "CompanyModule",
       entityId: module.id,
-      before: current ? { key: current.key, enabled: current.enabled, config: current.config } : null,
-      after: { key: module.key, enabled: module.enabled, config: module.config },
+      before: current ? { key: current.key, enabled: current.enabled, configVersion: current.configVersion, config: current.config } : null,
+      after: { key: module.key, enabled: module.enabled, configVersion: module.configVersion, config: module.config },
     });
     return module;
   });
@@ -156,6 +166,14 @@ export async function checkPlatformTenantHealth(input: { actorUserId: string; co
   });
 
   return { ok, checkedAt, message };
+}
+
+export async function listPlatformCompanyAuditLogs(companyId: string, take = 100) {
+  return controlDb.auditLog.findMany({
+    where: { companyId, action: { startsWith: "PLATFORM_" } },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: Math.min(Math.max(take, 1), 200),
+  });
 }
 
 export async function listPlatformAuditLogs(take = 100) {

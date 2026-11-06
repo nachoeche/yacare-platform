@@ -137,7 +137,7 @@ export async function GET(
           ),
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -278,7 +278,7 @@ export async function PUT(
           ),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }
@@ -416,7 +416,7 @@ export async function PATCH(
           ),
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }

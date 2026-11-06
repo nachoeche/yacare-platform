@@ -65,7 +65,7 @@ export async function GET(
           "No se pudo obtener el recurso.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -326,7 +326,7 @@ export async function PUT(
           "No se pudo actualizar el recurso.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -401,7 +401,7 @@ export async function PATCH(
           "No se pudo cambiar el estado del recurso.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }

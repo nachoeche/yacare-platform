@@ -16,7 +16,7 @@ const statuses = ["CONFIRMED", "CANCELLED", "COMPLETED"] as const;
 export async function PUT(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
     const body = await request.json();
 
     const updated = await updateDraftSubrental(company.id, id, {
@@ -45,7 +45,7 @@ export async function PUT(request: Request, context: Context) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudo actualizar el subalquiler." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }
@@ -53,7 +53,7 @@ export async function PUT(request: Request, context: Context) {
 export async function PATCH(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
     const body = await request.json();
     const status = body.status;
 
@@ -77,7 +77,7 @@ export async function PATCH(request: Request, context: Context) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudo cambiar el estado del subalquiler." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }
@@ -85,7 +85,7 @@ export async function PATCH(request: Request, context: Context) {
 export async function DELETE(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust");
+    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
     await deleteDraftSubrental(company.id, id);
 
     await recordAuditLogSafe({
@@ -101,7 +101,7 @@ export async function DELETE(_request: Request, context: Context) {
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "No se pudo eliminar el subalquiler." },
-      { status: 400 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 400 }
     );
   }
 }

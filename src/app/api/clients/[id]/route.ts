@@ -58,7 +58,7 @@ export async function GET(
         error:
           "No se pudo obtener el cliente.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -162,7 +162,7 @@ export async function PUT(
         error:
           "No se pudo actualizar el cliente.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -230,7 +230,7 @@ export async function PATCH(
         error:
           "No se pudo cambiar el estado del cliente.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

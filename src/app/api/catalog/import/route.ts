@@ -9,6 +9,6 @@ export async function POST(request: Request) {
     return Response.json(await processImport("CATALOG", company.id, body.rows as CatalogImportRow[]));
   } catch (error) {
     console.error("Error importing catalog:", error);
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo importar el catálogo." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo importar el catálogo." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

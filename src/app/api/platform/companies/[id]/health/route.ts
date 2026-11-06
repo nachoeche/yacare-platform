@@ -8,6 +8,6 @@ export async function POST(_: Request, context: { params: Promise<{ id: string }
     return Response.json(await checkPlatformTenantHealth({ actorUserId: user.id, companyId: id }));
   } catch (error) {
     if (error instanceof PlatformAuthorizationError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo ejecutar el health check." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo ejecutar el health check." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

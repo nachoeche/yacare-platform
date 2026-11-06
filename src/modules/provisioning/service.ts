@@ -7,6 +7,7 @@ import { AUDIT_ACTIONS } from "@/modules/audit/events";
 import { recordAuditLog } from "@/modules/audit/service";
 import { assignSystemRoleToMembership, ensureSystemRolesForCompany } from "@/modules/rbac/service";
 import { CURRENT_TENANT_SCHEMA_VERSION } from "@/modules/tenancy/constants";
+import { normalizeModuleKeys } from "@/modules/entitlements/catalog";
 
 const INITIAL_OWNER_INVITATION_TTL_HOURS = 72;
 const DEFAULT_PLAN = "starter";
@@ -25,9 +26,6 @@ function normalizeSlug(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
-function normalizeModuleKeys(values: string[] | undefined) {
-  return [...new Set((values ?? []).map((value) => value.trim().toLowerCase()).filter(Boolean))];
-}
 
 function appUrl() {
   return (process.env.APP_URL?.trim() || process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3000").replace(/\/$/, "");
@@ -176,7 +174,7 @@ export async function provisionCompany(input: ProvisionCompanyInput) {
 
       if (moduleKeys.length) {
         await tx.companyModule.createMany({
-          data: moduleKeys.map((key) => ({ companyId: company.id, key, enabled: true })),
+          data: moduleKeys.map((key) => ({ companyId: company.id, key, enabled: true, configVersion: 1 })),
           skipDuplicates: true,
         });
       }

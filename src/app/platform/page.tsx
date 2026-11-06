@@ -1,4 +1,5 @@
 import { PlatformAdminClient } from "@/components/platform/platform-admin-client";
+import { MODULE_DEFINITIONS } from "@/modules/entitlements/catalog";
 import { requirePlatformAdminPage } from "@/modules/platform/authorization";
 import { listPlatformAuditLogs, listPlatformCompanies } from "@/modules/platform/service";
 
@@ -46,5 +47,5 @@ export default async function PlatformPage() {
     createdAt: entry.createdAt.toISOString(),
   }));
 
-  return <PlatformAdminClient initialCompanies={serializedCompanies} initialAudit={serializedAudit} />;
+  return <PlatformAdminClient initialCompanies={serializedCompanies} initialAudit={serializedAudit} moduleCatalog={MODULE_DEFINITIONS.map((item) => ({ ...item }))} />;
 }

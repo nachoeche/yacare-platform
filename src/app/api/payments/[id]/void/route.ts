@@ -19,6 +19,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     return Response.json({ payment });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo anular el cobro." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo anular el cobro." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

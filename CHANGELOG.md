@@ -8,6 +8,43 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Entitlements / módulos por empresa
+
+- `CompanyModule` pasa a representar entitlements efectivos por tenant.
+- Se incorporó un catálogo estable de 25 module keys.
+- Platform Admin y Provisioning validan las claves contra el catálogo central.
+- Se agregó `CompanyModule.configVersion` para versionar settings simples por módulo.
+- Se mantiene `CompanyModule.config` únicamente para configuración liviana; los datos de dominio complejos continúan utilizando modelos propios.
+- Se incorporaron los guards centrales `requireModule(...)` y `assertModule(...)`.
+- La autorización efectiva combina módulo habilitado + permiso RBAC.
+- Un usuario no puede acceder a un módulo deshabilitado aunque su rol conserve permisos asociados al dominio.
+- `TenantContext` expone permisos efectivos considerando los módulos habilitados.
+- La navegación desktop y mobile se filtra por módulo + permiso.
+- La búsqueda global respeta los módulos habilitados.
+- Los módulos que comparten permisos utilizan un `moduleKey` explícito para conservar fronteras independientes.
+- Se aplicó enforcement específico a dominios como Pricing, Agenda, Logística, Remitos, Devoluciones y Subalquileres.
+- Las APIs de módulos deshabilitados responden con acceso denegado en backend.
+- Deshabilitar un módulo no elimina ni modifica sus datos.
+- Reactivar un módulo restaura el acceso a la funcionalidad y a los datos existentes.
+- Se agregó backfill para mantener habilitados los módulos existentes en tenants legacy.
+- Las empresas provisionadas conservan únicamente los módulos contratados durante el alta.
+- Se mejoró `/platform` con búsqueda y filtros por tenant.
+- Se agregaron filtros por estado, plan, modo de tenant y health.
+- Se agregó visualización de módulos activos por empresa.
+- Se incorporó la pantalla `/platform/companies/[id]`.
+- La administración por tenant se organiza en Resumen, Módulos, Suscripción, Infraestructura y Auditoría.
+- La pestaña Módulos incorpora búsqueda, filtros por estado y grupo funcional, nombres legibles y keys técnicas.
+- La habilitación/deshabilitación se realiza mediante switches con confirmación.
+- La interfaz informa explícitamente que deshabilitar un módulo no elimina datos.
+- Los cambios de módulos continúan auditándose desde el Control Plane.
+- Health check e información de infraestructura quedan disponibles dentro de la ficha del tenant.
+- Se agregó la migración `20261106200000_enforce_company_module_entitlements`.
+- Se agregó `npm run company-modules:check`.
+- Se corrigió el smoke test para validar correctamente la unicidad de `CompanyModule(companyId, key)` mediante el índice único creado por Prisma.
+- Se validaron correctamente Prisma, TypeScript, `company-modules:check`, `company-provisioning:check`, `platform-admin:check`, `tenant-db:check`, `rbac:check`, `audit:check` y `npm run build`.
+- Se validó manualmente la administración de módulos desde Platform Admin, el bloqueo efectivo, la conservación de datos, la reactivación y la nueva experiencia de administración por tenant.
+
+
 ### Provisioning controlado de empresas
 
 - Se eliminó la creación pública e irrestricta de `Company`.

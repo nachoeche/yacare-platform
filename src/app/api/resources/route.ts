@@ -30,7 +30,7 @@ export async function GET() {
         error:
           "No se pudieron obtener los recursos.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }
@@ -231,7 +231,7 @@ export async function POST(
         error:
           "No se pudo crear el recurso.",
       },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

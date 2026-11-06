@@ -9,6 +9,6 @@ export async function POST(request: Request) {
     return Response.json(await previewImport("CATALOG", company.id, body.rows as CatalogImportRow[]));
   } catch (error) {
     console.error("Error generating catalog import preview:", error);
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo analizar la importación." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo analizar la importación." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

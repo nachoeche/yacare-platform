@@ -6,6 +6,6 @@ export async function POST(request: Request) {
     const { company } = await getActiveCompany("expenses.update");
     return Response.json({ subcategory: await createExpenseSubcategory(company.id, await request.json()) }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear la subcategoría." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear la subcategoría." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

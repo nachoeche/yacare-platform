@@ -18,7 +18,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     });
     return Response.json({ invoice });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la factura." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar la factura." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -37,6 +37,6 @@ export async function DELETE(_request: Request, { params }: { params: Promise<{ 
     });
     return Response.json({ ok: true });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar la factura." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo eliminar la factura." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

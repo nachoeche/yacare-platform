@@ -25,7 +25,7 @@ export async function POST(request: Request) {
 
     return Response.json(
       { error: "No se pudo crear la categoría." },
-      { status: 500 }
+      { status: (error as { status?: number } | null | undefined)?.status ?? 500 }
     );
   }
 }

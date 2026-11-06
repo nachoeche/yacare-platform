@@ -12,6 +12,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return Response.json({ connection });
   } catch (error) {
     if (error instanceof PlatformAuthorizationError) return Response.json({ error: error.message }, { status: error.status });
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el tenant." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo actualizar el tenant." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

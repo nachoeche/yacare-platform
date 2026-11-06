@@ -102,7 +102,7 @@ export async function GET(
           "No se pudo obtener el pack.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
@@ -283,7 +283,7 @@ export async function PUT(
             : "No se pudo actualizar el pack.",
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }
@@ -360,7 +360,7 @@ export async function PATCH(
             : "No se pudo cambiar el estado del pack.",
       },
       {
-        status: 400,
+        status: (error as { status?: number } | null | undefined)?.status ?? 400,
       }
     );
   }

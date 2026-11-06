@@ -1,3 +1,4 @@
+import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createInvoice, listInvoices } from "@/modules/invoicing/service";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -8,7 +9,7 @@ export async function GET() {
     const { company } = await getActiveCompany("invoices.read");
     return Response.json({ invoices: await listInvoices(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener las facturas." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudieron obtener las facturas.", 400);
   }
 }
 
@@ -26,6 +27,6 @@ export async function POST(request: Request) {
     });
     return Response.json({ invoice }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo crear la factura." }, { status: 400 });
+    return apiErrorResponse(error, "No se pudo crear la factura.", 400);
   }
 }

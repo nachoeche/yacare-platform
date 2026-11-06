@@ -8,7 +8,7 @@ export async function GET() {
     const { company } = await getActiveCompany("payments.read");
     return Response.json({ guarantees: await listGuarantees(company.id) });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener las garantías." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudieron obtener las garantías." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }
 
@@ -31,6 +31,6 @@ export async function POST(request: Request) {
     });
     return Response.json({ guarantee }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo registrar la garantía." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo registrar la garantía." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

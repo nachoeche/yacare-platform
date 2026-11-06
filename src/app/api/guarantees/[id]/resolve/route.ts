@@ -23,6 +23,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
     return Response.json({ guarantee });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo resolver la garantía." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo resolver la garantía." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

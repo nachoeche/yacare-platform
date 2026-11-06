@@ -13,6 +13,6 @@ export async function POST(request: Request, context: Context) {
     await recordAuditLogSafe({ companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.SUPPLIER_CHANGE, entityType: "Supplier", entityId: id, metadata: { change: "CONTACT_ADD", contactName: contact.name } });
     return Response.json({ contact }, { status: 201 });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "No se pudo agregar el contacto." }, { status: 400 });
+    return Response.json({ error: error instanceof Error ? error.message : "No se pudo agregar el contacto." }, { status: (error as { status?: number } | null | undefined)?.status ?? 400 });
   }
 }

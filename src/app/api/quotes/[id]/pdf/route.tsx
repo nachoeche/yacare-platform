@@ -206,7 +206,7 @@ export async function GET(
           "No se pudo generar el PDF del presupuesto.",
       },
       {
-        status: 500,
+        status: (error as { status?: number } | null | undefined)?.status ?? 500,
       }
     );
   }
