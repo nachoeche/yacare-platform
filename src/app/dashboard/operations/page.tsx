@@ -7,17 +7,17 @@ import {
   getOperations,
 } from "@/modules/operations/queries";
 
-import {
-  OperationsClient,
-} from "@/components/operations/operations-client";
+import { OperationsClient } from "@/components/operations/operations-client";
+import { getOperationTableColumns } from "@/modules/operations-table/preferences";
 
 export default async function OperationsPage() {
-  const { company } =
+  const { company, tenant, session } =
     await getActiveCompany("operations.read");
 
   const [
     operations,
     options,
+    initialColumns,
   ] =
     await Promise.all([
       getOperations(
@@ -27,6 +27,7 @@ export default async function OperationsPage() {
       getOperationBuilderOptions(
         company.id
       ),
+      getOperationTableColumns(session.user.id),
     ]);
 
   const serializedAcceptedQuotes =
@@ -72,6 +73,9 @@ export default async function OperationsPage() {
       acceptedQuotes={
         serializedAcceptedQuotes
       }
+      initialColumns={initialColumns}
+      canCreate={tenant.permissions.includes("operations.create")}
+      canDelete={tenant.permissions.includes("operations.delete")}
     />
   );
 }

@@ -359,6 +359,7 @@ model User {
 }
 
 model UserPreference {
+  operationsTableColumns Json?
   userId     String   @id
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   locale     String   @default("es-AR")
@@ -366,7 +367,7 @@ model UserPreference {
   timeZone   String   @default("America/Argentina/Buenos_Aires")
   theme      String   @default("system")
   createdAt  DateTime @default(now())
-  updatedAt DateTime @default(now()) @updatedAt
+  updatedAt  DateTime @default(now()) @updatedAt
 }
 
 model Company {

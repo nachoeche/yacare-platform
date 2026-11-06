@@ -8,6 +8,18 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.38 — Operations table / Excel-like
+
+- Replaced the Operations card list with a compact, sortable table and a sticky header.
+- Added search plus client, status, responsible and start-date-range filters.
+- Added 25/50/100-row client-side pagination for high-volume browsing (500+ rows).
+- Added configurable columns with user-specific persisted layout in `UserPreference.operationsTableColumns`.
+- Added `GET` and `PATCH /api/operations/table-preferences` using authenticated identity and `operations.read`.
+- Preserved operation detail URLs and existing domain actions; no inline mutations bypass operation services.
+- Creation and draft deletion controls respect `operations.create` and `operations.delete`.
+- Added `npm run operations-table:check` and the additive migration `20261107030000_add_operations_table_preferences`.
+
+
 ### P3.37 — Navegación agrupada por dominios
 
 - Se reorganizó la navegación en nueve dominios temáticos definidos por un registry central.
