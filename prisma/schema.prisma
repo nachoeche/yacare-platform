@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+}
+
 enum CompanyRole {
   OWNER
   ADMIN
@@ -318,6 +323,7 @@ model User {
   email           String   @unique
   name            String
   activeCompanyId String?
+  platformRole    PlatformRole @default(USER)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -331,6 +337,7 @@ model User {
   uploadedDocuments  Document[]           @relation("DocumentUploadedBy")
 
   @@index([activeCompanyId])
+  @@index([platformRole])
   @@map("user")
 }
 
