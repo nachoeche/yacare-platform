@@ -9,7 +9,7 @@ export async function GET(
   }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("inventory.read");
     const { id } = await context.params;
 
     const url = new URL(request.url);
@@ -52,7 +52,7 @@ export async function POST(
   }
 ) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("inventory.adjust");
     const { id } = await context.params;
     const body = await request.json();
 

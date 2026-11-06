@@ -13,7 +13,7 @@ import {
 export async function GET() {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.read");
 
     const resources =
       await getResources(company.id);
@@ -40,7 +40,7 @@ export async function POST(
 ) {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.create");
 
     const body =
       await request.json();

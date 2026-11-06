@@ -15,9 +15,12 @@ import {
   ChevronDown,
   History,
   PackageCheck,
+  PackageSearch,
   Search,
   SlidersHorizontal,
   TriangleAlert,
+  Wrench,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -42,9 +45,21 @@ type StockItem = {
   cost: number | null;
   price: number | null;
   minStock: number | null;
+  operationalType: "CONSUMABLE" | "RETURNABLE" | "NON_STOCK" | null;
   isActive: boolean;
   category: Category | null;
   physicalStock: number;
+  serviceableStock: number;
+  returnableStates: {
+    warehouse: number;
+    prepared: number;
+    delivered: number;
+    returned: number;
+    damaged: number;
+    inRepair: number;
+    lost: number;
+    writtenOff: number;
+  } | null;
   reserved: number;
   available: number;
   missing: number;
@@ -100,6 +115,7 @@ export function StockPageClient({
   const [items, setItems] = useState(initialItems);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"ALL" | StockStatus>("ALL");
+  const [operationalFilter, setOperationalFilter] = useState("ALL");
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
   const [pendingCell, setPendingCell] = useState<string | null>(null);
@@ -109,6 +125,11 @@ export function StockPageClient({
   } | null>(null);
   const [movementItem, setMovementItem] = useState<StockItem | null>(null);
   const [historyItem, setHistoryItem] = useState<StockItem | null>(null);
+  const [returnableItem, setReturnableItem] = useState<StockItem | null>(null);
+
+  useEffect(() => {
+    setItems(initialItems);
+  }, [initialItems]);
 
   useEffect(() => {
     const status = searchParams.get("status");
@@ -141,12 +162,15 @@ export function StockPageClient({
       const matchesStatus =
         statusFilter === "ALL" || item.status === statusFilter;
 
+      const matchesOperational =
+        operationalFilter === "ALL" || item.operationalType === operationalFilter;
+
       const matchesCategory =
         categoryFilter === "ALL" || item.category?.id === categoryFilter;
 
-      return matchesSearch && matchesStatus && matchesCategory;
+      return matchesSearch && matchesStatus && matchesOperational && matchesCategory;
     });
-  }, [items, search, statusFilter, categoryFilter]);
+  }, [items, search, statusFilter, operationalFilter, categoryFilter]);
 
   const summary = useMemo(() => {
     return {
@@ -163,11 +187,15 @@ export function StockPageClient({
         if (item.id !== itemId) return item;
 
         const next = { ...item, ...patch };
-        const available = next.physicalStock - next.reserved;
+        const serviceableStock = next.returnableStates
+          ? next.returnableStates.warehouse
+          : next.physicalStock;
+        const available = serviceableStock - next.reserved;
         const status = calculateStatus(available, next.minStock);
 
         return {
           ...next,
+          serviceableStock,
           available,
           missing: available < 0 ? Math.abs(available) : 0,
           status,
@@ -222,6 +250,10 @@ export function StockPageClient({
         updateLocalItem(item.id, {
           physicalStock: Number(data.currentStock),
         });
+
+        if (item.operationalType === "RETURNABLE") {
+          router.refresh();
+        }
 
         setMessage({
           type: "success",
@@ -394,6 +426,16 @@ export function StockPageClient({
             </div>
 
             <select
+              value={operationalFilter}
+              onChange={(event) => setOperationalFilter(event.target.value)}
+              className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
+            >
+              <option value="ALL">Todos los comportamientos</option>
+              <option value="CONSUMABLE">Consumibles</option>
+              <option value="RETURNABLE">Retornables</option>
+            </select>
+
+            <select
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
               className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
@@ -456,17 +498,19 @@ export function StockPageClient({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1280px] border-collapse">
+            <table className="w-full min-w-[1560px] border-collapse">
               <thead className="bg-neutral-50">
                 <tr className="border-b border-neutral-200 text-left text-[11px] font-semibold uppercase tracking-wide text-neutral-400">
                   <th className="sticky left-0 z-10 bg-neutral-50 px-5 py-4">
                     Producto
                   </th>
+                  <th className="px-4 py-4">Comportamiento</th>
                   <th className="px-4 py-4">Categoría</th>
                   <th className="px-4 py-4">Unidad</th>
                   <th className="px-4 py-4 text-right">Físico</th>
                   <th className="px-4 py-4 text-right">Reservado</th>
                   <th className="px-4 py-4 text-right">Disponible</th>
+                  <th className="px-4 py-4">Ciclo físico</th>
                   <th className="px-4 py-4 text-right">Mínimo</th>
                   <th className="px-4 py-4">Estado</th>
                   <th className="px-4 py-4 text-right">Costo</th>
@@ -489,6 +533,16 @@ export function StockPageClient({
                           {item.sku || "Sin SKU"}
                         </p>
                       </div>
+                    </td>
+
+                    <td className="px-4 py-3">
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                        item.operationalType === "RETURNABLE"
+                          ? "bg-sky-50 text-sky-700"
+                          : "bg-amber-50 text-amber-700"
+                      }`}>
+                        {item.operationalType === "RETURNABLE" ? "Retornable" : "Consumible"}
+                      </span>
                     </td>
 
                     <td className="px-4 py-3 text-slate-600">
@@ -526,6 +580,34 @@ export function StockPageClient({
                       }`}
                     >
                       {formatQuantity(item.available)}
+                    </td>
+
+                    <td className="px-4 py-3">
+                      {item.operationalType === "RETURNABLE" && item.returnableStates ? (
+                        <button
+                          type="button"
+                          onClick={() => setReturnableItem(item)}
+                          className="group/cycle min-w-[210px] rounded-xl border border-sky-100 bg-sky-50/60 px-3 py-2 text-left transition hover:border-sky-200 hover:bg-sky-50"
+                          title="Ver y gestionar lifecycle físico"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-medium text-sky-800">
+                              Dep {formatQuantity(item.returnableStates.warehouse)} · Prep {formatQuantity(item.returnableStates.prepared)} · Ent {formatQuantity(item.returnableStates.delivered)}
+                            </span>
+                            <PackageSearch size={15} className="text-sky-600" />
+                          </div>
+                          {(item.returnableStates.returned > 0 ||
+                            item.returnableStates.damaged > 0 ||
+                            item.returnableStates.inRepair > 0 ||
+                            item.returnableStates.lost > 0) ? (
+                            <p className="mt-1 text-[11px] text-amber-700">
+                              Dev {formatQuantity(item.returnableStates.returned)} · Dañ {formatQuantity(item.returnableStates.damaged)} · Rep {formatQuantity(item.returnableStates.inRepair)} · Perd {formatQuantity(item.returnableStates.lost)}
+                            </p>
+                          ) : null}
+                        </button>
+                      ) : (
+                        <span className="text-xs text-slate-300">—</span>
+                      )}
                     </td>
 
                     <td className="px-4 py-3 text-right">
@@ -619,6 +701,10 @@ export function StockPageClient({
               physicalStock: item.physicalStock + delta,
             });
 
+            if (item.operationalType === "RETURNABLE") {
+              router.refresh();
+            }
+
             setMessage({
               type: "success",
               text: "Movimiento registrado correctamente.",
@@ -631,6 +717,14 @@ export function StockPageClient({
         <HistoryDialog
           item={historyItem}
           onClose={() => setHistoryItem(null)}
+        />
+      ) : null}
+
+      {returnableItem ? (
+        <ReturnableLifecycleDialog
+          item={returnableItem}
+          onClose={() => setReturnableItem(null)}
+          onChanged={() => router.refresh()}
         />
       ) : null}
     </div>
@@ -1344,6 +1438,267 @@ function Modal({
           {children}
         </div>
       </div>
+    </div>
+  );
+}
+
+type ReturnableLifecycleData = {
+  item: {
+    id: string;
+    name: string;
+    unit: string | null;
+  };
+  states: {
+    WAREHOUSE: number;
+    PREPARED: number;
+    DELIVERED: number;
+    RETURNED: number;
+    DAMAGED: number;
+    IN_REPAIR: number;
+    LOST: number;
+    WRITTEN_OFF: number;
+  };
+  reserved: number;
+  serviceable: number;
+  available: number;
+  movements: Array<{
+    id: string;
+    operationId: string | null;
+    type: string;
+    quantity: number;
+    fromState: string | null;
+    toState: string | null;
+    note: string | null;
+    createdAt: string;
+  }>;
+};
+
+function ReturnableLifecycleDialog({
+  item,
+  onClose,
+  onChanged,
+}: {
+  item: StockItem;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const [data, setData] = useState<ReturnableLifecycleData | null>(null);
+  const [quantity, setQuantity] = useState("1");
+  const [writeOffSource, setWriteOffSource] = useState<"DAMAGED" | "IN_REPAIR" | "LOST">("DAMAGED");
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    try {
+      const response = await fetch(`/api/stock/items/${item.id}/returnable`, {
+        cache: "no-store",
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo cargar el lifecycle.");
+      setData(payload);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo cargar el lifecycle.");
+    }
+  }
+
+  useEffect(() => {
+    void load();
+    // item.id identifies the lifecycle being displayed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [item.id]);
+
+  async function apply(
+    action: "REPAIR_START" | "REPAIR_COMPLETE" | "WRITE_OFF"
+  ) {
+    const parsed = Number(quantity);
+    if (!Number.isFinite(parsed) || parsed <= 0) {
+      setError("La cantidad debe ser mayor a cero.");
+      return;
+    }
+
+    setPending(action);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/stock/items/${item.id}/returnable`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          quantity: parsed,
+          ...(action === "WRITE_OFF" ? { sourceState: writeOffSource } : {}),
+        }),
+      });
+
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No se pudo registrar el movimiento.");
+
+      setData(payload);
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No se pudo registrar el movimiento.");
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <Modal title={`Ciclo físico · ${item.name}`} onClose={onClose} wide>
+      {!data ? (
+        <p className="text-sm text-slate-500">Cargando inventario...</p>
+      ) : (
+        <div className="space-y-6">
+          <div>
+            <p className="text-sm text-slate-500">
+              El stock total sigue representando propiedad física. Estos estados indican dónde está o en qué condición se encuentra cada cantidad retornable.
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <LifecycleStat label="En depósito" value={data.states.WAREHOUSE} />
+              <LifecycleStat label="Preparado" value={data.states.PREPARED} />
+              <LifecycleStat label="Entregado" value={data.states.DELIVERED} />
+              <LifecycleStat label="Devuelto" value={data.states.RETURNED} tone="sky" />
+              <LifecycleStat label="Dañado" value={data.states.DAMAGED} tone="amber" />
+              <LifecycleStat label="En reparación" value={data.states.IN_REPAIR} tone="amber" />
+              <LifecycleStat label="Perdido" value={data.states.LOST} tone="red" />
+              <LifecycleStat label="Baja" value={data.states.WRITTEN_OFF} tone="red" />
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+              <span className="rounded-full bg-neutral-100 px-2.5 py-1">Reservado: {formatQuantity(data.reserved)}</span>
+              <span className="rounded-full bg-neutral-100 px-2.5 py-1">Utilizable: {formatQuantity(data.serviceable)}</span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-700">Disponible: {formatQuantity(data.available)}</span>
+            </div>
+          </div>
+
+          {error ? (
+            <div className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
+          ) : null}
+
+          <div className="rounded-xl border border-neutral-200 bg-neutral-50 p-4">
+            <h3 className="text-sm font-semibold text-slate-900">Resolver excepciones físicas</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Las entregas y devoluciones normales se gestionan desde la Operación. Acá resolvés reparación y bajas.
+            </p>
+
+            <div className="mt-4 flex flex-wrap items-end gap-3">
+              <Field label="Cantidad">
+                <input
+                  type="number"
+                  min="0.001"
+                  step="0.001"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  className="h-10 w-28 rounded-xl border border-neutral-300 bg-white px-3 text-sm outline-none focus:border-emerald-700"
+                />
+              </Field>
+
+              <button
+                type="button"
+                onClick={() => apply("REPAIR_START")}
+                disabled={data.states.DAMAGED <= 0 || pending !== null}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 text-sm font-medium text-amber-800 disabled:opacity-40"
+              >
+                <Wrench size={16} />
+                Enviar a reparación
+              </button>
+
+              <button
+                type="button"
+                onClick={() => apply("REPAIR_COMPLETE")}
+                disabled={data.states.IN_REPAIR <= 0 || pending !== null}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 text-sm font-medium text-emerald-800 disabled:opacity-40"
+              >
+                <PackageCheck size={16} />
+                Reparación finalizada
+              </button>
+            </div>
+
+            <div className="mt-4 flex flex-wrap items-end gap-3 border-t border-neutral-200 pt-4">
+              <Field label="Baja desde">
+                <select
+                  value={writeOffSource}
+                  onChange={(event) =>
+                    setWriteOffSource(event.target.value as "DAMAGED" | "IN_REPAIR" | "LOST")
+                  }
+                  className="h-10 rounded-xl border border-neutral-300 bg-white px-3 text-sm outline-none"
+                >
+                  <option value="DAMAGED">Dañado</option>
+                  <option value="IN_REPAIR">En reparación</option>
+                  <option value="LOST">Perdido</option>
+                </select>
+              </Field>
+
+              <button
+                type="button"
+                onClick={() => apply("WRITE_OFF")}
+                disabled={pending !== null}
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 text-sm font-medium text-red-700 disabled:opacity-40"
+              >
+                <Trash2 size={16} />
+                Registrar baja
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <h3 className="text-sm font-semibold text-slate-900">Últimos movimientos físicos</h3>
+
+            {data.movements.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-400">Todavía no hay movimientos físicos registrados.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto rounded-xl border border-neutral-200">
+                <table className="w-full min-w-[700px] text-sm">
+                  <thead className="bg-neutral-50 text-left text-xs uppercase tracking-wide text-slate-400">
+                    <tr>
+                      <th className="px-4 py-3">Fecha</th>
+                      <th className="px-4 py-3">Movimiento</th>
+                      <th className="px-4 py-3">Desde</th>
+                      <th className="px-4 py-3">Hacia</th>
+                      <th className="px-4 py-3 text-right">Cantidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.movements.map((movement) => (
+                      <tr key={movement.id} className="border-t border-neutral-100">
+                        <td className="px-4 py-3 text-slate-500">{formatDateTime(movement.createdAt)}</td>
+                        <td className="px-4 py-3 font-medium text-slate-700">{movement.type}</td>
+                        <td className="px-4 py-3 text-slate-500">{movement.fromState ?? "—"}</td>
+                        <td className="px-4 py-3 text-slate-500">{movement.toState ?? "—"}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatQuantity(movement.quantity)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+function LifecycleStat({
+  label,
+  value,
+  tone = "neutral",
+}: {
+  label: string;
+  value: number;
+  tone?: "neutral" | "sky" | "amber" | "red";
+}) {
+  const classes = {
+    neutral: "bg-neutral-50 text-slate-700",
+    sky: "bg-sky-50 text-sky-700",
+    amber: "bg-amber-50 text-amber-800",
+    red: "bg-red-50 text-red-700",
+  }[tone];
+
+  return (
+    <div className={`rounded-xl px-3 py-3 ${classes}`}>
+      <p className="text-[11px] font-medium uppercase tracking-wide opacity-70">{label}</p>
+      <p className="mt-1 text-lg font-semibold">{formatQuantity(value)}</p>
     </div>
   );
 }

@@ -26,8 +26,8 @@ export default async function OperationPage({
 }: PageProps) {
   const { id } = await params;
 
-  const { company } =
-    await getActiveCompany();
+  const { company, tenant } =
+    await getActiveCompany("operations.read");
 
   const operation =
     await getOperationById(
@@ -76,6 +76,19 @@ export default async function OperationPage({
       operation.endsAt
         ? operation.endsAt.toISOString()
         : null,
+
+    deliveryAt:
+      operation.deliveryAt
+        ? operation.deliveryAt.toISOString()
+        : null,
+
+    pickupAt:
+      operation.pickupAt
+        ? operation.pickupAt.toISOString()
+        : null,
+
+    responsibleName:
+      operation.responsibleName,
 
     location:
       operation.location,
@@ -278,6 +291,9 @@ export default async function OperationPage({
       }
       requirements={
         requirements
+      }
+      canManageInventory={
+        tenant.permissions.includes("inventory.adjust")
       }
     />
   );

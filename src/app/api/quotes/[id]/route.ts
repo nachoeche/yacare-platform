@@ -2,6 +2,9 @@ import {
   getActiveCompany,
 } from "@/modules/companies/get-active-company";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   deleteDraftQuote,
   updateQuote,
@@ -35,6 +38,8 @@ type UpdateQuoteBody = {
   validUntil?: string | null;
 
   currency?: string;
+  priceListId?: string | null;
+  pricingDate?: string | null;
 
   finalPrice?:
     | number
@@ -67,7 +72,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.read");
 
     const quote =
       await getQuoteById(
@@ -120,7 +125,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     const body: UpdateQuoteBody =
       await request.json();
@@ -264,6 +269,16 @@ export async function PUT(
             ? body.currency
             : undefined,
 
+        priceListId:
+          typeof body.priceListId === "string" && body.priceListId.trim()
+            ? body.priceListId.trim()
+            : null,
+
+        pricingDate:
+          typeof body.pricingDate === "string" && body.pricingDate
+            ? new Date(body.pricingDate)
+            : null,
+
         finalPrice,
 
         internalNotes:
@@ -317,8 +332,8 @@ export async function PATCH(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany();
+    const { company, session } =
+      await getActiveCompany("quotes.approve");
 
     const body: UpdateStatusBody =
       await request.json();
@@ -362,6 +377,21 @@ export async function PATCH(
         body.status as QuoteStatusValue
       );
 
+    if (
+      body.status === "ACCEPTED" &&
+      existingQuote.status !== "ACCEPTED"
+    ) {
+      await recordAuditLogSafe({
+        companyId: company.id,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.QUOTE_ACCEPT,
+        entityType: "Quote",
+        entityId: id,
+        before: { status: existingQuote.status },
+        after: { status: quote.status },
+      });
+    }
+
     const totals =
       await calculateQuoteTotals(
         company.id,
@@ -400,13 +430,26 @@ export async function DELETE(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany();
+    const { company, session } =
+      await getActiveCompany("quotes.delete");
+
+    const before = await getQuoteById(company.id, id);
 
     await deleteDraftQuote(
       company.id,
       id
     );
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Quote",
+      entityId: id,
+      before: before
+        ? { id: before.id, title: before.title, status: before.status }
+        : undefined,
+    });
 
     return Response.json({
       success: true,

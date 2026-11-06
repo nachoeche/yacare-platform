@@ -1,10 +1,12 @@
 "use client";
 
 import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
+import { ReturnableInventoryPanel } from "@/components/operations/returnable-inventory-panel";
 
 import Link from "next/link";
 
 import {
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -149,6 +151,23 @@ type OperationView = {
     | string
     | null;
 
+  deliveryAt:
+    | string
+    | null;
+
+  pickupAt:
+    | string
+    | null;
+
+  responsibleName:
+    | string
+    | null;
+
+  carrierId?: string | null;
+  vehicleId?: string | null;
+  pickupCarrierId?: string | null;
+  pickupVehicleId?: string | null;
+
   location:
     | string
     | null;
@@ -287,12 +306,14 @@ type ProductAvailability = {
   available:
     | number
     | null;
+  subrentalAvailable?: number;
   missing:
     | number
     | null;
   state:
     | "AVAILABLE"
     | "SHORTAGE"
+    | "SCHEDULE_REQUIRED"
     | "NOT_TRACKED"
     | "SOURCE_MISSING";
 };
@@ -336,6 +357,7 @@ type OperationAvailability = {
   resources:
     ResourceAvailability[];
   hasShortages: boolean;
+  requiresProductSchedule: boolean;
   requiresResourceSchedule: boolean;
   hasMissingSources: boolean;
 };
@@ -370,6 +392,9 @@ type Props = {
 
   requirements:
     Requirements;
+
+  canManageInventory:
+    boolean;
 };
 
 type AddTab =
@@ -469,6 +494,7 @@ export function OperationBuilderClient({
   resources,
   packs,
   requirements,
+  canManageInventory,
 }: Props) {
   const router =
     useRouter();
@@ -1532,6 +1558,11 @@ export function OperationBuilderClient({
         </div>
       ) : null}
 
+      <ReturnableInventoryPanel
+        operationId={operation.id}
+        canManage={canManageInventory}
+      />
+
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-6">
           <OperationInfoCard
@@ -2195,7 +2226,9 @@ function ConfirmOperationDialog({
 }) {
   const confirmationBlocked =
     Boolean(
-      availability?.requiresResourceSchedule ||
+      availability?.hasShortages ||
+        availability?.requiresProductSchedule ||
+        availability?.requiresResourceSchedule ||
         availability?.hasMissingSources
     );
 
@@ -2216,8 +2249,8 @@ function ConfirmOperationDialog({
           </p>
 
           <p className="mt-2 text-xs text-slate-500">
-            Los faltantes no impiden confirmar la operación:
-            quedarán visibles como necesidades pendientes de resolver.
+            La confirmación reserva capacidad real. Si existe un faltante,
+            primero debe resolverse el stock, el horario o el subalquiler correspondiente.
           </p>
         </div>
 
@@ -2271,9 +2304,15 @@ function ConfirmOperationDialog({
             {availability.hasShortages ? (
               <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
                 Hay faltantes de productos o recursos.
-                Podés confirmar igualmente; esas cantidades
-                quedarán comprometidas y deberán resolverse antes
-                de ejecutar la operación.
+                La operación no puede confirmarse hasta resolver
+                la disponibilidad necesaria.
+              </div>
+            ) : null}
+
+            {availability.requiresProductSchedule ? (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                La operación utiliza productos retornables y necesita fecha y hora
+                de inicio y fin antes de poder confirmarse.
               </div>
             ) : null}
 
@@ -2322,9 +2361,7 @@ function ConfirmOperationDialog({
           >
             {pending
               ? "Confirmando..."
-              : availability?.hasShortages
-                ? "Confirmar con faltantes"
-                : "Confirmar operación"}
+              : "Confirmar operación"}
           </button>
         </div>
       </div>
@@ -2402,6 +2439,27 @@ function ProductAvailabilityRow({
     );
   }
 
+  if (
+    item.state ===
+    "SCHEDULE_REQUIRED"
+  ) {
+    return (
+      <AvailabilityBaseRow
+        name={item.name}
+        badge="Falta definir intervalo"
+        badgeClass="bg-red-50 text-red-700"
+      >
+        <AvailabilityMetrics
+          metrics={[
+            ["Necesario", item.required],
+            ["Físico", item.physicalStock],
+          ]}
+          unit={item.unit}
+        />
+      </AvailabilityBaseRow>
+    );
+  }
+
   return (
     <AvailabilityBaseRow
       name={
@@ -2424,6 +2482,9 @@ function ProductAvailabilityRow({
         metrics={[
           ["Necesario", item.required],
           ["Físico", item.physicalStock],
+          ...(item.subrentalAvailable && item.subrentalAvailable > 0
+            ? [["Subalquiler", item.subrentalAvailable] as [string, number | null]]
+            : []),
           ["Reservado", item.reserved],
           ["Disponible", item.available],
         ]}
@@ -3481,6 +3542,22 @@ function EditOperationDialog({
       )
     );
 
+  const [deliveryAt, setDeliveryAt] = useState(toDateTimeLocal(operation.deliveryAt));
+  const [pickupAt, setPickupAt] = useState(toDateTimeLocal(operation.pickupAt));
+  const [responsibleName, setResponsibleName] = useState(operation.responsibleName ?? "");
+  const [carrierOptions, setCarrierOptions] = useState<Array<{ id: string; name: string; vehicles: Array<{ id: string; name: string; plate: string | null }> }>>([]);
+  const [carrierId, setCarrierId] = useState(operation.carrierId ?? "");
+  const [vehicleId, setVehicleId] = useState(operation.vehicleId ?? "");
+  const [pickupCarrierId, setPickupCarrierId] = useState(operation.pickupCarrierId ?? "");
+  const [pickupVehicleId, setPickupVehicleId] = useState(operation.pickupVehicleId ?? "");
+
+  useEffect(() => {
+    void fetch("/api/carriers/options", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("No se pudieron cargar transportistas.")))
+      .then((data) => setCarrierOptions(data.carriers ?? []))
+      .catch(() => setCarrierOptions([]));
+  }, []);
+
   const [
     location,
     setLocation,
@@ -3547,6 +3624,23 @@ function EditOperationDialog({
                 endsAt:
                   endsAt ||
                   null,
+
+                deliveryAt:
+                  deliveryAt ||
+                  null,
+
+                pickupAt:
+                  pickupAt ||
+                  null,
+
+                responsibleName:
+                  responsibleName.trim() ||
+                  null,
+
+                carrierId: carrierId || null,
+                vehicleId: vehicleId || null,
+                pickupCarrierId: pickupCarrierId || null,
+                pickupVehicleId: pickupVehicleId || null,
 
                 location:
                   location ||
@@ -3753,6 +3847,62 @@ function EditOperationDialog({
                 inputClass
               }
             />
+          </Field>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Entrega planificada">
+            <input
+              type="datetime-local"
+              value={deliveryAt}
+              onChange={(event) => setDeliveryAt(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+
+          <Field label="Retiro planificado">
+            <input
+              type="datetime-local"
+              value={pickupAt}
+              onChange={(event) => setPickupAt(event.target.value)}
+              className={inputClass}
+            />
+          </Field>
+        </div>
+
+        <Field label="Responsable">
+          <input
+            value={responsibleName}
+            onChange={(event) => setResponsibleName(event.target.value)}
+            placeholder="Responsable operativo"
+            className={inputClass}
+          />
+        </Field>
+
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field label="Transportista entrega / operación">
+            <select value={carrierId} onChange={(event) => { setCarrierId(event.target.value); setVehicleId(""); }} className={inputClass}>
+              <option value="">Sin transportista</option>
+              {carrierOptions.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Vehículo entrega / operación">
+            <select value={vehicleId} onChange={(event) => setVehicleId(event.target.value)} className={inputClass}>
+              <option value="">Sin vehículo</option>
+              {(carrierOptions.find((carrier) => carrier.id === carrierId)?.vehicles ?? []).map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate ? ` · ${vehicle.plate}` : ""}</option>)}
+            </select>
+          </Field>
+          <Field label="Transportista retiro">
+            <select value={pickupCarrierId} onChange={(event) => { setPickupCarrierId(event.target.value); setPickupVehicleId(""); }} className={inputClass}>
+              <option value="">Usar general / sin transportista</option>
+              {carrierOptions.map((carrier) => <option key={carrier.id} value={carrier.id}>{carrier.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Vehículo retiro">
+            <select value={pickupVehicleId} onChange={(event) => setPickupVehicleId(event.target.value)} className={inputClass}>
+              <option value="">Usar general / sin vehículo</option>
+              {(carrierOptions.find((carrier) => carrier.id === pickupCarrierId)?.vehicles ?? []).map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicle.name}{vehicle.plate ? ` · ${vehicle.plate}` : ""}</option>)}
+            </select>
           </Field>
         </div>
 

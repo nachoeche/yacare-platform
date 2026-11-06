@@ -36,7 +36,7 @@ export default function LoginPage() {
 
     try {
       const result = await authClient.signIn.email({
-        email,
+        email: email.trim(),
         password,
         rememberMe,
       });
@@ -49,7 +49,13 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/dashboard");
+      const requestedNext = new URLSearchParams(window.location.search).get("next");
+      const safeNext =
+        requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+          ? requestedNext
+          : "/dashboard";
+
+      router.push(safeNext);
       router.refresh();
     } catch {
       setError("Ocurrió un error inesperado.");

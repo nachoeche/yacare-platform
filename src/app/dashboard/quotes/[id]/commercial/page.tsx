@@ -25,7 +25,7 @@ export default async function QuoteCommercialPage({
   const { id } = await params;
 
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("quotes.read");
 
   const quote =
     await getQuoteById(

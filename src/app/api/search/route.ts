@@ -4,7 +4,7 @@ import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { searchGlobal } from "@/modules/search/queries";
 
 export async function GET(request: Request) {
-  const { company } = await getActiveCompany();
+  const { company, tenant } = await getActiveCompany("dashboard.read");
 
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim() ?? "";
@@ -15,5 +15,19 @@ export async function GET(request: Request) {
 
   const results = await searchGlobal(company.id, query);
 
-  return NextResponse.json({ results });
+  const permissionByType: Record<string, string> = {
+    CLIENT: "clients.read",
+    CATALOG_ITEM: "catalog.read",
+    RESOURCE: "resources.read",
+    PACK: "packs.read",
+    QUOTE: "quotes.read",
+    OPERATION: "operations.read",
+  };
+
+  const filtered = results.filter((result) => {
+    const permission = permissionByType[result.type];
+    return !permission || tenant.permissions.includes(permission);
+  });
+
+  return NextResponse.json({ results: filtered });
 }

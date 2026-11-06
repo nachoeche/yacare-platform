@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import {
   createPackSnapshot,
 } from "./snapshot";
+import { resolveRate } from "@/modules/pricing/service";
+import { createQuoteVersion } from "./versioning";
+import { resolveExchangeRateSnapshot } from "@/modules/currencies/service";
 
 import type {
   AddPackToQuoteInput,
@@ -51,6 +54,13 @@ async function assertQuoteBelongsToCompany(
 
       select: {
         id: true,
+        status: true,
+        frozenAt: true,
+        currency: true,
+        pricingDate: true,
+        exchangeRateSnapshot: true,
+        exchangeRateDateSnapshot: true,
+        baseCurrencySnapshot: true,
       },
     });
 
@@ -63,6 +73,21 @@ async function assertQuoteBelongsToCompany(
   return quote;
 }
 
+async function assertQuoteEditable(companyId: string, quoteId: string) {
+  const quote = await assertQuoteBelongsToCompany(companyId, quoteId);
+  if (quote.frozenAt) {
+    throw new Error("El presupuesto está congelado. Duplicalo para crear una nueva propuesta editable.");
+  }
+  return quote;
+}
+
+async function assertPriceListBelongsToCompany(companyId: string, priceListId?: string | null) {
+  if (!priceListId) return null;
+  const list = await prisma.priceList.findFirst({ where: { id: priceListId, companyId, isActive: true }, select: { id: true, currency: true } });
+  if (!list) throw new Error("Lista de precios no encontrada o inactiva.");
+  return list;
+}
+
 export async function createQuote(
   input: CreateQuoteInput
 ) {
@@ -70,6 +95,7 @@ export async function createQuote(
     input.companyId,
     input.clientId
   );
+  const priceList = await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -79,6 +105,13 @@ export async function createQuote(
       "El título del presupuesto es obligatorio."
     );
   }
+
+  const currency = input.currency?.trim().toUpperCase() || "ARS";
+  if (priceList && priceList.currency.toUpperCase() !== currency) {
+    throw new Error(`La lista de precios seleccionada está configurada en ${priceList.currency}.`);
+  }
+  const snapshotDate = input.pricingDate ?? new Date();
+  const fx = await resolveExchangeRateSnapshot(input.companyId, currency, snapshotDate);
 
   return prisma.quote.create({
     data: {
@@ -98,9 +131,13 @@ export async function createQuote(
         input.validUntil ??
         null,
 
-      currency:
-        input.currency?.trim() ||
-        "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
+
+      priceListId: input.priceListId ?? null,
+      pricingDate: input.pricingDate ?? null,
 
       finalPrice:
         input.finalPrice ??
@@ -120,7 +157,7 @@ export async function createQuote(
 export async function updateQuote(
   input: UpdateQuoteInput
 ) {
-  await assertQuoteBelongsToCompany(
+  const currentQuote = await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -129,6 +166,7 @@ export async function updateQuote(
     input.companyId,
     input.clientId
   );
+  const priceList = await assertPriceListBelongsToCompany(input.companyId, input.priceListId);
 
   const title =
     input.title.trim();
@@ -138,6 +176,16 @@ export async function updateQuote(
       "El título del presupuesto es obligatorio."
     );
   }
+
+  const currency = currentQuote.currency;
+  if (priceList && priceList.currency.toUpperCase() !== currency) {
+    throw new Error(`La lista de precios seleccionada está configurada en ${priceList.currency}.`);
+  }
+  const pricingDate = input.pricingDate ?? null;
+  const dateChanged = (pricingDate?.getTime() ?? null) !== (currentQuote.pricingDate?.getTime() ?? null);
+  const fx = dateChanged
+    ? await resolveExchangeRateSnapshot(input.companyId, currency, pricingDate ?? new Date())
+    : { currency: currentQuote.currency, rate: currentQuote.exchangeRateSnapshot, rateDate: currentQuote.exchangeRateDateSnapshot, baseCurrency: currentQuote.baseCurrencySnapshot };
 
   return prisma.quote.update({
     where: {
@@ -158,9 +206,13 @@ export async function updateQuote(
         input.validUntil ??
         null,
 
-      currency:
-        input.currency?.trim() ||
-        "ARS",
+      currency: fx.currency,
+      exchangeRateSnapshot: fx.rate,
+      exchangeRateDateSnapshot: fx.rateDate,
+      baseCurrencySnapshot: fx.baseCurrency,
+
+      priceListId: input.priceListId ?? null,
+      pricingDate: input.pricingDate ?? null,
 
       finalPrice:
         input.finalPrice ??
@@ -182,19 +234,35 @@ export async function updateQuoteStatus(
   quoteId: string,
   status: QuoteStatusValue
 ) {
-  await assertQuoteBelongsToCompany(
-    companyId,
-    quoteId
-  );
+  const existing = await assertQuoteBelongsToCompany(companyId, quoteId);
+
+  if (existing.frozenAt) {
+    const allowedByStatus: Record<QuoteStatusValue, QuoteStatusValue[]> = {
+      DRAFT: ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "CANCELLED"],
+      SENT: ["SENT", "ACCEPTED", "REJECTED", "CANCELLED"],
+      ACCEPTED: ["ACCEPTED", "CANCELLED"],
+      REJECTED: ["REJECTED", "CANCELLED"],
+      CANCELLED: ["CANCELLED"],
+    };
+    if (!allowedByStatus[existing.status].includes(status)) {
+      throw new Error("El presupuesto está congelado y no puede volver a un estado editable o regresivo. Duplicalo para crear una nueva propuesta.");
+    }
+  }
+
+  if (status === "SENT" || status === "ACCEPTED") {
+    if (existing.status !== status) {
+      await createQuoteVersion(companyId, quoteId, status, status);
+    }
+
+    return prisma.quote.update({
+      where: { id: quoteId },
+      data: { status, frozenAt: existing.frozenAt ?? new Date() },
+    });
+  }
 
   return prisma.quote.update({
-    where: {
-      id: quoteId,
-    },
-
-    data: {
-      status,
-    },
+    where: { id: quoteId },
+    data: { status },
   });
 }
 
@@ -248,7 +316,7 @@ export async function deleteDraftQuote(
 export async function addCatalogItemToQuote(
   input: AddQuoteCatalogItemInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -283,6 +351,17 @@ export async function addCatalogItemToQuote(
     );
   }
 
+  const quotePricing = await prisma.quote.findUnique({
+    where: { id: input.quoteId },
+    select: { priceListId: true, pricingDate: true },
+  });
+  const resolvedRate = await resolveRate({
+    companyId: input.companyId,
+    priceListId: quotePricing?.priceListId,
+    pricingDate: quotePricing?.pricingDate,
+    target: { catalogItemId: input.catalogItemId },
+  });
+
   return prisma.quoteItem.create({
     data: {
       quoteId:
@@ -301,6 +380,11 @@ export async function addCatalogItemToQuote(
           ? "PRODUCT"
           : "SERVICE",
 
+      operationalTypeSnapshot:
+        item.type === "PRODUCT"
+          ? item.operationalType
+          : null,
+
       name:
         item.name,
 
@@ -317,7 +401,14 @@ export async function addCatalogItemToQuote(
         item.cost ?? 0,
 
       unitPrice:
-        item.price ?? 0,
+        resolvedRate?.price ?? Number(item.price ?? 0),
+
+      pricingModeSnapshot:
+        resolvedRate?.pricingMode ?? "PER_UNIT",
+
+      pricingMultiplierSnapshot: 1,
+      priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+      pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
       position:
         input.position ?? 0,
@@ -328,7 +419,7 @@ export async function addCatalogItemToQuote(
 export async function addResourceToQuote(
   input: AddQuoteResourceInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -363,6 +454,17 @@ export async function addResourceToQuote(
     );
   }
 
+  const quotePricing = await prisma.quote.findUnique({
+    where: { id: input.quoteId },
+    select: { priceListId: true, pricingDate: true },
+  });
+  const resolvedRate = await resolveRate({
+    companyId: input.companyId,
+    priceListId: quotePricing?.priceListId,
+    pricingDate: quotePricing?.pricingDate,
+    target: { resourceId: input.resourceId },
+  });
+
   return prisma.quoteItem.create({
     data: {
       quoteId:
@@ -394,7 +496,14 @@ export async function addResourceToQuote(
         resource.cost ?? 0,
 
       unitPrice:
-        resource.price ?? 0,
+        resolvedRate?.price ?? Number(resource.price ?? 0),
+
+      pricingModeSnapshot:
+        resolvedRate?.pricingMode ?? "PER_UNIT",
+
+      pricingMultiplierSnapshot: 1,
+      priceListNameSnapshot: resolvedRate?.priceListName ?? null,
+      pricePeriodNameSnapshot: resolvedRate?.pricePeriodName ?? null,
 
       position:
         input.position ?? 0,
@@ -405,7 +514,7 @@ export async function addResourceToQuote(
 export async function addPackToQuote(
   input: AddPackToQuoteInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -474,7 +583,7 @@ export async function addPackToQuote(
 export async function updateQuoteItem(
   input: UpdateQuoteItemInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -568,6 +677,12 @@ export async function updateQuoteItem(
       unitPrice:
         input.unitPrice,
 
+      pricingModeSnapshot:
+        input.pricingModeSnapshot ?? undefined,
+
+      pricingMultiplierSnapshot:
+        input.pricingMultiplierSnapshot ?? undefined,
+
       position:
         input.position,
     },
@@ -579,7 +694,7 @@ export async function deleteQuoteItem(
   quoteId: string,
   quoteItemId: string
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     companyId,
     quoteId
   );
@@ -613,7 +728,7 @@ export async function deleteQuoteItem(
 export async function updateQuoteGroup(
   input: UpdateQuoteGroupInput
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     input.companyId,
     input.quoteId
   );
@@ -681,7 +796,7 @@ export async function deleteQuoteGroup(
   quoteId: string,
   quoteGroupId: string
 ) {
-  await assertQuoteBelongsToCompany(
+  await assertQuoteEditable(
     companyId,
     quoteId
   );

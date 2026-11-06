@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   getPackById,
 } from "@/modules/packs/queries";
@@ -57,7 +60,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.read");
 
     const pack =
       await getPackById(
@@ -114,7 +117,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.update");
 
     const currentPack =
       await getPackById(
@@ -295,7 +298,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("packs.update");
 
     const pack =
       await getPackById(
@@ -369,9 +372,20 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company, session } = await getActiveCompany("packs.delete");
+
+    const before = await getPackById(company.id, id);
 
     await deletePack(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Pack",
+      entityId: id,
+      before: before ? { id: before.id, name: before.name } : undefined,
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

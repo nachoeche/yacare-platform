@@ -2,6 +2,9 @@ import {
   getActiveCompany,
 } from "@/modules/companies/get-active-company";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   deleteResource,
   toggleResourceStatus,
@@ -27,7 +30,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.read");
 
     const resource =
       await getResourceById(
@@ -77,7 +80,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.update");
 
     const body =
       await request.json();
@@ -338,7 +341,7 @@ export async function PATCH(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("resources.update");
 
     const body =
       await request.json();
@@ -410,9 +413,20 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company, session } = await getActiveCompany("resources.delete");
+
+    const before = await getResourceById(company.id, id);
 
     await deleteResource(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Resource",
+      entityId: id,
+      before: before ? { id: before.id, name: before.name } : undefined,
+    });
 
     return Response.json({ success: true });
   } catch (error) {

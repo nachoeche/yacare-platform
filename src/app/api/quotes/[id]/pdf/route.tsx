@@ -23,7 +23,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.read");
 
     const quote =
       await getQuoteById(

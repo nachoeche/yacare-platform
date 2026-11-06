@@ -92,7 +92,7 @@ export function ImportResourcesPage({ companyName }: Props) {
       setImportResult(result);
       if (result.errors.length > 0) return;
 
-      const response = await fetch("/api/resources/import/preview", {
+      const response = await fetch("/api/imports/resources/preview", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rows: result.rows }),
@@ -116,7 +116,7 @@ export function ImportResourcesPage({ companyName }: Props) {
     setError("");
 
     try {
-      const response = await fetch("/api/resources/import", {
+      const response = await fetch("/api/imports/resources/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rows: importResult.rows }),

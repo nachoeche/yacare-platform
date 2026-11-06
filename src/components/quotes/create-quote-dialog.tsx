@@ -27,6 +27,9 @@ export function CreateQuoteDialog({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [validUntil, setValidUntil] = useState("");
+  const [priceListId, setPriceListId] = useState(options.priceLists?.find((item) => item.isDefault)?.id ?? "");
+  const [pricingDate, setPricingDate] = useState(new Date().toISOString().slice(0, 10));
+  const [currency, setCurrency] = useState(options.currencies?.find((item) => item.isBase)?.code ?? "ARS");
   const [internalNotes, setInternalNotes] = useState("");
   const [commercialNotes, setCommercialNotes] = useState("");
 
@@ -48,6 +51,9 @@ export function CreateQuoteDialog({
     setTitle("");
     setDescription("");
     setValidUntil("");
+    setPriceListId(options.priceLists?.find((item) => item.isDefault)?.id ?? "");
+    setPricingDate(new Date().toISOString().slice(0, 10));
+    setCurrency(options.currencies?.find((item) => item.isBase)?.code ?? "ARS");
     setInternalNotes("");
     setCommercialNotes("");
     setError(null);
@@ -92,6 +98,9 @@ export function CreateQuoteDialog({
           title,
           description,
           validUntil: validUntil || null,
+          priceListId: priceListId || null,
+          pricingDate: pricingDate ? new Date(pricingDate + "T12:00:00").toISOString() : null,
+          currency,
           internalNotes,
           commercialNotes,
         }),
@@ -232,16 +241,26 @@ export function CreateQuoteDialog({
             </div>
 
             <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Lista de precios</label>
+              <select value={priceListId} onChange={(event)=>setPriceListId(event.target.value)} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100">
+                <option value="">Predeterminada / precio maestro</option>
+                {(options.priceLists ?? []).filter((item)=>item.currency===currency).map((item)=><option key={item.id} value={item.id}>{item.name}{item.isDefault ? " · Default" : ""}</option>)}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-slate-700">Fecha de tarifación</label>
+              <input type="date" value={pricingDate} onChange={(event)=>setPricingDate(event.target.value)} className="h-11 w-full rounded-xl border border-neutral-300 px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"/>
+            </div>
+
+            <div>
               <label className="mb-2 block text-sm font-medium text-slate-700">
                 Moneda
               </label>
 
-              <input
-                type="text"
-                value="ARS"
-                disabled
-                className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3 text-sm text-neutral-500"
-              />
+              <select value={currency} onChange={(event)=>{ const next=event.target.value; setCurrency(next); const matching=(options.priceLists ?? []).find((item)=>item.currency===next && item.isDefault); setPriceListId(matching?.id ?? ""); }} className="h-11 w-full rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100">
+                {(options.currencies ?? []).map((item)=><option key={item.id} value={item.code}>{item.code} · {item.name}</option>)}
+              </select>
             </div>
 
             <div>

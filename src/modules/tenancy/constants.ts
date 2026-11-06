@@ -1,0 +1,8 @@
+export const CURRENT_TENANT_SCHEMA_VERSION = "shared-v1";
+
+export const TENANT_SECRET_PREFIX = "env:";
+
+export const DEFAULT_TENANT_POOL_MAX = 10;
+export const DEFAULT_TENANT_POOL_IDLE_TIMEOUT_MS = 30_000;
+export const DEFAULT_TENANT_CACHE_TTL_MS = 5 * 60_000;
+export const DEFAULT_TENANT_CACHE_MAX = 50;

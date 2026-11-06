@@ -10,9 +10,21 @@ import {
   calculateOperationRequirements,
 } from "./calculations";
 
+import {
+  calculateOperationAvailability,
+} from "./availability";
+
+import {
+  hasOpenReturnableDispatch,
+  hasOutstandingReturnablePhysicalFlow,
+} from "@/modules/returnable-inventory/service";
+
 export type ProductReservationPlanItem = {
   catalogItemId: string;
   quantity: number;
+  operationalType: "CONSUMABLE" | "RETURNABLE";
+  startsAt: Date | null;
+  endsAt: Date | null;
 };
 
 export type ResourceReservationPlanItem = {
@@ -133,7 +145,6 @@ export async function buildOperationReservationPlan(
 
           select: {
             id: true,
-            trackStock: true,
           },
         })
       : [];
@@ -180,21 +191,48 @@ export async function buildOperationReservationPlan(
             }
 
             return (
-              catalogItemMap.get(
-                catalogItemId
-              )?.trackStock ===
-              true
+              catalogItemMap.has(catalogItemId) &&
+              (requirement.operationalTypeSnapshot === "CONSUMABLE" ||
+                requirement.operationalTypeSnapshot === "RETURNABLE")
             );
           }
         )
         .map(
-          (requirement) => ({
-            catalogItemId:
-              requirement.sourceCatalogItemId as string,
+          (requirement) => {
+            const operationalType =
+              requirement.operationalTypeSnapshot as
+                | "CONSUMABLE"
+                | "RETURNABLE";
 
-            quantity:
-              requirement.quantity,
-          })
+            if (
+              operationalType === "RETURNABLE" &&
+              (!operation.startsAt || !operation.endsAt)
+            ) {
+              throw new Error(
+                "La operación debe tener fecha y hora de inicio y fin para reservar productos retornables."
+              );
+            }
+
+            return {
+              catalogItemId:
+                requirement.sourceCatalogItemId as string,
+
+              quantity:
+                requirement.quantity,
+
+              operationalType,
+
+              startsAt:
+                operationalType === "RETURNABLE"
+                  ? operation.startsAt
+                  : null,
+
+              endsAt:
+                operationalType === "RETURNABLE"
+                  ? operation.endsAt
+                  : null,
+            };
+          }
         );
 
   /*
@@ -368,6 +406,9 @@ export async function applyOperationReservationPlan(
   tx: Prisma.TransactionClient,
   plan: OperationReservationPlan
 ): Promise<OperationReservationSyncResult> {
+  await lockReservationCapacity(tx, plan);
+  await assertReservationCapacity(tx, plan);
+
   const desiredProductIds =
     plan.products.map(
       (item) =>
@@ -436,9 +477,8 @@ export async function applyOperationReservationPlan(
   /*
    * Productos.
    *
-   * La cantidad reservada representa la necesidad
-   * completa de la operación, incluso si hoy existe
-   * un faltante físico.
+   * La capacidad ya fue validada dentro de la misma
+   * transacción y bajo locks PostgreSQL por ítem.
    */
   for (
     const item
@@ -484,6 +524,12 @@ export async function applyOperationReservationPlan(
             new Prisma.Decimal(
               item.quantity
             ),
+
+          startsAt:
+            item.startsAt,
+
+          endsAt:
+            item.endsAt,
         },
       });
 
@@ -505,6 +551,12 @@ export async function applyOperationReservationPlan(
           new Prisma.Decimal(
             item.quantity
           ),
+
+        startsAt:
+          item.startsAt,
+
+        endsAt:
+          item.endsAt,
 
         status:
           "RESERVED",
@@ -617,6 +669,90 @@ export async function applyOperationReservationPlan(
   };
 }
 
+async function lockReservationCapacity(
+  tx: Prisma.TransactionClient,
+  plan: OperationReservationPlan
+) {
+  const keys = [
+    ...plan.products.map(
+      (item) =>
+        `product:${plan.companyId}:${item.catalogItemId}`
+    ),
+    ...plan.resources.map(
+      (item) =>
+        `resource:${plan.companyId}:${item.resourceId}`
+    ),
+  ].sort();
+
+  for (const key of Array.from(new Set(keys))) {
+    await tx.$queryRaw`
+      SELECT pg_advisory_xact_lock(
+        hashtextextended(${key}, 0)
+      )
+    `;
+  }
+}
+
+async function assertReservationCapacity(
+  tx: Prisma.TransactionClient,
+  plan: OperationReservationPlan
+) {
+  const availability =
+    await calculateOperationAvailability(
+      plan.companyId,
+      plan.operationId,
+      tx
+    );
+
+  if (availability.requiresProductSchedule) {
+    throw new Error(
+      "La operación debe tener fecha y hora de inicio y fin para reservar productos retornables."
+    );
+  }
+
+  if (availability.requiresResourceSchedule) {
+    throw new Error(
+      "La operación debe tener fecha y hora de inicio y fin para reservar recursos."
+    );
+  }
+
+  if (availability.hasMissingSources) {
+    throw new Error(
+      "Hay elementos sin referencia válida al catálogo o al maestro de recursos."
+    );
+  }
+
+  const productShortages =
+    availability.products.filter(
+      (item) => item.state === "SHORTAGE"
+    );
+
+  const resourceShortages =
+    availability.resources.filter(
+      (item) => item.state === "SHORTAGE"
+    );
+
+  if (
+    productShortages.length > 0 ||
+    resourceShortages.length > 0
+  ) {
+    const details = [
+      ...productShortages.map(
+        (item) =>
+          `${item.name}: faltan ${item.missing ?? 0}`
+      ),
+      ...resourceShortages.map(
+        (item) =>
+          `${item.name}: faltan ${item.missing ?? 0}`
+      ),
+    ].join(", ");
+
+    throw new Error(
+      `No hay disponibilidad suficiente para confirmar la operación. ${details}`
+    );
+  }
+}
+
 /**
  * Sincroniza las reservas de una operación.
  *
@@ -634,23 +770,26 @@ export async function syncOperationReservations(
   companyId: string,
   operationId: string
 ): Promise<OperationReservationSyncResult> {
-  const plan =
-    await buildOperationReservationPlan(
-      companyId,
-      operationId
-    );
-
   return prisma.$transaction(
-    async (tx) =>
-      applyOperationReservationPlan(
+    async (tx) => {
+      const plan =
+        await buildOperationReservationPlan(
+          companyId,
+          operationId,
+          tx
+        );
+
+      return applyOperationReservationPlan(
         tx,
         plan
-      )
+      );
+    }
   );
 }
 
 export type OperationReservationLifecycleResult = {
   consumedProducts: number;
+  releasedReturnableProducts: number;
   releasedResources: number;
   pendingReleaseResources: number;
   cancelledProducts: number;
@@ -660,8 +799,11 @@ export type OperationReservationLifecycleResult = {
 /**
  * Cierra las reservas de una operación completada.
  *
- * Productos:
+ * Productos consumibles:
  * RESERVED -> CONSUMED + StockMovement OUT.
+ *
+ * Productos retornables:
+ * RESERVED -> RELEASED sin descontar stock físico.
  *
  * Recursos:
  * AUTO   -> RELEASED.
@@ -694,45 +836,159 @@ export async function completeOperationReservations(
       },
     });
 
-  for (
-    const reservation
-    of productReservations
-  ) {
-    await tx.stockMovement.create({
-      data: {
-        companyId,
-
-        catalogItemId:
-          reservation.catalogItemId,
-
-        type:
-          "OUT",
-
-        quantity:
-          reservation.quantity.negated(),
-
-        note:
-          `Consumo automático - Operación: ${operationName}`,
+  const operationProductItems =
+    await tx.operationItem.findMany({
+      where: {
+        operationId,
+        type: "PRODUCT",
+        sourceCatalogItemId: {
+          in: productReservations.map((reservation) => reservation.catalogItemId),
+        },
+      },
+      select: {
+        sourceCatalogItemId: true,
+        operationalTypeSnapshot: true,
       },
     });
+
+  const behaviorByCatalogItem = new Map<string, "CONSUMABLE" | "RETURNABLE">();
+
+  for (const item of operationProductItems) {
+    if (!item.sourceCatalogItemId) continue;
+
+    if (
+      item.operationalTypeSnapshot !== "CONSUMABLE" &&
+      item.operationalTypeSnapshot !== "RETURNABLE"
+    ) {
+      continue;
+    }
+
+    const existing = behaviorByCatalogItem.get(item.sourceCatalogItemId);
+
+    if (existing && existing !== item.operationalTypeSnapshot) {
+      throw new Error(
+        "La operación contiene el mismo producto con comportamientos operativos incompatibles."
+      );
+    }
+
+    behaviorByCatalogItem.set(
+      item.sourceCatalogItemId,
+      item.operationalTypeSnapshot
+    );
+  }
+
+  let consumedProducts = 0;
+  let releasedReturnableProducts = 0;
+
+  for (const reservation of productReservations) {
+    const operationalType = behaviorByCatalogItem.get(reservation.catalogItemId);
+
+    if (!operationalType) {
+      throw new Error(
+        "No se pudo determinar el comportamiento operativo de un producto reservado."
+      );
+    }
+
+    if (operationalType === "RETURNABLE") {
+      const outstandingPhysicalFlow =
+        await hasOpenReturnableDispatch(
+          tx,
+          companyId,
+          operationId,
+          reservation.catalogItemId
+        );
+
+      const delivered = await tx.deliveryNoteItem.aggregate({
+        where: {
+          catalogItemId: reservation.catalogItemId,
+          operationalTypeSnapshot: "RETURNABLE",
+          deliveryNote: {
+            companyId,
+            operationId,
+            status: "DELIVERED",
+          },
+        },
+        _sum: {
+          ownedDeliveredQuantity: true,
+          externalDeliveredQuantity: true,
+        },
+      });
+
+      const resolved = await tx.returnRecordItem.aggregate({
+        where: {
+          catalogItemId: reservation.catalogItemId,
+          returnRecord: { companyId, operationId },
+        },
+        _sum: {
+          returnedOkQuantity: true,
+          damagedQuantity: true,
+          lostQuantity: true,
+        },
+      });
+
+      const deliveredQuantity =
+        Number(delivered._sum.ownedDeliveredQuantity ?? 0) +
+        Number(delivered._sum.externalDeliveredQuantity ?? 0);
+      const resolvedQuantity =
+        Number(resolved._sum.returnedOkQuantity ?? 0) +
+        Number(resolved._sum.damagedQuantity ?? 0) +
+        Number(resolved._sum.lostQuantity ?? 0);
+      const outstandingReturns =
+        deliveredQuantity - resolvedQuantity > 0.000001;
+
+      if (!outstandingPhysicalFlow && !outstandingReturns) {
+        await tx.productReservation.update({
+          where: { id: reservation.id },
+          data: {
+            status: "RELEASED",
+            releasedAt: completedAt,
+            consumedAt: null,
+          },
+        });
+
+        releasedReturnableProducts += 1;
+      }
+
+      continue;
+    }
+
+    const delivered = await tx.deliveryNoteItem.aggregate({
+      where: {
+        catalogItemId: reservation.catalogItemId,
+        deliveryNote: {
+          companyId,
+          operationId,
+          status: "DELIVERED",
+        },
+      },
+      _sum: { deliveredQuantity: true },
+    });
+
+    const deliveredQuantity = Number(delivered._sum.deliveredQuantity ?? 0);
+    const remainingQuantity = Math.max(0, Number(reservation.quantity) - deliveredQuantity);
+
+    if (remainingQuantity > 0.000001) {
+      await tx.stockMovement.create({
+        data: {
+          companyId,
+          catalogItemId: reservation.catalogItemId,
+          type: "OUT",
+          quantity: new Prisma.Decimal(remainingQuantity).negated(),
+          note: `Consumo automático - Operación: ${operationName}`,
+        },
+      });
+    }
 
     await tx.productReservation.update({
-      where: {
-        id:
-          reservation.id,
-      },
-
+      where: { id: reservation.id },
       data: {
-        status:
-          "CONSUMED",
-
-        consumedAt:
-          completedAt,
-
-        releasedAt:
-          null,
+        status: "CONSUMED",
+        consumedAt: completedAt,
+        releasedAt: null,
       },
     });
+
+    consumedProducts += 1;
   }
 
   const autoResources =
@@ -776,8 +1032,9 @@ export async function completeOperationReservations(
     });
 
   return {
-    consumedProducts:
-      productReservations.length,
+    consumedProducts,
+
+    releasedReturnableProducts,
 
     releasedResources:
       autoResources.count,
@@ -802,6 +1059,18 @@ export async function cancelOperationReservations(
   operationId: string,
   cancelledAt: Date = new Date()
 ): Promise<OperationReservationLifecycleResult> {
+  const hasPhysicalReturnables =
+    await hasOutstandingReturnablePhysicalFlow(
+      tx,
+      companyId,
+      operationId
+    );
+
+  if (hasPhysicalReturnables) {
+    throw new Error(
+      "No se puede cancelar la operación mientras existan retornables preparados, entregados o devueltos pendientes de reingreso."
+    );
+  }
   const products =
     await tx.productReservation.updateMany({
       where: {
@@ -844,6 +1113,7 @@ export async function cancelOperationReservations(
 
   return {
     consumedProducts: 0,
+    releasedReturnableProducts: 0,
     releasedResources: 0,
     pendingReleaseResources: 0,
 

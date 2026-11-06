@@ -8,7 +8,7 @@ import {
 import { QuotesPageClient } from "@/components/quotes/quotes-page-client";
 
 export default async function QuotesPage() {
-  const { company } = await getActiveCompany();
+  const { company } = await getActiveCompany("quotes.read");
 
   const [quotes, options] = await Promise.all([
     getQuotes(company.id),
@@ -60,6 +60,8 @@ export default async function QuotesPage() {
       taxId: client.taxId,
       email: client.email,
     })),
+    priceLists: options.priceLists,
+    currencies: options.currencies,
   };
 
   return (

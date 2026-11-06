@@ -37,7 +37,7 @@ const operationStatusLabels: Record<string, string> = {
 };
 
 export default async function DashboardPage() {
-  const { session, company } = await getActiveCompany();
+  const { session, company } = await getActiveCompany("dashboard.read");
   const summary = await getDashboardSummary(company.id);
 
   const firstName =

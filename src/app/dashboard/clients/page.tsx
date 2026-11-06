@@ -1,5 +1,5 @@
 import {
-  getActiveCompany,
+  getActiveTenant,
 } from "@/modules/companies/get-active-company";
 import {
   getClients,
@@ -10,11 +10,11 @@ import {
 } from "@/components/clients/clients-page-client";
 
 export default async function ClientsPage() {
-  const { company } =
-    await getActiveCompany();
+  const { company, db } =
+    await getActiveTenant("clients.read");
 
   const clients =
-    await getClients(company.id);
+    await getClients(company.id, db);
 
   const serializedClients =
     clients.map((client) => ({
@@ -33,10 +33,16 @@ export default async function ClientsPage() {
       updatedAt:
         client.updatedAt.toISOString(),
       canDelete:
-        client._count.quotes === 0 && client._count.operations === 0,
+        client._count.quotes === 0 &&
+        client._count.operations === 0 &&
+        client._count.payments === 0 &&
+        client._count.guarantees === 0,
       deleteBlockedReason:
-        client._count.quotes > 0 || client._count.operations > 0
-          ? "Este cliente ya tiene historial en presupuestos u operaciones."
+        client._count.quotes > 0 ||
+        client._count.operations > 0 ||
+        client._count.payments > 0 ||
+        client._count.guarantees > 0
+          ? "Este cliente ya tiene historial comercial, operativo o financiero."
           : null,
     }));
 

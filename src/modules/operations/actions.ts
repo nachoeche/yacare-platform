@@ -1,3 +1,5 @@
+import { validateCarrierVehicle } from "@/modules/carriers/service";
+
 import {
   OperationOrigin,
   OperationStatus,
@@ -31,6 +33,18 @@ import type {
   UpdateOperationItemInput,
 } from "./types";
 
+
+async function resolveResponsibleEmployee(companyId: string, employeeId?: string | null) {
+  if (!employeeId) return null;
+  const employee = await prisma.employee.findFirst({
+    where: { id: employeeId, companyId },
+    select: { id: true, name: true, status: true },
+  });
+  if (!employee) throw new Error("El empleado responsable no pertenece a la empresa activa.");
+  if (employee.status !== "ACTIVE") throw new Error("El empleado responsable debe estar activo.");
+  return employee;
+}
+
 export async function createManualOperation(
   companyId: string,
   input: CreateManualOperationInput
@@ -42,12 +56,16 @@ export async function createManualOperation(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
   if (input.clientId) {
     await assertClientBelongsToCompany(
       companyId,
       input.clientId
     );
   }
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
   return prisma.operation.create({
     data: {
       companyId,
@@ -74,6 +92,22 @@ export async function createManualOperation(
         parseOptionalDate(
           input.endsAt
         ),
+      deliveryAt:
+        parseOptionalDate(
+          input.deliveryAt
+        ),
+      pickupAt:
+        parseOptionalDate(
+          input.pickupAt
+        ),
+      responsibleEmployeeId: responsibleEmployee?.id ?? null,
+      responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+        input.responsibleName
+      ),
+      carrierId: deliveryAssignment.carrier?.id ?? null,
+      vehicleId: deliveryAssignment.vehicle?.id ?? null,
+      pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+      pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
       location:
         normalizeOptionalText(
           input.location
@@ -94,6 +128,7 @@ export async function createOperationFromQuote(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
   const quote =
     await prisma.quote.findFirst({
       where: {
@@ -121,6 +156,9 @@ export async function createOperationFromQuote(
   const operationName =
     input.name?.trim() ||
     quote.title;
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
   return prisma.$transaction(
     async (tx) => {
       const operation =
@@ -149,6 +187,22 @@ export async function createOperationFromQuote(
               parseOptionalDate(
                 input.endsAt
               ),
+            deliveryAt:
+              parseOptionalDate(
+                input.deliveryAt
+              ),
+            pickupAt:
+              parseOptionalDate(
+                input.pickupAt
+              ),
+            responsibleEmployeeId: responsibleEmployee?.id ?? null,
+            responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+              input.responsibleName
+            ),
+            carrierId: deliveryAssignment.carrier?.id ?? null,
+            vehicleId: deliveryAssignment.vehicle?.id ?? null,
+            pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+            pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
             location:
               normalizeOptionalText(
                 input.location
@@ -184,6 +238,7 @@ export async function updateOperation(
     input.startsAt,
     input.endsAt
   );
+  validateAgendaDates(input);
 
   const editContext =
     await getOperationEditContext(
@@ -197,6 +252,9 @@ export async function updateOperation(
       input.clientId
     );
   }
+  const responsibleEmployee = await resolveResponsibleEmployee(companyId, input.responsibleEmployeeId);
+  const deliveryAssignment = await validateCarrierVehicle(companyId, input.carrierId, input.vehicleId);
+  const pickupAssignment = await validateCarrierVehicle(companyId, input.pickupCarrierId, input.pickupVehicleId);
 
   return prisma.$transaction(
     async (tx) => {
@@ -225,6 +283,22 @@ export async function updateOperation(
               parseOptionalDate(
                 input.endsAt
               ),
+            deliveryAt:
+              parseOptionalDate(
+                input.deliveryAt
+              ),
+            pickupAt:
+              parseOptionalDate(
+                input.pickupAt
+              ),
+            responsibleEmployeeId: responsibleEmployee?.id ?? null,
+            responsibleName: responsibleEmployee?.name ?? normalizeOptionalText(
+              input.responsibleName
+            ),
+            carrierId: deliveryAssignment.carrier?.id ?? null,
+            vehicleId: deliveryAssignment.vehicle?.id ?? null,
+            pickupCarrierId: pickupAssignment.carrier?.id ?? null,
+            pickupVehicleId: pickupAssignment.vehicle?.id ?? null,
             location:
               normalizeOptionalText(
                 input.location
@@ -340,6 +414,19 @@ export async function updateOperationStatus(
       new Date();
     return prisma.$transaction(
       async (tx) => {
+        const activeDeliveryNotes = await tx.deliveryNote.count({
+          where: {
+            companyId,
+            operationId,
+            status: { in: ["ISSUED", "DELIVERED"] },
+          },
+        });
+        if (activeDeliveryNotes > 0) {
+          throw new Error(
+            "La Operación tiene remitos activos o entregas confirmadas. Anule los remitos pendientes o registre el flujo físico correspondiente antes de cancelar."
+          );
+        }
+
         await cancelOperationReservations(
           tx,
           companyId,
@@ -362,9 +449,11 @@ export async function updateOperationStatus(
   /*
    * COMPLETED
    *
-   * Productos:
-   * RESERVED -> CONSUMED
-   * + StockMovement OUT.
+   * Productos consumibles:
+   * RESERVED -> CONSUMED + StockMovement OUT.
+   *
+   * Productos retornables:
+   * RESERVED -> RELEASED sin consumo físico.
    *
    * Recursos:
    * AUTO   -> RELEASED
@@ -381,6 +470,19 @@ export async function updateOperationStatus(
       new Date();
     return prisma.$transaction(
       async (tx) => {
+        const pendingDeliveryNotes = await tx.deliveryNote.count({
+          where: {
+            companyId,
+            operationId,
+            status: "ISSUED",
+          },
+        });
+        if (pendingDeliveryNotes > 0) {
+          throw new Error(
+            "La Operación tiene remitos emitidos pendientes de entrega o anulación."
+          );
+        }
+
         await completeOperationReservations(
           tx,
           companyId,
@@ -500,15 +602,17 @@ export async function confirmOperation(
       "Sólo se pueden confirmar operaciones en estado borrador."
     );
   }
-  const reservationPlan =
-    await buildOperationReservationPlan(
-      companyId,
-      operationId
-    );
   const confirmedAt =
     new Date();
   return prisma.$transaction(
     async (tx) => {
+      const reservationPlan =
+        await buildOperationReservationPlan(
+          companyId,
+          operationId,
+          tx
+        );
+
       const reservations =
         await applyOperationReservationPlan(
           tx,
@@ -584,6 +688,10 @@ export async function addCatalogItemToOperation(
               catalogItem.id,
             type:
               catalogItem.type,
+            operationalTypeSnapshot:
+              catalogItem.type === "PRODUCT"
+                ? catalogItem.operationalType
+                : null,
             name:
               catalogItem.name,
             description:
@@ -1170,6 +1278,28 @@ function validatePositiveQuantity(
     throw new Error(
       "La cantidad debe ser mayor a cero."
     );
+  }
+}
+
+function validateAgendaDates(input: {
+  startsAt?: string | null;
+  endsAt?: string | null;
+  deliveryAt?: string | null;
+  pickupAt?: string | null;
+}) {
+  const startsAt = parseOptionalDate(input.startsAt);
+  const endsAt = parseOptionalDate(input.endsAt);
+  const deliveryAt = parseOptionalDate(input.deliveryAt);
+  const pickupAt = parseOptionalDate(input.pickupAt);
+
+  if (deliveryAt && pickupAt && pickupAt < deliveryAt) {
+    throw new Error("La fecha de retiro no puede ser anterior a la entrega planificada.");
+  }
+  if (startsAt && pickupAt && pickupAt < startsAt) {
+    throw new Error("La fecha de retiro no puede ser anterior al inicio de la Operación.");
+  }
+  if (endsAt && deliveryAt && deliveryAt > endsAt) {
+    throw new Error("La entrega planificada no puede ser posterior al fin de la Operación.");
   }
 }
 

@@ -3,7 +3,7 @@ import { getActiveCompany } from "@/modules/companies/get-active-company";
 
 export async function POST(request: Request) {
   try {
-    const { company } = await getActiveCompany();
+    const { company } = await getActiveCompany("catalog.create");
 
     const body = await request.json();
 
@@ -17,6 +17,21 @@ export async function POST(request: Request) {
     if (!["PRODUCT", "SERVICE"].includes(body.type)) {
       return Response.json(
         { error: "El tipo es inválido." },
+        { status: 400 }
+      );
+    }
+
+    const operationalType =
+      body.type === "PRODUCT"
+        ? body.operationalType
+        : undefined;
+
+    if (
+      body.type === "PRODUCT" &&
+      !["CONSUMABLE", "RETURNABLE", "NON_STOCK"].includes(operationalType)
+    ) {
+      return Response.json(
+        { error: "El comportamiento operativo es inválido." },
         { status: 400 }
       );
     }
@@ -47,6 +62,7 @@ export async function POST(request: Request) {
       companyId: company.id,
       categoryId: body.categoryId,
       type: body.type,
+      operationalType,
       name: body.name.trim(),
       description: body.description?.trim(),
       sku: body.sku?.trim(),

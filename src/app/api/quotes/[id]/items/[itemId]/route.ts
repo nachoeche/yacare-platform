@@ -40,6 +40,8 @@ type UpdateQuoteItemBody = {
   unitPrice?:
     | number
     | string;
+  pricingModeSnapshot?: "PER_UNIT" | "PER_DAY" | "PER_PERSON" | "PER_SERVICE" | "FIXED" | null;
+  pricingMultiplierSnapshot?: number | string;
 
   position?:
     | number
@@ -58,7 +60,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     const body: UpdateQuoteItemBody =
       await request.json();
@@ -166,6 +168,16 @@ export async function PUT(
       );
     }
 
+    const allowedPricingModes = new Set(["PER_UNIT", "PER_DAY", "PER_PERSON", "PER_SERVICE", "FIXED"]);
+    const pricingModeSnapshot = body.pricingModeSnapshot == null ? null : String(body.pricingModeSnapshot);
+    if (pricingModeSnapshot && !allowedPricingModes.has(pricingModeSnapshot)) {
+      return Response.json({ error: "Modalidad de precio inválida." }, { status: 400 });
+    }
+    const pricingMultiplierSnapshot = body.pricingMultiplierSnapshot === undefined ? 1 : Number(body.pricingMultiplierSnapshot);
+    if (!Number.isFinite(pricingMultiplierSnapshot) || pricingMultiplierSnapshot <= 0) {
+      return Response.json({ error: "El multiplicador de tarifa debe ser mayor a cero." }, { status: 400 });
+    }
+
     const item =
       await updateQuoteItem({
         companyId:
@@ -189,6 +201,8 @@ export async function PUT(
         unitCost,
 
         unitPrice,
+        pricingModeSnapshot: pricingModeSnapshot as any,
+        pricingMultiplierSnapshot,
 
         position,
       });
@@ -235,7 +249,7 @@ export async function DELETE(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("quotes.update");
 
     await deleteQuoteItem(
       company.id,

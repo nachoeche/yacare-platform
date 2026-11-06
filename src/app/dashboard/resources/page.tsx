@@ -12,7 +12,7 @@ import {
 
 export default async function ResourcesPage() {
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("resources.read");
 
   const resources =
     await getResources(company.id);

@@ -28,7 +28,7 @@ const OPERATION_TYPES: OperationTypeValue[] = [
 export async function GET() {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.read");
 
     const operations =
       await getOperations(company.id);
@@ -59,7 +59,7 @@ export async function POST(
 ) {
   try {
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.create");
 
     const body =
       await request.json();
@@ -138,6 +138,31 @@ export async function POST(
               body.endsAt
             ),
 
+          deliveryAt:
+            normalizeOptionalString(
+              body.deliveryAt
+            ),
+
+          pickupAt:
+            normalizeOptionalString(
+              body.pickupAt
+            ),
+
+          responsibleName:
+            normalizeOptionalString(
+              body.responsibleName
+            ),
+
+          responsibleEmployeeId:
+            normalizeOptionalString(
+              body.responsibleEmployeeId
+            ),
+
+          carrierId: normalizeOptionalString(body.carrierId),
+          vehicleId: normalizeOptionalString(body.vehicleId),
+          pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+          pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
+
           location:
             normalizeOptionalString(
               body.location
@@ -206,6 +231,15 @@ export async function POST(
           normalizeOptionalString(
             body.endsAt
           ),
+
+        deliveryAt: normalizeOptionalString(body.deliveryAt),
+        pickupAt: normalizeOptionalString(body.pickupAt),
+        responsibleName: normalizeOptionalString(body.responsibleName),
+        responsibleEmployeeId: normalizeOptionalString(body.responsibleEmployeeId),
+        carrierId: normalizeOptionalString(body.carrierId),
+        vehicleId: normalizeOptionalString(body.vehicleId),
+        pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+        pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
 
         location:
           normalizeOptionalString(

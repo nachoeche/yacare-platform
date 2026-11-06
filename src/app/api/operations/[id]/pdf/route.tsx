@@ -35,7 +35,7 @@ export async function GET(
     await context.params;
 
   const { company } =
-    await getActiveCompany();
+    await getActiveCompany("operations.read");
 
   const operation =
     await getOperationById(

@@ -6,6 +6,9 @@ import {
   getActiveCompany,
 } from "@/modules/companies/get-active-company";
 
+import { AUDIT_ACTIONS } from "@/modules/audit/events";
+import { recordAuditLogSafe } from "@/modules/audit/service";
+
 import {
   deleteDraftOperation,
   confirmOperation,
@@ -72,7 +75,7 @@ export async function GET(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.read");
 
     const operation =
       await getOperationById(
@@ -149,7 +152,7 @@ export async function PUT(
       await context.params;
 
     const { company } =
-      await getActiveCompany();
+      await getActiveCompany("operations.update");
 
     const body =
       await request.json();
@@ -215,6 +218,31 @@ export async function PUT(
               body.endsAt
             ),
 
+          deliveryAt:
+            normalizeOptionalString(
+              body.deliveryAt
+            ),
+
+          pickupAt:
+            normalizeOptionalString(
+              body.pickupAt
+            ),
+
+          responsibleName:
+            normalizeOptionalString(
+              body.responsibleName
+            ),
+
+          responsibleEmployeeId:
+            normalizeOptionalString(
+              body.responsibleEmployeeId
+            ),
+
+          carrierId: normalizeOptionalString(body.carrierId),
+          vehicleId: normalizeOptionalString(body.vehicleId),
+          pickupCarrierId: normalizeOptionalString(body.pickupCarrierId),
+          pickupVehicleId: normalizeOptionalString(body.pickupVehicleId),
+
           location:
             normalizeOptionalString(
               body.location
@@ -264,11 +292,12 @@ export async function PATCH(
     const { id } =
       await context.params;
 
-    const { company } =
-      await getActiveCompany();
-
     const body =
       await request.json();
+
+    const permission = body.action === "CONFIRM" ? "operations.confirm" : "operations.update";
+    const { company, session } =
+      await getActiveCompany(permission);
 
     if (
       body.action ===
@@ -279,6 +308,19 @@ export async function PATCH(
           company.id,
           id
         );
+
+      await recordAuditLogSafe({
+        companyId: company.id,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.OPERATION_CONFIRM,
+        entityType: "Operation",
+        entityId: id,
+        before: { status: "DRAFT", confirmedAt: null },
+        after: {
+          status: result.operation.status,
+          confirmedAt: result.operation.confirmedAt,
+        },
+      });
 
       return NextResponse.json(
         result
@@ -333,12 +375,29 @@ export async function PATCH(
       );
     }
 
+    const beforeOperation = await getOperationById(company.id, id);
+
     const operation =
       await updateOperationStatus(
         company.id,
         id,
         body.status
       );
+
+    if (
+      body.status === "COMPLETED" &&
+      beforeOperation?.status !== "COMPLETED"
+    ) {
+      await recordAuditLogSafe({
+        companyId: company.id,
+        userId: session.user.id,
+        action: AUDIT_ACTIONS.OPERATION_COMPLETE,
+        entityType: "Operation",
+        entityId: id,
+        before: { status: beforeOperation?.status ?? null },
+        after: { status: operation.status },
+      });
+    }
 
     return NextResponse.json(
       operation
@@ -420,9 +479,22 @@ export async function DELETE(
 ) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany();
+    const { company, session } = await getActiveCompany("operations.delete");
+
+    const before = await getOperationById(company.id, id);
 
     await deleteDraftOperation(company.id, id);
+
+    await recordAuditLogSafe({
+      companyId: company.id,
+      userId: session.user.id,
+      action: AUDIT_ACTIONS.DELETE,
+      entityType: "Operation",
+      entityId: id,
+      before: before
+        ? { id: before.id, name: before.name, status: before.status }
+        : undefined,
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {
