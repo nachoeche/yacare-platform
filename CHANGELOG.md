@@ -8,7 +8,73 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
-Sin cambios pendientes posteriores a `v0.2.0`.
+### Provisioning controlado de empresas
+
+- Se eliminó la creación pública e irrestricta de `Company`.
+- El alta de empresas pasa a realizarse exclusivamente mediante provisioning controlado desde el Control Plane.
+- `/register` deja de crear empresas y queda reservado al flujo de usuarios invitados.
+- Se bloqueó el onboarding público anterior como mecanismo de creación de tenant.
+- El backend rechaza intentos directos de crear empresas fuera del proceso autorizado.
+- El cliente no puede utilizar un `companyId` elegido libremente como autoridad.
+- Se agregó un servicio central de provisioning para crear `Company`, `TenantConnection`, `Subscription`, RBAC base, `CompanyModule` y OWNER inicial.
+- El tenant inicia en estado `PROVISIONING`.
+- El tenant pasa a `ACTIVE` únicamente al finalizar correctamente el proceso.
+- La creación de estructuras de empresa se ejecuta de forma transaccional para evitar tenants parcialmente configurados.
+- Se agregó un registro persistente de intentos de provisioning.
+- Se incorporaron estados `RUNNING`, `SUCCEEDED` y `FAILED`.
+- Los intentos conservan información de diagnóstico como empresa, OWNER, plan, módulos, timestamps y error.
+- Se agregó idempotencia mediante `requestKey` único.
+- Repetir una solicitud con el mismo `requestKey` no crea una segunda empresa.
+- Cuando el OWNER ya existe, se crea su membership y rol `OWNER`.
+- Cuando el OWNER no existe, se genera una `CompanyInvitation` con rol `OWNER`.
+- El Platform Admin no crea ni administra contraseñas de usuarios finales.
+- El provisioning permite registrar módulos iniciales mediante `CompanyModule`.
+- El enforcement transversal de módulos queda reservado para la etapa de Company Modules / Entitlements.
+- Se agregó historial consultable de intentos de provisioning desde el plano de control.
+- Se agregó auditoría específica del proceso de provisioning.
+- Se agregó `npm run company-provisioning:check`.
+- Se validaron correctamente Prisma, TypeScript, `company-provisioning:check`, `platform-admin:check`, `tenant-db:check`, `rbac:check`, `audit:check` y `npm run build`.
+- Se validó manualmente el flujo de registro por invitación, alta de empresa, OWNER inicial, módulos contratados, idempotencia y aislamiento entre tenants.
+
+
+### Platform Admin / Control Plane
+
+- Se agregó una capa de administración global de Yacaré separada del RBAC de cada tenant.
+- Se incorporó el rol global `PLATFORM_ADMIN`.
+- `PLATFORM_ADMIN` pertenece al usuario global y no reemplaza ni hereda automáticamente `OWNER`.
+- Se mantiene la separación entre permisos de plataforma y permisos empresariales.
+- Se agregó el panel `/platform`.
+- El acceso a `/platform` se autoriza antes de resolver `TenantContext`.
+- Los usuarios sin privilegios globales no pueden acceder al Control Plane aunque sean `OWNER` de una empresa.
+- Se reutilizan `User`, `Company`, `TenantConnection`, `Subscription`, `CompanyModule` y `AuditLog`.
+- No se creó un segundo modelo de empresas ni un RBAC paralelo para tenants.
+- Se agregó listado global de empresas.
+- Se agregó visualización de estado de tenant.
+- Se agregó visualización de modo `SHARED_DATABASE` / `DEDICATED_DATABASE`.
+- Se agregó visualización de estado de migración y salud.
+- Se agregó creación de empresas desde el Control Plane.
+- La creación inicializa `Company`, `TenantConnection`, `Subscription`, RBAC base y OWNER inicial.
+- Cuando el email del OWNER ya existe, se crea su membership y rol `OWNER`.
+- Cuando el email del OWNER no existe, se crea una `CompanyInvitation` con rol `OWNER`.
+- El Platform Admin no crea ni administra contraseñas de clientes.
+- Se agregó suspensión de tenants.
+- Se agregó reactivación de tenants.
+- Se mantiene el comportamiento fail-safe de la capa database-per-tenant.
+- La reactivación queda condicionada a un estado de infraestructura/migración consistente.
+- Se agregó health check desde el Control Plane.
+- Se agregó administración de metadata `CompanyModule`.
+- La activación/desactivación transversal de módulos en UI y backend queda reservada para la etapa de entitlements por empresa.
+- Se agregaron eventos de auditoría `PLATFORM_COMPANY_CREATE`, `PLATFORM_TENANT_SUSPEND`, `PLATFORM_TENANT_REACTIVATE`, `PLATFORM_TENANT_HEALTH_CHECK`, `PLATFORM_MODULE_CHANGE` y `PLATFORM_ADMIN_BOOTSTRAP`.
+- Se agregó el comando `npm run platform-admin:bootstrap -- <email>` para promover explícitamente un usuario existente al rol global `PLATFORM_ADMIN`.
+- El bootstrap del primer Platform Admin queda auditado.
+- El script de bootstrap no crea usuarios inexistentes.
+- La impersonación queda explícitamente deshabilitada en esta etapa.
+- La arquitectura queda preparada para una futura impersonación temporal, visible, con motivo y auditoría.
+- Se agregó la migración correspondiente al Platform Admin.
+- Se agregó `npm run platform-admin:check`.
+- Se validaron correctamente Prisma, TypeScript, `platform-admin:check`, `tenant-db:check`, `rbac:check`, `audit:check` y `npm run build`.
+- Se validó manualmente el flujo completo de acceso global, alta de empresas, OWNER inicial, suspensión, reactivación, health check y módulos por empresa.
+
 
 ---
 

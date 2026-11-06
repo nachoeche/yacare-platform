@@ -106,6 +106,451 @@ La release fue además validada funcionalmente mediante recorridos reales de neg
 
 ---
 
+
+## Platform Admin / Control Plane
+
+Yacaré incorpora una capa de administración global separada del RBAC de cada empresa.
+
+La separación conceptual queda:
+
+```text
+Yacaré Platform
+├── PLATFORM_ADMIN
+│   └── /platform
+│
+└── Tenants
+    └── /dashboard
+        ├── OWNER
+        ├── ADMIN
+        ├── MEMBER
+        └── Custom roles
+```
+
+`PLATFORM_ADMIN` es un rol global del usuario y no reemplaza ni hereda automáticamente el rol `OWNER` de una empresa.
+
+La autorización de plataforma se resuelve antes de ingresar al `TenantContext`, evitando mezclar privilegios globales con permisos internos de cada tenant.
+
+### Acceso de plataforma
+
+La administración global se encuentra disponible en:
+
+```text
+/platform
+```
+
+El acceso queda limitado a usuarios cuyo rol global sea:
+
+```text
+PLATFORM_ADMIN
+```
+
+Un `OWNER` de empresa que no sea también Platform Admin no obtiene acceso al Control Plane.
+
+### Gestión de empresas y tenants
+
+Desde el Control Plane se puede:
+
+- listar empresas;
+- consultar estado del tenant;
+- consultar modo `SHARED_DATABASE` o `DEDICATED_DATABASE`;
+- consultar estado de migración;
+- consultar información de salud;
+- crear nuevas empresas;
+- asignar el primer `OWNER`;
+- generar invitación de `OWNER` cuando el usuario todavía no existe;
+- suspender tenants;
+- reactivar tenants;
+- ejecutar health checks;
+- consultar y administrar metadata de `Subscription`;
+- consultar y administrar registros de `CompanyModule`.
+
+La creación de una empresa reutiliza la infraestructura multiempresa existente:
+
+```text
+Company
+├── TenantConnection
+├── Subscription
+├── RBAC base
+└── OWNER inicial
+```
+
+No se crea un segundo modelo de compañías ni un sistema paralelo de permisos.
+
+### Primer OWNER
+
+Si el email indicado ya pertenece a un `User` existente:
+
+```text
+User existente
+↓
+CompanyUser
+↓
+OWNER
+```
+
+Si todavía no existe:
+
+```text
+Email nuevo
+↓
+CompanyInvitation
+↓
+role = OWNER
+```
+
+De esta manera, el Platform Admin no necesita crear ni conocer la contraseña del cliente.
+
+### Lifecycle de tenant
+
+El Control Plane permite operar estados del tenant reutilizando `TenantConnection`.
+
+Ejemplo:
+
+```text
+ACTIVE
+↓
+SUSPENDED
+↓
+ACTIVE
+```
+
+La suspensión mantiene el comportamiento fail-safe de la capa database-per-tenant.
+
+La reactivación no se permite cuando el estado de migración o infraestructura no es consistente.
+
+### Módulos por empresa
+
+El Control Plane permite consultar y modificar registros `CompanyModule`.
+
+En esta etapa, esto administra la metadata de capacidades contratadas y deja preparada la base para el enforcement transversal del roadmap posterior.
+
+La activación o desactivación efectiva de módulos en navegación, APIs y funcionalidades pertenece a la siguiente etapa de entitlements por empresa.
+
+### Auditoría de plataforma
+
+Las acciones globales relevantes quedan registradas mediante eventos específicos, incluyendo:
+
+```text
+PLATFORM_COMPANY_CREATE
+PLATFORM_TENANT_SUSPEND
+PLATFORM_TENANT_REACTIVATE
+PLATFORM_TENANT_HEALTH_CHECK
+PLATFORM_MODULE_CHANGE
+PLATFORM_ADMIN_BOOTSTRAP
+```
+
+Esto mantiene trazabilidad independiente de las acciones operativas de cada tenant.
+
+### Bootstrap del primer Platform Admin
+
+El primer administrador global se configura mediante un comando explícito sobre un usuario ya existente:
+
+```text
+npm run platform-admin:bootstrap -- usuario@dominio.com
+```
+
+El script no crea usuarios ni convierte automáticamente a ningún `OWNER` en administrador de plataforma.
+
+La promoción queda auditada.
+
+### Impersonación
+
+La arquitectura del Control Plane contempla soporte futuro para impersonación de tenants, pero permanece deshabilitada en esta etapa.
+
+No se habilita acceso silencioso permanente a datos de clientes.
+
+Una futura implementación deberá incorporar obligatoriamente:
+
+```text
+motivo
++
+expiración
++
+sesión temporal
++
+indicador visual
++
+auditoría
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run platform-admin:check
+npm run tenant-db:check
+npm run rbac:check
+npm run audit:check
+npm run build
+```
+
+También se validó funcionalmente:
+
+- bloqueo de `/platform` para usuarios no autorizados;
+- acceso correcto para `PLATFORM_ADMIN`;
+- separación entre `OWNER` y Platform Admin;
+- creación de empresa;
+- asignación de OWNER existente;
+- invitación de OWNER inexistente;
+- suspensión;
+- reactivación;
+- health check;
+- administración de `CompanyModule`;
+- persistencia de auditoría de plataforma.
+
+Con este módulo, Yacaré incorpora formalmente un Control Plane global para administrar el producto sin mezclar privilegios de plataforma con permisos empresariales.
+
+---
+
+
+## Provisioning controlado de empresas
+
+Yacaré elimina la creación pública e irrestricta de empresas.
+
+A partir de esta etapa, una nueva `Company` sólo puede nacer mediante un proceso controlado desde el Control Plane o mediante un onboarding comercial aprobado.
+
+La regla queda:
+
+```text
+/signup público
+→ no crea Company
+
+Platform Admin
+↓
+Provisioning controlado
+↓
+Company
+TenantConnection
+Subscription
+RBAC
+CompanyModules
+OWNER / invitación
+```
+
+### Registro de usuarios
+
+`/register` deja de funcionar como mecanismo de alta libre de empresas.
+
+El registro queda orientado a usuarios invitados:
+
+```text
+Platform Admin
+↓
+provisiona empresa
+↓
+CompanyInvitation
+↓
+/invite/[token]
+↓
+/register?invite=...
+↓
+creación de User
+↓
+aceptación de invitación
+```
+
+El cliente no puede elegir libremente un `companyId` como autoridad.
+
+### Provisioning transaccional
+
+La creación de una empresa se centraliza en un servicio de provisioning.
+
+La operación crea de forma coordinada:
+
+```text
+Company
++
+TenantConnection
++
+Subscription
++
+RBAC base
++
+CompanyModule[]
++
+OWNER / CompanyInvitation
+```
+
+El tenant comienza en estado:
+
+```text
+PROVISIONING
+```
+
+y sólo pasa a:
+
+```text
+ACTIVE
+```
+
+cuando el proceso concluye correctamente.
+
+Si una operación interna falla, la transacción revierte los registros creados para evitar empresas parcialmente configuradas.
+
+### Registro de intentos
+
+Cada intento de alta queda representado por un registro de provisioning.
+
+Se conservan datos como:
+
+```text
+requestKey
+actorUserId
+companyId
+companyName
+ownerEmail
+planKey
+requestedModules
+status
+errorMessage
+startedAt
+completedAt
+```
+
+Los estados de provisioning son:
+
+```text
+RUNNING
+SUCCEEDED
+FAILED
+```
+
+Esto permite diagnosticar fallas sin dejar datos parciales como fuente de verdad.
+
+### Idempotencia
+
+Cada solicitud utiliza una clave:
+
+```text
+requestKey
+```
+
+con unicidad en base de datos.
+
+Un retry con la misma clave no crea una segunda empresa.
+
+Conceptualmente:
+
+```text
+requestKey = X
+↓
+primer request
+→ Company creada
+
+requestKey = X
+↓
+retry
+→ replay del resultado
+→ no crea otra Company
+```
+
+### OWNER inicial
+
+El provisioning reutiliza el mismo modelo de identidad global.
+
+Si el usuario ya existe:
+
+```text
+User
+↓
+CompanyUser
+↓
+OWNER
+```
+
+Si no existe:
+
+```text
+CompanyInvitation
+↓
+role = OWNER
+```
+
+El Platform Admin no crea ni conoce la contraseña del cliente.
+
+### Módulos iniciales
+
+El provisioning puede recibir el conjunto de módulos contratados.
+
+Se crean registros:
+
+```text
+CompanyModule
+enabled = true
+```
+
+para la empresa recién creada.
+
+En esta etapa se registra el entitlement inicial, pero el enforcement completo sobre navegación, APIs y acciones queda reservado al módulo posterior de Company Modules / Entitlements.
+
+### Endpoint público anterior
+
+La creación libre mediante el onboarding público queda bloqueada.
+
+El endpoint histórico de alta de empresa responde con rechazo de provisioning requerido y ya no puede utilizarse como bypass del Control Plane.
+
+La protección se aplica en backend y no depende solamente de ocultar la interfaz.
+
+### Seguridad
+
+El provisioning no acepta un `companyId` elegido por el cliente como fuente de autoridad.
+
+La identidad de empresa se genera y controla del lado servidor.
+
+El flujo conserva la separación:
+
+```text
+Platform authorization
+↓
+Provisioning
+↓
+Tenant identity
+↓
+RBAC empresarial
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+
+npm run company-provisioning:check
+npm run platform-admin:check
+npm run tenant-db:check
+npm run rbac:check
+npm run audit:check
+
+npm run build
+```
+
+También se validó funcionalmente:
+
+- bloqueo de creación pública de empresas;
+- `/register` limitado al flujo de invitación;
+- alta desde Platform Admin;
+- creación de `TenantConnection`;
+- creación de `Subscription`;
+- creación del RBAC base;
+- creación de módulos iniciales;
+- asignación de OWNER existente;
+- invitación de OWNER inexistente;
+- estado `PROVISIONING → ACTIVE`;
+- idempotencia por `requestKey`;
+- persistencia de intentos `SUCCEEDED` / `FAILED`;
+- aislamiento de datos entre tenants.
+
+Con este módulo, una empresa queda lista para continuar su onboarding sin depender de un signup público arbitrario.
+
+---
+
 ## Funcionalidades actuales
 
 ### Autenticación y multiempresa

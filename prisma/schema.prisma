@@ -7,6 +7,11 @@ datasource db {
   provider = "postgresql"
 }
 
+enum PlatformRole {
+  USER
+  PLATFORM_ADMIN
+}
+
 enum CompanyRole {
   OWNER
   ADMIN
@@ -53,6 +58,12 @@ enum SubscriptionStatus {
   PAST_DUE
   SUSPENDED
   CANCELLED
+}
+
+enum CompanyProvisioningStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
 }
 
 
@@ -318,6 +329,7 @@ model User {
   email           String   @unique
   name            String
   activeCompanyId String?
+  platformRole    PlatformRole @default(USER)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -329,8 +341,10 @@ model User {
   sessions           Session[]
   accounts           Account[]
   uploadedDocuments  Document[]           @relation("DocumentUploadedBy")
+  companyProvisionings CompanyProvisioning[] @relation("ProvisioningActor")
 
   @@index([activeCompanyId])
+  @@index([platformRole])
   @@map("user")
 }
 
@@ -385,6 +399,7 @@ model Company {
   currencies               Currency[]
   exchangeRates            ExchangeRate[]
   documents                Document[]
+  provisioning             CompanyProvisioning?
 
 }
 
@@ -568,6 +583,29 @@ model CompanyModule {
 
   @@unique([companyId, key])
   @@index([companyId, enabled])
+}
+
+model CompanyProvisioning {
+  id             String                    @id @default(cuid())
+  requestKey     String                    @unique
+  status         CompanyProvisioningStatus @default(RUNNING)
+  actorUserId    String
+  companyId      String?                   @unique
+  companyName    String
+  ownerEmail     String
+  planKey        String                    @default("starter")
+  requestedModules Json?
+  errorMessage   String?
+  startedAt      DateTime                  @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  actor   User     @relation("ProvisioningActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model AuditLog {
