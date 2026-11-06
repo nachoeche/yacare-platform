@@ -21,10 +21,7 @@ import {
   X,
 } from "lucide-react";
 
-import {
-  dashboardNavigation,
-  isDashboardNavigationActive,
-} from "@/components/dashboard/navigation";
+import { NavigationGroups } from "@/components/dashboard/navigation-groups";
 import { authClient } from "@/lib/auth-client";
 
 type TopbarProps = {
@@ -587,30 +584,11 @@ function MobileNavigation({
         </div>
 
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          {dashboardNavigation.filter((item) => permissions.includes(item.permission) && (!item.moduleKey || enabledModules.includes(item.moduleKey))).map((item) => {
-            const Icon = item.icon;
-            const active = isDashboardNavigationActive(pathname, item.href);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={onClose}
-                className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm transition ${
-                  active
-                    ? "bg-emerald-600/80 text-white shadow-sm"
-                    : "text-emerald-50/80 hover:bg-white/5 hover:text-white"
-                }`}
-              >
-                <Icon size={20} strokeWidth={1.8} />
-                {item.name}
-              </Link>
-            );
-          })}
+          <NavigationGroups pathname={pathname} permissions={permissions} enabledModules={enabledModules} onNavigate={onClose} idPrefix="mobile-nav" />
         </nav>
 
         <div className="border-t border-white/10 px-5 py-4 text-xs text-emerald-100/50">
-          Yacaré v0.1.0
+          Yacaré v0.2.0
         </div>
       </aside>
     </div>

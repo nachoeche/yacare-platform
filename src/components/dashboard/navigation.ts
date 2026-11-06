@@ -27,9 +27,26 @@ import {
   Coins,
   BarChart3,
   type LucideIcon,
+  LayoutDashboard, ShoppingBag, CalendarRange, LibraryBig, TruckElectric, HeartHandshake, UserRound, WalletCards, PlugZap,
 } from "lucide-react";
 
+export const NAVIGATION_GROUPS = [
+  { key: "general", name: "General", icon: LayoutDashboard, order: 10 },
+  { key: "sales", name: "Ventas", icon: ShoppingBag, order: 20 },
+  { key: "operations", name: "Operaciones", icon: CalendarRange, order: 30 },
+  { key: "inventory", name: "Inventario", icon: LibraryBig, order: 40 },
+  { key: "logistics", name: "Logística", icon: TruckElectric, order: 50 },
+  { key: "purchasing", name: "Compras", icon: HeartHandshake, order: 60 },
+  { key: "hr", name: "RRHH", icon: UserRound, order: 70 },
+  { key: "administration", name: "Administración", icon: WalletCards, order: 80 },
+  { key: "integrations", name: "Integraciones", icon: PlugZap, order: 90 },
+] as const;
+
+export type NavigationGroupKey = (typeof NAVIGATION_GROUPS)[number]["key"];
+
 export type DashboardNavigationItem = {
+  group: NavigationGroupKey;
+  order: number;
   name: string;
   href: string;
   icon: LucideIcon;
@@ -41,12 +58,16 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Inicio",
     href: "/dashboard",
+    group: "general",
+    order: 10,
     icon: Home,
     permission: "dashboard.read",
   },
   {
     name: "Clientes",
     href: "/dashboard/clients",
+    group: "sales",
+    order: 10,
     icon: Users,
     permission: "clients.read",
     moduleKey: MODULE_KEYS.CLIENTS,
@@ -54,6 +75,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Productos",
     href: "/dashboard/products",
+    group: "inventory",
+    order: 10,
     icon: Package,
     permission: "catalog.read",
     moduleKey: MODULE_KEYS.CATALOG,
@@ -61,6 +84,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Recursos",
     href: "/dashboard/resources",
+    group: "inventory",
+    order: 30,
     icon: Wrench,
     permission: "resources.read",
     moduleKey: MODULE_KEYS.RESOURCES,
@@ -68,6 +93,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Empleados",
     href: "/dashboard/employees",
+    group: "hr",
+    order: 10,
     icon: UserRoundCog,
     permission: "employees.read",
     moduleKey: MODULE_KEYS.EMPLOYEES,
@@ -75,6 +102,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Transportistas",
     href: "/dashboard/carriers",
+    group: "logistics",
+    order: 40,
     icon: Route,
     permission: "carriers.read",
     moduleKey: MODULE_KEYS.CARRIERS,
@@ -82,6 +111,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Proveedores",
     href: "/dashboard/suppliers",
+    group: "purchasing",
+    order: 10,
     icon: Building2,
     permission: "suppliers.read",
     moduleKey: MODULE_KEYS.SUPPLIERS,
@@ -89,6 +120,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Compras",
     href: "/dashboard/purchasing",
+    group: "purchasing",
+    order: 20,
     icon: ShoppingCart,
     permission: "purchasing.read",
     moduleKey: MODULE_KEYS.PURCHASING,
@@ -96,6 +129,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Gastos",
     href: "/dashboard/expenses",
+    group: "administration",
+    order: 40,
     icon: ReceiptText,
     permission: "expenses.read",
     moduleKey: MODULE_KEYS.EXPENSES,
@@ -103,6 +138,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Cuentas por pagar",
     href: "/dashboard/accounts-payable",
+    group: "administration",
+    order: 50,
     icon: Landmark,
     permission: "accounts_payable.read",
     moduleKey: MODULE_KEYS.ACCOUNTS_PAYABLE,
@@ -110,6 +147,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Cobros y garantías",
     href: "/dashboard/payments",
+    group: "administration",
+    order: 20,
     icon: CircleDollarSign,
     permission: "payments.read",
     moduleKey: MODULE_KEYS.PAYMENTS,
@@ -117,6 +156,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Facturación",
     href: "/dashboard/invoices",
+    group: "administration",
+    order: 10,
     icon: BadgeDollarSign,
     permission: "invoices.read",
     moduleKey: MODULE_KEYS.INVOICING,
@@ -124,6 +165,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Cuenta corriente",
     href: "/dashboard/current-accounts",
+    group: "administration",
+    order: 30,
     icon: FileText,
     permission: "current_accounts.read",
     moduleKey: MODULE_KEYS.CURRENT_ACCOUNTS,
@@ -131,6 +174,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Monedas",
     href: "/dashboard/currencies",
+    group: "administration",
+    order: 60,
     icon: Coins,
     permission: "currencies.read",
     moduleKey: MODULE_KEYS.CURRENCIES,
@@ -138,6 +183,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Rentabilidad",
     href: "/dashboard/profitability",
+    group: "administration",
+    order: 70,
     icon: CircleDollarSign,
     permission: "profitability.read",
     moduleKey: MODULE_KEYS.PROFITABILITY,
@@ -145,6 +192,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Reportes",
     href: "/dashboard/reports",
+    group: "general",
+    order: 20,
     icon: BarChart3,
     permission: "reporting.read",
     moduleKey: MODULE_KEYS.REPORTING,
@@ -152,6 +201,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Menús / Packs",
     href: "/dashboard/packs",
+    group: "sales",
+    order: 30,
     icon: Boxes,
     permission: "packs.read",
     moduleKey: MODULE_KEYS.PACKS,
@@ -159,6 +210,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Stock",
     href: "/dashboard/stock",
+    group: "inventory",
+    order: 20,
     icon: Warehouse,
     permission: "inventory.read",
     moduleKey: MODULE_KEYS.INVENTORY,
@@ -166,6 +219,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Tarifas",
     href: "/dashboard/pricing",
+    group: "sales",
+    order: 40,
     icon: Tags,
     permission: "pricing.read",
     moduleKey: MODULE_KEYS.PRICING,
@@ -173,6 +228,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Subalquileres",
     href: "/dashboard/subrentals",
+    group: "operations",
+    order: 30,
     icon: Truck,
     permission: "subrentals.read",
     moduleKey: MODULE_KEYS.SUBRENTALS,
@@ -180,6 +237,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Preparación",
     href: "/dashboard/logistics",
+    group: "logistics",
+    order: 10,
     icon: PackageCheck,
     permission: "logistics.read",
     moduleKey: MODULE_KEYS.LOGISTICS,
@@ -187,6 +246,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Remitos",
     href: "/dashboard/delivery-notes",
+    group: "logistics",
+    order: 20,
     icon: FileCheck2,
     permission: "delivery_notes.read",
     moduleKey: MODULE_KEYS.DELIVERY_NOTES,
@@ -194,6 +255,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Devoluciones",
     href: "/dashboard/returns",
+    group: "logistics",
+    order: 30,
     icon: RotateCcw,
     permission: "returns.read",
     moduleKey: MODULE_KEYS.RETURNS,
@@ -201,6 +264,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Agenda",
     href: "/dashboard/agenda",
+    group: "operations",
+    order: 20,
     icon: CalendarDays,
     permission: "agenda.read",
     moduleKey: MODULE_KEYS.AGENDA,
@@ -208,6 +273,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Presupuestos",
     href: "/dashboard/quotes",
+    group: "sales",
+    order: 20,
     icon: FileText,
     permission: "quotes.read",
     moduleKey: MODULE_KEYS.QUOTES,
@@ -215,6 +282,8 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
   {
     name: "Operaciones",
     href: "/dashboard/operations",
+    group: "operations",
+    order: 10,
     icon: ClipboardCheck,
     permission: "operations.read",
     moduleKey: MODULE_KEYS.OPERATIONS,
@@ -224,5 +293,21 @@ export const dashboardNavigation: DashboardNavigationItem[] = [
 export function isDashboardNavigationActive(pathname: string, href: string) {
   return href === "/dashboard"
     ? pathname === "/dashboard"
-    : pathname.startsWith(href);
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/** Module entitlements are checked before RBAC; the same result feeds both menus. */
+export function getVisibleNavigationGroups(permissions: readonly string[], enabledModules: readonly string[]) {
+  const allowedPermissions = new Set(permissions);
+  const allowedModules = new Set(enabledModules);
+  const visibleItems = dashboardNavigation.filter((item) =>
+    (!item.moduleKey || allowedModules.has(item.moduleKey)) && allowedPermissions.has(item.permission)
+  );
+  return [...NAVIGATION_GROUPS]
+    .sort((a, b) => a.order - b.order)
+    .map((group) => ({
+      ...group,
+      items: visibleItems.filter((item) => item.group === group.key).sort((a, b) => a.order - b.order),
+    }))
+    .filter((group) => group.items.length > 0);
 }
