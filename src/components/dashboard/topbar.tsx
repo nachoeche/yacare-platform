@@ -29,6 +29,7 @@ import { authClient } from "@/lib/auth-client";
 
 type TopbarProps = {
   userName: string;
+  userHasAvatar: boolean;
   companyName: string;
   activeCompanyId: string;
   role: "OWNER" | "ADMIN" | "MEMBER";
@@ -62,6 +63,7 @@ const typeLabels: Record<SearchResult["type"], string> = {
 
 export function Topbar({
   userName,
+  userHasAvatar,
   companyName,
   activeCompanyId,
   role,
@@ -363,7 +365,7 @@ export function Topbar({
               aria-haspopup="menu"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-700 text-sm font-semibold text-white">
-                {initials}
+                {userHasAvatar ? <img src="/api/profile/avatar" alt="Mi avatar" className="h-full w-full rounded-full object-cover" /> : initials}
               </div>
 
               <div className="hidden sm:block">
@@ -431,6 +433,11 @@ export function Topbar({
                     })}
                   </div>
                 ) : null}
+
+                <Link href="/dashboard/profile" role="menuitem" onClick={() => setUserMenuOpen(false)} className="flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-neutral-50">
+                  <UserRound size={17} className="text-slate-400" />
+                  Mi perfil
+                </Link>
 
                 {permissions.includes("company.read") ? (
                   <Link href="/dashboard/settings/company" role="menuitem" onClick={() => setUserMenuOpen(false)} className="flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-neutral-50">

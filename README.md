@@ -8,6 +8,20 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, list
 
 ---
 
+## Perfil y preferencias del usuario (P3.36)
+
+Accesible desde el menú superior **Mi perfil** (`/dashboard/profile`) para cualquier usuario autenticado, independientemente de su rol en la empresa.
+
+- Nombre y apellido editables en el `User` global; el nombre visible se sincroniza.
+- Avatar guardado fuera de la base de datos en almacenamiento privado, accedido exclusivamente por `/api/profile/avatar` con sesión válida.
+- Preferencias globales por `UserPreference`: `locale`, `dateFormat`, `timeZone`, `theme`.
+- Email mostrado como identidad sensible de solo lectura. **No existe un flujo de cambio de email habilitado** hasta integrar envío/verificación real.
+- Auditoría de cambios de perfil y avatar, sin almacenar secretos ni binarios.
+- El perfil no requiere permisos administrativos ni altera membresías, roles, RBAC o datos de empresa.
+- Las preferencias quedan persistidas para futura aplicación transversal; no implican traducción global ni alternancia completa de tema en esta entrega.
+
+Validar con `npm run user-profile:check`, `npx tsc --noEmit` y `npm run build` tras aplicar la migración.
+
 ## Estado actual
 
 **Versión actual: `v0.2.0`**
@@ -9939,7 +9953,21 @@ La lógica es la misma que utiliza la pantalla de Stock.
 
 Por lo tanto, Reporting no implementa una segunda fórmula para `CONSUMABLE` o `RETURNABLE`.
 
-### Estado actual del inventario
+### Perfil y preferencias del usuario (P3.36)
+
+Accesible desde el menú superior **Mi perfil** (`/dashboard/profile`) para cualquier usuario autenticado, independientemente de su rol en la empresa.
+
+- Nombre y apellido editables en el `User` global; el nombre visible se sincroniza.
+- Avatar guardado fuera de la base de datos en almacenamiento privado, accedido exclusivamente por `/api/profile/avatar` con sesión válida.
+- Preferencias globales por `UserPreference`: `locale`, `dateFormat`, `timeZone`, `theme`.
+- Email mostrado como identidad sensible de solo lectura. **No existe un flujo de cambio de email habilitado** hasta integrar envío/verificación real.
+- Auditoría de cambios de perfil y avatar, sin almacenar secretos ni binarios.
+- El perfil no requiere permisos administrativos ni altera membresías, roles, RBAC o datos de empresa.
+- Las preferencias quedan persistidas para futura aplicación transversal; no implican traducción global ni alternancia completa de tema en esta entrega.
+
+Validar con `npm run user-profile:check`, `npx tsc --noEmit` y `npm run build` tras aplicar la migración.
+
+## Estado actual del inventario
 
 El reporte de Inventario representa el estado actual.
 

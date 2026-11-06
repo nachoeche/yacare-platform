@@ -1,5 +1,6 @@
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
+import { prisma } from "@/lib/prisma";
 import { getUserCompanies } from "@/modules/companies/queries";
 import { getTenantContext } from "@/modules/companies/tenant-context";
 
@@ -9,7 +10,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const { session, tenant } = await getTenantContext();
-  const companies = await getUserCompanies(session.user.id);
+  const [companies, currentUser] = await Promise.all([getUserCompanies(session.user.id), prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true, image: true } })]);
 
   return (
     <div className="flex h-dvh overflow-hidden bg-[#f5f8f6]">
@@ -17,7 +18,8 @@ export default async function DashboardLayout({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Topbar
-          userName={session.user.name}
+          userName={currentUser?.name ?? session.user.name}
+          userHasAvatar={Boolean(currentUser?.image?.startsWith("private-avatar:"))}
           companyName={tenant.company.name}
           activeCompanyId={tenant.companyId}
           role={tenant.role}

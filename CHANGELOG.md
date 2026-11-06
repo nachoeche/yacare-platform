@@ -8,6 +8,20 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.36 - Perfil y preferencias del usuario
+
+- Se agregó `Mi perfil` al dropdown personal de Topbar, disponible para usuarios autenticados sin permisos administrativos.
+- Se creó `/dashboard/profile` con edición de nombre, apellido y avatar personal.
+- Se incorporó `UserPreference` para guardar idioma, formato de fecha, zona horaria y preferencia de tema globalmente por usuario.
+- Se agregaron APIs `/api/profile` y `/api/profile/avatar` con validación de sesión y modificación exclusiva del propio usuario.
+- El avatar se guarda en storage privado con validación MIME/firma, límite de 2 MB y descarga autenticada.
+- La modificación directa del email queda bloqueada hasta que se configure un sistema real de verificación por correo.
+- Se incorporaron eventos de auditoría `USER_PROFILE_CHANGE` y `USER_AVATAR_CHANGE`.
+- Se agregó la migración `20261107020000_add_user_profile` y `npm run user-profile:check`.
+- Las preferencias se persisten; su aplicación visual y localización en todos los módulos se deja para evolución posterior.
+
+
+
 ### P3.35 — Company Settings
 
 - Se agregó `/dashboard/settings/company` con lectura autorizada, edición restringida y acceso desde el menú de usuario.
