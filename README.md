@@ -10,9 +10,9 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, list
 
 ## Estado actual
 
-**Versión actual: `v0.1.0`**
+**Versión actual: `v0.2.0`**
 
-El proyecto alcanzó su primer MVP pilot-ready, con los principales flujos funcionales implementados, estabilizados y visualmente unificados.
+El proyecto alcanzó la release estable `v0.2.0`, consolidando la plataforma multiempresa construida hasta P2.29 con sus flujos operativos, comerciales, administrativos, financieros y de reporting validados de punta a punta.
 
 Actualmente se encuentran implementados los módulos base necesarios para recorrer el flujo principal:
 
@@ -60,7 +60,49 @@ Reservas y ejecución
 Stock
 ```
 
-La versión `v0.1.0` consolida el primer MVP listo para demostración y validación con usuarios piloto.
+La versión `v0.2.0` consolida la primera base integral estable de Yacaré luego de completar el roadmap funcional P0-P2. Incluye la evolución del MVP hacia una plataforma multiempresa con RBAC, disponibilidad avanzada, inventario retornable, logística, compras, administración, finanzas, rentabilidad, documentos privados, importaciones y reporting.
+
+### Estado de release v0.2.0
+
+La promoción de `release/v0.2.0` se realizó como una etapa de estabilización, sin incorporar nuevas features.
+
+Se validaron:
+
+- esquema Prisma y estado de migraciones;
+- generación de Prisma Client;
+- TypeScript mediante `npx tsc --noEmit`;
+- build de producción;
+- autenticación;
+- multiempresa y cambio de tenant;
+- database-per-tenant foundation;
+- RBAC;
+- inventario consumible y retornable;
+- disponibilidad avanzada y concurrencia;
+- subalquileres;
+- pricing;
+- logística;
+- remitos y entregas;
+- agenda;
+- empleados;
+- transportistas;
+- proveedores;
+- versionado de Presupuestos;
+- compras;
+- gastos;
+- cuentas por pagar;
+- cobros y garantías;
+- facturación;
+- cuenta corriente;
+- monedas;
+- rentabilidad;
+- documentos privados;
+- framework de importaciones;
+- reporting.
+
+Durante la estabilización se actualizaron fixtures de Pricing y Rentabilidad para respetar `operationalTypeSnapshot` y se eliminó el warning de tracing dinámico de Turbopack en el storage privado.
+
+La release fue además validada funcionalmente mediante recorridos reales de negocio antes de su promoción a `main`.
+
 
 ---
 
