@@ -8,6 +8,35 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Provisioning controlado de empresas
+
+- Se eliminó la creación pública e irrestricta de `Company`.
+- El alta de empresas pasa a realizarse exclusivamente mediante provisioning controlado desde el Control Plane.
+- `/register` deja de crear empresas y queda reservado al flujo de usuarios invitados.
+- Se bloqueó el onboarding público anterior como mecanismo de creación de tenant.
+- El backend rechaza intentos directos de crear empresas fuera del proceso autorizado.
+- El cliente no puede utilizar un `companyId` elegido libremente como autoridad.
+- Se agregó un servicio central de provisioning para crear `Company`, `TenantConnection`, `Subscription`, RBAC base, `CompanyModule` y OWNER inicial.
+- El tenant inicia en estado `PROVISIONING`.
+- El tenant pasa a `ACTIVE` únicamente al finalizar correctamente el proceso.
+- La creación de estructuras de empresa se ejecuta de forma transaccional para evitar tenants parcialmente configurados.
+- Se agregó un registro persistente de intentos de provisioning.
+- Se incorporaron estados `RUNNING`, `SUCCEEDED` y `FAILED`.
+- Los intentos conservan información de diagnóstico como empresa, OWNER, plan, módulos, timestamps y error.
+- Se agregó idempotencia mediante `requestKey` único.
+- Repetir una solicitud con el mismo `requestKey` no crea una segunda empresa.
+- Cuando el OWNER ya existe, se crea su membership y rol `OWNER`.
+- Cuando el OWNER no existe, se genera una `CompanyInvitation` con rol `OWNER`.
+- El Platform Admin no crea ni administra contraseñas de usuarios finales.
+- El provisioning permite registrar módulos iniciales mediante `CompanyModule`.
+- El enforcement transversal de módulos queda reservado para la etapa de Company Modules / Entitlements.
+- Se agregó historial consultable de intentos de provisioning desde el plano de control.
+- Se agregó auditoría específica del proceso de provisioning.
+- Se agregó `npm run company-provisioning:check`.
+- Se validaron correctamente Prisma, TypeScript, `company-provisioning:check`, `platform-admin:check`, `tenant-db:check`, `rbac:check`, `audit:check` y `npm run build`.
+- Se validó manualmente el flujo de registro por invitación, alta de empresa, OWNER inicial, módulos contratados, idempotencia y aislamiento entre tenants.
+
+
 ### Platform Admin / Control Plane
 
 - Se agregó una capa de administración global de Yacaré separada del RBAC de cada tenant.

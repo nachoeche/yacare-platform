@@ -40,6 +40,7 @@ export function PlatformAdminClient({ initialCompanies, initialAudit }: { initia
   const [companyName, setCompanyName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [planKey, setPlanKey] = useState("starter");
+  const [initialModules, setInitialModules] = useState("clients,catalog,quotes,operations");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -91,16 +92,24 @@ export function PlatformAdminClient({ initialCompanies, initialAudit }: { initia
     setCreating(true);
     setMessage(null);
     try {
+      const requestKey = crypto.randomUUID();
       const response = await fetch("/api/platform/companies", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyName, ownerEmail, planKey }),
+        body: JSON.stringify({
+          requestKey,
+          companyName,
+          ownerEmail,
+          planKey,
+          modules: initialModules.split(",").map((value) => value.trim()).filter(Boolean),
+        }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "No se pudo crear la empresa.");
       setCompanyName("");
       setOwnerEmail("");
       setPlanKey("starter");
+      setInitialModules("clients,catalog,quotes,operations");
       setCreateOpen(false);
       setMessage(data.invitationUrl ? `Empresa creada. Invitación OWNER: ${data.invitationUrl}` : "Empresa creada y OWNER asignado.");
       await refresh();
@@ -273,6 +282,7 @@ export function PlatformAdminClient({ initialCompanies, initialAudit }: { initia
           <label className="mt-5 block text-sm font-medium">Nombre</label><input value={companyName} onChange={(e) => setCompanyName(e.target.value)} required className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 outline-none focus:border-emerald-600" />
           <label className="mt-4 block text-sm font-medium">Email del primer OWNER</label><input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} required className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 outline-none focus:border-emerald-600" />
           <label className="mt-4 block text-sm font-medium">Plan</label><input value={planKey} onChange={(e) => setPlanKey(e.target.value)} className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 outline-none focus:border-emerald-600" />
+          <label className="mt-4 block text-sm font-medium">Módulos iniciales</label><input value={initialModules} onChange={(e) => setInitialModules(e.target.value)} placeholder="clients,catalog,quotes,operations" className="mt-1 h-10 w-full rounded-xl border border-neutral-200 px-3 outline-none focus:border-emerald-600" /><p className="mt-1 text-xs text-slate-500">Separados por coma. Se registran como CompanyModule habilitados durante el provisioning.</p>
           <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setCreateOpen(false)} className="rounded-xl border border-neutral-200 px-4 py-2 text-sm">Cancelar</button><button disabled={creating} className="rounded-xl bg-[#063b30] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{creating ? "Creando..." : "Crear empresa"}</button></div>
         </form>
       </div> : null}

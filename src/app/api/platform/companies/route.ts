@@ -24,13 +24,16 @@ export async function POST(request: Request) {
   try {
     const { user } = await requirePlatformAdmin();
     const body = await request.json();
+    const modules = Array.isArray(body.modules) ? body.modules.map(String) : [];
     const result = await createPlatformCompany({
+      requestKey: String(body.requestKey ?? ""),
       actorUserId: user.id,
       companyName: String(body.companyName ?? ""),
       ownerEmail: String(body.ownerEmail ?? ""),
       planKey: body.planKey ? String(body.planKey) : undefined,
+      modules,
     });
-    return Response.json(result, { status: 201 });
+    return Response.json(result, { status: result.replayed ? 200 : 201 });
   } catch (error) {
     return errorResponse(error);
   }
