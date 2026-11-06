@@ -2,6 +2,9 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { Dialog } from "@/components/ui/overlays";
+import { Button } from "@/components/ui/button";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 import {
   Check,
   CircleDollarSign,
@@ -121,6 +124,7 @@ export function SubrentalsPageClient({
   const [form, setForm] = useState<FormState>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<Subrental | null>(null);
   const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
   const filtered = useMemo(() => {
@@ -231,13 +235,13 @@ export function SubrentalsPageClient({
   }
 
   async function remove(item: Subrental) {
-    if (!window.confirm(`¿Eliminar el subalquiler en borrador de ${item.catalogItem.name}?`)) return;
     setPendingId(item.id);
     try {
       const response = await fetch(`/api/subrentals/${item.id}`, { method: "DELETE" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar.");
       setItems((current) => current.filter((candidate) => candidate.id !== item.id));
+      setRemovalTarget(null);
       setMessage({ type: "success", text: "Subalquiler eliminado." });
       router.refresh();
     } catch (error) {
@@ -325,7 +329,7 @@ export function SubrentalsPageClient({
                         <>
                           {canManage ? <IconButton title="Editar" onClick={() => openEdit(item)} disabled={pendingId === item.id}><Pencil className="h-4 w-4" /></IconButton> : null}
                           {canManage ? <IconButton title="Confirmar" onClick={() => changeStatus(item, "CONFIRMED")} disabled={pendingId === item.id}><Check className="h-4 w-4" /></IconButton> : null}
-                          {canManage ? <IconButton title="Eliminar" onClick={() => remove(item)} disabled={pendingId === item.id}><Trash2 className="h-4 w-4" /></IconButton> : null}
+                          {canManage ? <IconButton title="Eliminar" onClick={() => setRemovalTarget(item)} disabled={pendingId === item.id}><Trash2 className="h-4 w-4" /></IconButton> : null}
                         </>
                       )}
                       {item.status === "CONFIRMED" && (
@@ -346,48 +350,51 @@ export function SubrentalsPageClient({
         </div>
       </div>
 
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) setModalOpen(false); }}>
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 className="text-xl font-semibold text-slate-950">{editing ? "Editar subalquiler" : "Nuevo subalquiler"}</h2>
-                <p className="mt-1 text-sm text-slate-500">Se crea como borrador. La capacidad solo impacta disponibilidad al confirmarlo.</p>
-              </div>
-              <button onClick={() => !saving && setModalOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><X className="h-5 w-5" /></button>
-            </div>
+      <DeleteConfirmDialog open={removalTarget !== null} title="Eliminar subalquiler"
+        description={removalTarget ? `¿Eliminar el borrador de ${removalTarget.catalogItem.name}? Esta acción no se puede deshacer.` : ""}
+        pending={Boolean(removalTarget && pendingId === removalTarget.id)}
+        onClose={() => setRemovalTarget(null)} onConfirm={() => { if (removalTarget) void remove(removalTarget); }} />
+      <Dialog open={modalOpen} onClose={() => setModalOpen(false)} pending={saving}
+        dirty={JSON.stringify(form) !== JSON.stringify(editing ? {
+          catalogItemId: editing.catalogItemId, operationId: editing.operationId ?? "", supplierId: editing.supplierId ?? "", providerName: editing.providerName,
+          quantity: String(editing.quantity), startsAt: toLocalInput(editing.startsAt), endsAt: toLocalInput(editing.endsAt), totalCost: String(editing.totalCost), notes: editing.notes ?? ""
+        } : emptyForm)}
+        size="xl" title={editing ? "Editar subalquiler" : "Nuevo subalquiler"}
+        description="Se crea como borrador. La capacidad solo impacta disponibilidad al confirmarlo."
+        footer={(requestClose)=><><Button intent="secondary" onClick={requestClose} disabled={saving}>Cancelar</Button>
+          <Button loading={saving} onClick={() => void save()} disabled={saving || !form.catalogItemId || !form.providerName.trim() || !form.quantity || !form.startsAt || !form.endsAt}>{saving ? "Guardando..." : "Guardar borrador"}</Button></>}>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <Field label="Producto retornable">
-                <select value={form.catalogItemId} onChange={(e) => setForm({ ...form, catalogItemId: e.target.value })} className="input" required>
+                <select value={form.catalogItemId} onChange={(e) => setForm({ ...form, catalogItemId: e.target.value })} className="ds-field" required>
                   <option value="">Seleccionar producto</option>
                   {products.map((product) => <option key={product.id} value={product.id}>{product.name}{product.sku ? ` · ${product.sku}` : ""}</option>)}
                 </select>
               </Field>
               <Field label="Proveedor registrado">
-                <select value={form.supplierId} onChange={(e) => { const supplierId=e.target.value; const supplier=suppliers.find((x)=>x.id===supplierId); setForm({ ...form, supplierId, providerName: supplier ? (supplier.tradeName || supplier.legalName) : form.providerName }); }} className="input">
+                <select value={form.supplierId} onChange={(e) => { const supplierId=e.target.value; const supplier=suppliers.find((x)=>x.id===supplierId); setForm({ ...form, supplierId, providerName: supplier ? (supplier.tradeName || supplier.legalName) : form.providerName }); }} className="ds-field">
                   <option value="">Proveedor manual / no registrado</option>
                   {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.tradeName || supplier.legalName}</option>)}
                 </select>
               </Field>
               <Field label={form.supplierId ? "Proveedor (snapshot)" : "Proveedor manual"}>
-                <input value={form.providerName} onChange={(e) => setForm({ ...form, providerName: e.target.value })} className="input" placeholder="Nombre o razón social" disabled={Boolean(form.supplierId)} />
+                <input value={form.providerName} onChange={(e) => setForm({ ...form, providerName: e.target.value })} className="ds-field" placeholder="Nombre o razón social" disabled={Boolean(form.supplierId)} />
               </Field>
               <Field label="Cantidad">
-                <input type="number" min="0.001" step="0.001" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="input" />
+                <input type="number" min="0.001" step="0.001" value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} className="ds-field" />
               </Field>
               <Field label="Costo total">
-                <input type="number" min="0" step="0.01" value={form.totalCost} onChange={(e) => setForm({ ...form, totalCost: e.target.value })} className="input" />
+                <input type="number" min="0" step="0.01" value={form.totalCost} onChange={(e) => setForm({ ...form, totalCost: e.target.value })} className="ds-field" />
               </Field>
               <Field label="Desde">
-                <input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} className="input" />
+                <input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} className="ds-field" />
               </Field>
               <Field label="Hasta">
-                <input type="datetime-local" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} className="input" />
+                <input type="datetime-local" value={form.endsAt} onChange={(e) => setForm({ ...form, endsAt: e.target.value })} className="ds-field" />
               </Field>
               <div className="md:col-span-2">
                 <Field label="Operación relacionada (opcional)">
-                  <select value={form.operationId} onChange={(e) => setForm({ ...form, operationId: e.target.value })} className="input">
+                  <select value={form.operationId} onChange={(e) => setForm({ ...form, operationId: e.target.value })} className="ds-field">
                     <option value="">Capacidad compartida durante el período</option>
                     {operations.map((operation) => <option key={operation.id} value={operation.id}>{operation.name} · {operation.status}</option>)}
                   </select>
@@ -401,27 +408,9 @@ export function SubrentalsPageClient({
               </div>
             </div>
 
-            <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setModalOpen(false)} disabled={saving} className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancelar</button>
-              <button onClick={save} disabled={saving || !form.catalogItemId || !form.providerName.trim() || !form.quantity || !form.startsAt || !form.endsAt} className="rounded-xl bg-slate-950 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Guardando..." : "Guardar borrador"}</button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Dialog>
 
-      <style jsx>{`
-        :global(.input) {
-          width: 100%;
-          border: 1px solid rgb(226 232 240);
-          border-radius: 0.75rem;
-          padding: 0.625rem 0.75rem;
-          font-size: 0.875rem;
-          color: rgb(15 23 42);
-          outline: none;
-          background: white;
-        }
-        :global(.input:focus) { border-color: rgb(148 163 184); }
-      `}</style>
+
     </div>
   );
 }

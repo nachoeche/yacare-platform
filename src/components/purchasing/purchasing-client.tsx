@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "@/components/ui/overlays";
 
 import { useMemo, useState, type ReactNode } from "react";
 import {
@@ -371,6 +372,4 @@ function Metric({ label, value }: { label: string; value: number }) {
   return <div className="rounded-2xl border border-slate-200 bg-white p-4"><div className="text-2xl font-bold text-slate-950">{value}</div><div className="text-sm text-slate-500">{label}</div></div>;
 }
 
-function Modal({ title, icon, close, children }: { title: string; icon: ReactNode; close: () => void; children: ReactNode }) {
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"><div className="max-h-[92vh] w-full max-w-5xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"><div className="mb-5 flex items-center justify-between"><div className="flex items-center gap-2">{icon}<h2 className="text-xl font-bold text-slate-950">{title}</h2></div><button onClick={close} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5" /></button></div>{children}</div></div>;
-}
+function Modal({ title, icon, close, children }: { title: string; icon: ReactNode; close: () => void; children: ReactNode }) { return <Dialog open title={title} onClose={close} size="xl">{children}</Dialog>; }

@@ -7,6 +7,23 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ---
 
 ## [Unreleased]
+### P3.40 — segunda pasada de unificación de dialogs
+
+- Proveedores y Empleados adoptan Dialog del Design System con footer fijo.
+- Compras, Gastos, Cobros y Facturación eliminan wrappers locales en favor del Dialog común.
+- Eliminación de proveedores se confirma con diálogo destructivo.
+- Auditoría y pendientes en `docs/DIALOG_AUDIT_P340.md`.
+
+
+### P3.40 — Dialog standardization foundation
+
+- Se unificó Dialog y Drawer con foco accesible, Escape, backdrop, restitución de foco y bloqueo durante operaciones pendientes.
+- Se incorporó protección `dirty` con confirmación explícita de descarte de cambios.
+- Las confirmaciones de eliminación compartidas utilizan el Dialog estándar con variante destructiva.
+- Se fortaleció el adaptador legacy `useModalDismiss`.
+- Se agregaron `docs/DIALOG_STANDARD.md` y `npm run dialogs:check`.
+- La sustitución total de prompts nativos y modales específicos queda pendiente de migración gradual.
+
 
 ### P3.39 — Design System (P4 UX foundation)
 

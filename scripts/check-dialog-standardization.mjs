@@ -1,0 +1,10 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read=p=>fs.readFileSync(p,"utf8");
+const dialog=read("src/components/ui/overlays.tsx");
+const confirm=read("src/components/ui/delete-confirm-dialog.tsx");
+const compat=read("src/components/ui/use-modal-dismiss.ts");
+for(const text of ['aria-modal="true"','aria-labelledby','previouslyFocused?.focus()','event.key !== "Tab"','event.key === "Escape"','confirmDiscard','dirty','dismissOnBackdrop','pending']) assert(dialog.includes(text),`Missing Dialog feature ${text}`);
+assert(confirm.includes('<Dialog') && confirm.includes('intent="danger"'));
+assert(compat.includes('onDirtyClose') && compat.includes('keydown'));
+console.log('P3.40 dialog standardization structural checks: OK');

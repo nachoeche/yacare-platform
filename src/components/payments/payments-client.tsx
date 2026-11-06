@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "@/components/ui/overlays";
 
 import { useMemo, useState } from "react";
 import { CircleDollarSign, HandCoins, ShieldCheck, XCircle } from "lucide-react";
@@ -108,16 +109,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
   return <label className={wide ? "md:col-span-2" : ""}><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}</label>;
 }
 
-function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) {
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4" onMouseDown={(e) => { if (e.currentTarget === e.target) onClose(); }}>
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-        <div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-lg font-semibold text-slate-950">{title}</h2><button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><XCircle className="h-5 w-5" /></button></div>
-        {children}
-      </div>
-    </div>
-  );
-}
+function Modal({ title, children, onClose }: { title: string; children: React.ReactNode; onClose: () => void }) { return <Dialog open title={title} onClose={onClose} size="lg">{children}</Dialog>; }
 
 function emptyCommercialForm() {
   return { clientId: "", quoteId: "", operationId: "", amount: "", currency: "ARS", receivedAt: isoToday(), method: "TRANSFER", reference: "", notes: "" };
