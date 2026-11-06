@@ -1,7 +1,8 @@
 "use client";
+import { Dialog } from "@/components/ui/overlays";
 
 import { BriefcaseBusiness, FileLock2, Link2, Pencil, Plus, Search, Trash2, UserRound, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PrivateDocumentsDialog } from "@/components/documents/private-documents-dialog";
 
@@ -85,6 +86,7 @@ function EmployeeDialog({ employee, resources, onClose, onSaved }: { employee: E
     bankName: employee?.bankName ?? "", bankAccountType: employee?.bankAccountType ?? "", bankAccountNumber: employee?.bankAccountNumber ?? "", bankCbu: employee?.bankCbu ?? "", bankAlias: employee?.bankAlias ?? "",
     cost: employee?.cost ?? "", status: employee?.status ?? "ACTIVE", resourceId: employee?.resource?.id ?? "", notes: employee?.notes ?? "",
   });
+  const initialForm = useRef(JSON.stringify(form));
   const [saving, setSaving] = useState(false); const [error, setError] = useState<string | null>(null);
   const set = (key: string, value: string) => setForm((current) => ({ ...current, [key]: value }));
   async function save() {
@@ -94,8 +96,8 @@ function EmployeeDialog({ employee, resources, onClose, onSaved }: { employee: E
       const data = await response.json(); if (!response.ok) throw new Error(data.error ?? "No se pudo guardar el empleado."); onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "No se pudo guardar el empleado."); } finally { setSaving(false); }
   }
-  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4"><div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-    <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4"><div><h2 className="text-xl font-semibold text-slate-950">{employee ? "Editar empleado" : "Nuevo empleado"}</h2><p className="text-sm text-slate-500">Legajo operativo. No incluye liquidación de sueldos.</p></div><button onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X className="h-5 w-5"/></button></div>
+  return <Dialog open title={employee ? "Editar empleado" : "Nuevo empleado"} description="Legajo operativo. No incluye liquidación de sueldos." onClose={onClose} pending={saving} size="xl" dirty={JSON.stringify(form)!==initialForm.current}
+    footer={(requestClose)=><><button onClick={requestClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancelar</button><button disabled={saving || !form.name.trim()} onClick={() => void save()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Guardando..." : "Guardar"}</button></>}>
     <div className="grid gap-5 p-6 md:grid-cols-2">
       <label className={labelClass}>Nombre<input className={inputClass} value={form.name} onChange={(e)=>set("name",e.target.value)} /></label>
       <label className={labelClass}>Puesto<input className={inputClass} value={form.position} onChange={(e)=>set("position",e.target.value)} /></label>
@@ -116,6 +118,5 @@ function EmployeeDialog({ employee, resources, onClose, onSaved }: { employee: E
       <label className={`${labelClass} md:col-span-2`}>Notas<textarea className="min-h-24 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" value={form.notes} onChange={(e)=>set("notes",e.target.value)} /></label>
       {error ? <div className="md:col-span-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
     </div>
-    <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4"><button onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700">Cancelar</button><button disabled={saving || !form.name.trim()} onClick={() => void save()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{saving ? "Guardando..." : "Guardar"}</button></div>
-  </div></div>;
+  </Dialog>;
 }

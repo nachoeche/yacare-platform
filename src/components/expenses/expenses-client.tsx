@@ -1,4 +1,5 @@
 "use client";
+import { Dialog } from "@/components/ui/overlays";
 
 import { useMemo, useState, type ReactNode } from "react";
 import { PrivateDocumentsDialog } from "@/components/documents/private-documents-dialog";
@@ -279,4 +280,4 @@ export function ExpensesClient({ initialExpenses, initialRecurring, initialCateg
 function Tab({ active, onClick, icon, children }: { active:boolean; onClick:()=>void; icon:ReactNode; children:ReactNode }) { return <button onClick={onClick} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-white text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{icon}{children}</button>; }
 function Metric({ label, values, icon }: { label:string; values:string[]; icon:ReactNode }) { return <div className="rounded-2xl border border-slate-200 bg-white p-4"><div className="flex items-center justify-between text-slate-500"><span className="text-sm">{label}</span>{icon}</div><div className="mt-2 space-y-1 text-xl font-semibold text-slate-950">{values.map((value) => <div key={value}>{value}</div>)}</div></div>; }
 function Field({ label, wide, children }: { label:string; wide?:boolean; children:ReactNode }) { return <label className={wide ? "md:col-span-2" : ""}><span className="mb-1.5 block text-sm font-medium text-slate-700">{label}</span>{children}</label>; }
-function Modal({ title, onClose, children }: { title:string; onClose:()=>void; children:ReactNode }) { return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4" onMouseDown={(e)=>{if(e.target===e.currentTarget)onClose();}}><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white shadow-xl"><div className="sticky top-0 flex items-center justify-between border-b border-slate-100 bg-white px-5 py-4"><h2 className="text-lg font-semibold text-slate-950">{title}</h2><button onClick={onClose} className="rounded-lg p-2 hover:bg-slate-100"><X className="h-4 w-4"/></button></div><div className="p-5">{children}</div></div></div>; }
+function Modal({ title, onClose, children }: { title:string; onClose:()=>void; children:ReactNode }) { return <Dialog open title={title} onClose={onClose} size="xl">{children}</Dialog>; }

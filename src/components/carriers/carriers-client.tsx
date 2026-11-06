@@ -2,6 +2,9 @@
 
 import { Pencil, Plus, Search, Trash2, Truck, X } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Dialog } from "@/components/ui/overlays";
+import { Button } from "@/components/ui/button";
+import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 type Vehicle = {
   id: string;
@@ -127,6 +130,9 @@ export function CarriersClient({ initialCarriers }: { initialCarriers: Carrier[]
   const [error, setError] = useState<string | null>(null);
   const [carrierDialog, setCarrierDialog] = useState<{ mode: "create" | "edit"; carrier: Carrier | null } | null>(null);
   const [vehicleCarrier, setVehicleCarrier] = useState<Carrier | null>(null);
+  const [removalTarget, setRemovalTarget] = useState<Carrier | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -149,15 +155,21 @@ export function CarriersClient({ initialCarriers }: { initialCarriers: Carrier[]
     setError(null);
   }
 
-  async function removeCarrier(carrier: Carrier) {
-    if (!confirm(`¿Eliminar definitivamente a ${carrier.name}?`)) return;
-    const response = await fetch(`/api/carriers/${carrier.id}`, { method: "DELETE" });
-    const data = await response.json();
-    if (!response.ok) {
-      setError(data.error ?? "No se pudo eliminar el transportista.");
-      return;
+  async function removeCarrier() {
+    if (!removalTarget || removing) return;
+    setRemoving(true);
+    setRemoveError(null);
+    try {
+      const response = await fetch(`/api/carriers/${removalTarget.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo eliminar el transportista.");
+      await reload();
+      setRemovalTarget(null);
+    } catch (reason) {
+      setRemoveError(reason instanceof Error ? reason.message : "No se pudo eliminar el transportista.");
+    } finally {
+      setRemoving(false);
     }
-    await reload();
   }
 
   return (
@@ -239,7 +251,7 @@ export function CarriersClient({ initialCarriers }: { initialCarriers: Carrier[]
                   </button>
                   <button
                     title="Eliminar transportista"
-                    onClick={() => void removeCarrier(carrier)}
+                    onClick={() => { setRemovalTarget(carrier); setRemoveError(null); }}
                     className="rounded-xl border border-rose-200 bg-white p-2.5 text-rose-600 transition hover:bg-rose-50"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -277,6 +289,10 @@ export function CarriersClient({ initialCarriers }: { initialCarriers: Carrier[]
         </div>
       </div>
 
+      <DeleteConfirmDialog open={removalTarget !== null}
+        title="Eliminar transportista"
+        description={removalTarget ? `¿Eliminar definitivamente a ${removalTarget.name}? Esta acción no se puede deshacer.` : ""}
+        pending={removing} error={removeError} onClose={() => setRemovalTarget(null)} onConfirm={() => void removeCarrier()}/>
       {carrierDialog ? (
         <CarrierDialog
           carrier={carrierDialog.carrier}
@@ -350,17 +366,10 @@ function CarrierDialog({ carrier, onClose, onSaved }: { carrier: Carrier | null;
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-        <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
-          <div>
-            <h2 className="text-xl font-semibold text-slate-950">{carrier ? "Editar transportista" : "Nuevo transportista"}</h2>
-            <p className="mt-1 text-sm text-slate-500">Datos comerciales, operativos y de pago.</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100">
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+    <Dialog open onClose={onClose} pending={saving} dirty={JSON.stringify(form)!==JSON.stringify(carrier ? carrierToForm(carrier) : emptyCarrierForm) || JSON.stringify(initialVehicle)!==JSON.stringify({...emptyVehicleForm,type:"TRUCK"})}
+      size="xl" title={carrier ? "Editar transportista" : "Nuevo transportista"}
+      description="Datos comerciales, operativos y de pago."
+      footer={(requestClose)=><><Button intent="secondary" disabled={saving} onClick={requestClose}>Cancelar</Button><Button loading={saving} disabled={!form.name.trim()} onClick={() => void save()}>{saving?"Guardando...":"Guardar"}</Button></>}>
 
         <div className="grid gap-5 p-6 md:grid-cols-2 xl:grid-cols-4">
           <label className={`${labelClass} xl:col-span-2`}>Nombre y apellido / razón social <span className="text-rose-500">*</span><input autoFocus className={inputClass} value={form.name} onChange={(event) => set("name", event.target.value)} /></label>
@@ -395,13 +404,7 @@ function CarrierDialog({ carrier, onClose, onSaved }: { carrier: Carrier | null;
 
           {error ? <div className="xl:col-span-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
         </div>
-
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-          <button onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">Cancelar</button>
-          <button disabled={saving || !form.name.trim()} onClick={() => void save()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Guardando..." : "Guardar"}</button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }
 
@@ -435,15 +438,9 @@ function VehicleDialog({ carrier, onClose, onSaved }: { carrier: Carrier; onClos
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4">
-      <div className="w-full max-w-2xl rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-          <div>
-            <h2 className="text-xl font-semibold text-slate-950">Agregar vehículo</h2>
-            <p className="mt-1 text-sm text-slate-500">Transportista: {carrier.name}</p>
-          </div>
-          <button onClick={onClose} className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100"><X className="h-5 w-5" /></button>
-        </div>
+    <Dialog open onClose={onClose} pending={saving} dirty={JSON.stringify(form)!==JSON.stringify(emptyVehicleForm)}
+      size="lg" title="Agregar vehículo" description={`Transportista: ${carrier.name}`}
+      footer={(requestClose)=><><Button intent="secondary" disabled={saving} onClick={requestClose}>Cancelar</Button><Button loading={saving} disabled={!form.name.trim()} onClick={() => void save()}>{saving?"Guardando...":"Guardar vehículo"}</Button></>}>
 
         <div className="grid gap-5 p-6 md:grid-cols-2">
           <label className={labelClass}>Nombre<input autoFocus className={inputClass} value={form.name} onChange={(event) => set("name", event.target.value)} placeholder="Camión 1, Utilitario Norte..." /></label>
@@ -457,12 +454,6 @@ function VehicleDialog({ carrier, onClose, onSaved }: { carrier: Carrier; onClos
           <label className={`${labelClass} md:col-span-2`}>Notas<textarea className="min-h-24 w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100" value={form.notes} onChange={(event) => set("notes", event.target.value)} /></label>
           {error ? <div className="md:col-span-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">{error}</div> : null}
         </div>
-
-        <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
-          <button onClick={onClose} className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50">Cancelar</button>
-          <button disabled={saving || !form.name.trim()} onClick={() => void save()} className="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">{saving ? "Guardando..." : "Guardar vehículo"}</button>
-        </div>
-      </div>
-    </div>
+    </Dialog>
   );
 }

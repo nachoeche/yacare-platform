@@ -10451,3 +10451,16 @@ corresponde al primer MVP suficientemente estable y completo para ser presentado
 ## Design System (P3.39)
 
 Los tokens semánticos y componentes reutilizables están documentados en [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). La migración es gradual; la paleta oscura está preparada, pero no se activa automáticamente. Validación: `npm run design-system:check`.
+
+
+## P3.40 — Dialog standardization
+
+`Dialog` y `Drawer` comparten cierre con Escape/backdrop, manejo del foco, semántica accesible y protección `dirty` y `pending`. `DeleteConfirmDialog` usa el nuevo primitivo para las eliminaciones compartidas. Ver `docs/DIALOG_STANDARD.md`. La migración de modales legacy y prompts nativos queda pendiente.
+
+
+### P3.40 — segunda pasada de unificación de dialogs
+
+- Proveedores y Empleados adoptan Dialog del Design System con footer fijo.
+- Compras, Gastos, Cobros y Facturación eliminan wrappers locales en favor del Dialog común.
+- Eliminación de proveedores se confirma con diálogo destructivo.
+- Auditoría y pendientes en `docs/DIALOG_AUDIT_P340.md`.
