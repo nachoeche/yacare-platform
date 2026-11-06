@@ -8,6 +8,62 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+Sin cambios pendientes posteriores a `v0.2.0`.
+
+---
+
+## [v0.2.0] - 2026-11-06
+
+### Release estable
+
+- Se consolidó en una release estable todo el roadmap funcional implementado hasta P2.29.
+- La release se estabilizó desde `release/v0.2.0` sin incorporar nuevas features.
+- Se validó el esquema Prisma y el estado de las migraciones.
+- Se regeneró Prisma Client correctamente.
+- Se validó TypeScript mediante `npx tsc --noEmit`.
+- Se validó el build de producción con Next.js/Turbopack.
+- Se ejecutó la regresión de autenticación, tenants, database-per-tenant y RBAC.
+- Se ejecutaron los smoke tests disponibles de inventario, disponibilidad, logística, maestros, comercial, administración, finanzas y reporting.
+- Se corrigieron fixtures de `pricing:check` y `profitability:check` para preservar `operationalTypeSnapshot` en productos `NON_STOCK`.
+- Se eliminó el warning de Turbopack generado por el acceso dinámico intencional al storage de documentos privados.
+- Se validó funcionalmente el flujo de negocio mediante casos reales antes de promover la release.
+- `main` pasa a representar la referencia estable del producto en `v0.2.0`.
+- Los fixes de estabilización deben reintegrarse también en `develop` para mantener continuidad de desarrollo.
+
+### Alcance consolidado
+
+La release incluye, entre otras capacidades:
+
+- autenticación y multiempresa;
+- RBAC y roles personalizados;
+- database-per-tenant foundation;
+- productos consumibles, retornables y `NON_STOCK`;
+- inventario físico avanzado;
+- disponibilidad y concurrencia;
+- subalquileres;
+- pricing y listas de precios;
+- logística;
+- remitos y entregas;
+- devoluciones;
+- agenda;
+- empleados;
+- transportistas;
+- versionado de Presupuestos;
+- proveedores;
+- compras y recepciones;
+- gastos;
+- cuentas por pagar;
+- cobros y garantías;
+- facturación administrativa;
+- cuenta corriente;
+- monedas y tipos de cambio;
+- rentabilidad;
+- documentos privados;
+- framework de importaciones;
+- reporting y exportaciones.
+
+
+
 
 ### Reportes
 

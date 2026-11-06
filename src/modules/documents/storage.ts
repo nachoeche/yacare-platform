@@ -14,7 +14,7 @@ const BLOCKED_MIME_TYPES = new Set([
 
 function storageRoot() {
   const configured = process.env.PRIVATE_DOCUMENT_STORAGE_PATH?.trim();
-  const root = path.resolve(configured || path.join(os.tmpdir(), "yacare-private-documents"));
+  const root = path.resolve(/* turbopackIgnore: true */ configured || path.join(os.tmpdir(), "yacare-private-documents"));
   const publicRoot = path.resolve(process.cwd(), "public");
   if (root === publicRoot || root.startsWith(`${publicRoot}${path.sep}`)) {
     throw new Error("PRIVATE_DOCUMENT_STORAGE_PATH no puede apuntar dentro de /public.");
