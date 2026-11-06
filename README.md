@@ -306,6 +306,251 @@ Con este módulo, Yacaré incorpora formalmente un Control Plane global para adm
 
 ---
 
+
+## Provisioning controlado de empresas
+
+Yacaré elimina la creación pública e irrestricta de empresas.
+
+A partir de esta etapa, una nueva `Company` sólo puede nacer mediante un proceso controlado desde el Control Plane o mediante un onboarding comercial aprobado.
+
+La regla queda:
+
+```text
+/signup público
+→ no crea Company
+
+Platform Admin
+↓
+Provisioning controlado
+↓
+Company
+TenantConnection
+Subscription
+RBAC
+CompanyModules
+OWNER / invitación
+```
+
+### Registro de usuarios
+
+`/register` deja de funcionar como mecanismo de alta libre de empresas.
+
+El registro queda orientado a usuarios invitados:
+
+```text
+Platform Admin
+↓
+provisiona empresa
+↓
+CompanyInvitation
+↓
+/invite/[token]
+↓
+/register?invite=...
+↓
+creación de User
+↓
+aceptación de invitación
+```
+
+El cliente no puede elegir libremente un `companyId` como autoridad.
+
+### Provisioning transaccional
+
+La creación de una empresa se centraliza en un servicio de provisioning.
+
+La operación crea de forma coordinada:
+
+```text
+Company
++
+TenantConnection
++
+Subscription
++
+RBAC base
++
+CompanyModule[]
++
+OWNER / CompanyInvitation
+```
+
+El tenant comienza en estado:
+
+```text
+PROVISIONING
+```
+
+y sólo pasa a:
+
+```text
+ACTIVE
+```
+
+cuando el proceso concluye correctamente.
+
+Si una operación interna falla, la transacción revierte los registros creados para evitar empresas parcialmente configuradas.
+
+### Registro de intentos
+
+Cada intento de alta queda representado por un registro de provisioning.
+
+Se conservan datos como:
+
+```text
+requestKey
+actorUserId
+companyId
+companyName
+ownerEmail
+planKey
+requestedModules
+status
+errorMessage
+startedAt
+completedAt
+```
+
+Los estados de provisioning son:
+
+```text
+RUNNING
+SUCCEEDED
+FAILED
+```
+
+Esto permite diagnosticar fallas sin dejar datos parciales como fuente de verdad.
+
+### Idempotencia
+
+Cada solicitud utiliza una clave:
+
+```text
+requestKey
+```
+
+con unicidad en base de datos.
+
+Un retry con la misma clave no crea una segunda empresa.
+
+Conceptualmente:
+
+```text
+requestKey = X
+↓
+primer request
+→ Company creada
+
+requestKey = X
+↓
+retry
+→ replay del resultado
+→ no crea otra Company
+```
+
+### OWNER inicial
+
+El provisioning reutiliza el mismo modelo de identidad global.
+
+Si el usuario ya existe:
+
+```text
+User
+↓
+CompanyUser
+↓
+OWNER
+```
+
+Si no existe:
+
+```text
+CompanyInvitation
+↓
+role = OWNER
+```
+
+El Platform Admin no crea ni conoce la contraseña del cliente.
+
+### Módulos iniciales
+
+El provisioning puede recibir el conjunto de módulos contratados.
+
+Se crean registros:
+
+```text
+CompanyModule
+enabled = true
+```
+
+para la empresa recién creada.
+
+En esta etapa se registra el entitlement inicial, pero el enforcement completo sobre navegación, APIs y acciones queda reservado al módulo posterior de Company Modules / Entitlements.
+
+### Endpoint público anterior
+
+La creación libre mediante el onboarding público queda bloqueada.
+
+El endpoint histórico de alta de empresa responde con rechazo de provisioning requerido y ya no puede utilizarse como bypass del Control Plane.
+
+La protección se aplica en backend y no depende solamente de ocultar la interfaz.
+
+### Seguridad
+
+El provisioning no acepta un `companyId` elegido por el cliente como fuente de autoridad.
+
+La identidad de empresa se genera y controla del lado servidor.
+
+El flujo conserva la separación:
+
+```text
+Platform authorization
+↓
+Provisioning
+↓
+Tenant identity
+↓
+RBAC empresarial
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+
+npm run company-provisioning:check
+npm run platform-admin:check
+npm run tenant-db:check
+npm run rbac:check
+npm run audit:check
+
+npm run build
+```
+
+También se validó funcionalmente:
+
+- bloqueo de creación pública de empresas;
+- `/register` limitado al flujo de invitación;
+- alta desde Platform Admin;
+- creación de `TenantConnection`;
+- creación de `Subscription`;
+- creación del RBAC base;
+- creación de módulos iniciales;
+- asignación de OWNER existente;
+- invitación de OWNER inexistente;
+- estado `PROVISIONING → ACTIVE`;
+- idempotencia por `requestKey`;
+- persistencia de intentos `SUCCEEDED` / `FAILED`;
+- aislamiento de datos entre tenants.
+
+Con este módulo, una empresa queda lista para continuar su onboarding sin depender de un signup público arbitrario.
+
+---
+
 ## Funcionalidades actuales
 
 ### Autenticación y multiempresa

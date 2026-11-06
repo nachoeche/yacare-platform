@@ -60,6 +60,12 @@ enum SubscriptionStatus {
   CANCELLED
 }
 
+enum CompanyProvisioningStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
 
 enum EmployeeStatus {
   ACTIVE
@@ -335,6 +341,7 @@ model User {
   sessions           Session[]
   accounts           Account[]
   uploadedDocuments  Document[]           @relation("DocumentUploadedBy")
+  companyProvisionings CompanyProvisioning[] @relation("ProvisioningActor")
 
   @@index([activeCompanyId])
   @@index([platformRole])
@@ -392,6 +399,7 @@ model Company {
   currencies               Currency[]
   exchangeRates            ExchangeRate[]
   documents                Document[]
+  provisioning             CompanyProvisioning?
 
 }
 
@@ -575,6 +583,29 @@ model CompanyModule {
 
   @@unique([companyId, key])
   @@index([companyId, enabled])
+}
+
+model CompanyProvisioning {
+  id             String                    @id @default(cuid())
+  requestKey     String                    @unique
+  status         CompanyProvisioningStatus @default(RUNNING)
+  actorUserId    String
+  companyId      String?                   @unique
+  companyName    String
+  ownerEmail     String
+  planKey        String                    @default("starter")
+  requestedModules Json?
+  errorMessage   String?
+  startedAt      DateTime                  @default(now())
+  completedAt    DateTime?
+  createdAt      DateTime                  @default(now())
+  updatedAt      DateTime                  @updatedAt
+
+  actor   User     @relation("ProvisioningActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+  company Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([actorUserId, createdAt])
 }
 
 model AuditLog {

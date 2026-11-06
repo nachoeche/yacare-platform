@@ -37,7 +37,8 @@
     "import-framework:check": "node scripts/check-import-framework.mjs",
     "reporting:check": "node scripts/check-reporting.mjs",
     "platform-admin:bootstrap": "node --env-file=.env scripts/bootstrap-platform-admin.mjs",
-    "platform-admin:check": "node --env-file=.env scripts/check-platform-admin.mjs"
+    "platform-admin:check": "node --env-file=.env scripts/check-platform-admin.mjs",
+    "company-provisioning:check": "node --env-file=.env scripts/check-company-provisioning.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

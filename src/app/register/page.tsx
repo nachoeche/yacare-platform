@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Building2,
   Eye,
   EyeOff,
   LockKeyhole,
@@ -19,7 +18,6 @@ export default function RegisterPage() {
   const router = useRouter();
 
   const [name, setName] = useState("");
-  const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
@@ -66,6 +64,11 @@ export default function RegisterPage() {
     setError("");
 
     try {
+      if (!inviteToken) {
+        setError("El registro de empresas es controlado por Yacaré. Necesitás una invitación para crear tu cuenta.");
+        return;
+      }
+
       const result = await authClient.signUp.email({
         name: name.trim(),
         email: email.trim(),
@@ -81,43 +84,20 @@ export default function RegisterPage() {
         return;
       }
 
-      if (inviteToken) {
-        const invitationResponse = await fetch("/api/company/invitations/accept", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token: inviteToken }),
-        });
+      const invitationResponse = await fetch("/api/company/invitations/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: inviteToken }),
+      });
 
-        const invitationData = await invitationResponse.json();
+      const invitationData = await invitationResponse.json();
 
-        if (!invitationResponse.ok) {
-          setError(
-            invitationData.error ??
-              "La cuenta fue creada, pero no se pudo aceptar la invitación."
-          );
-          return;
-        }
-      } else {
-        const response = await fetch("/api/onboarding/company", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            companyName: companyName.trim(),
-          }),
-        });
-
-        if (!response.ok) {
-          const data = await response.json();
-
-          setError(
-            data.error ??
-              "La cuenta fue creada, pero no se pudo crear la empresa."
-          );
-
-          return;
-        }
+      if (!invitationResponse.ok) {
+        setError(
+          invitationData.error ??
+            "La cuenta fue creada, pero no se pudo aceptar la invitación."
+        );
+        return;
       }
 
       router.push("/dashboard");
@@ -202,7 +182,7 @@ export default function RegisterPage() {
                     : inviteCompanyName
                       ? `Te vas a unir a ${inviteCompanyName}`
                       : "Completá tus datos para aceptar la invitación"
-                  : "Configurá tu empresa para comenzar"}
+                  : "El alta de empresas se realiza mediante invitación aprobada por Yacaré"}
               </p>
             </div>
 
@@ -236,36 +216,10 @@ export default function RegisterPage() {
                 </div>
               </div>
 
-              {!inviteToken ? (
-              <div>
-                <label
-                  htmlFor="companyName"
-                  className="mb-2 block text-sm font-medium text-neutral-700"
-                >
-                  Empresa
-                </label>
-
-                <div className="relative">
-                  <Building2
-                    size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
-                  />
-
-                  <input
-                    id="companyName"
-                    type="text"
-                    value={companyName}
-                    onChange={(event) =>
-                      setCompanyName(event.target.value)
-                    }
-                    placeholder="Nombre de tu empresa"
-                    autoComplete="organization"
-                    required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
-                  />
+              {!inviteToken && !inviteLoading ? (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-900">
+                  El registro público de empresas está deshabilitado. Solicitá el alta comercial o utilizá el enlace de invitación enviado por Yacaré.
                 </div>
-              </div>
-
               ) : null}
 
               {/* Email */}
@@ -362,7 +316,7 @@ export default function RegisterPage() {
 
               <button
                 type="submit"
-                disabled={loading || inviteLoading || Boolean(inviteToken && !inviteCompanyName)}
+                disabled={loading || inviteLoading || !inviteToken || Boolean(inviteToken && !inviteCompanyName)}
                 className="h-12 w-full rounded-xl bg-emerald-800 font-medium text-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:bg-emerald-900 hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-emerald-700/20 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
                 {loading ? "Creando cuenta..." : "Crear cuenta"}
