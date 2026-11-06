@@ -45,7 +45,8 @@
     "module-providers-global:check": "node scripts/check-global-module-providers.mjs",
     "rbac-completeness:check": "node --env-file=.env scripts/check-rbac-completeness.mjs",
     "company-settings:check": "node scripts/check-company-settings.mjs",
-    "user-profile:check": "node scripts/check-user-profile.mjs"
+    "user-profile:check": "node scripts/check-user-profile.mjs",
+    "navigation-groups:check": "node scripts/check-navigation-groups.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

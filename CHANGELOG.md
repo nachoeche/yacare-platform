@@ -8,6 +8,19 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.37 — Navegación agrupada por dominios
+
+- Se reorganizó la navegación en nueve dominios temáticos definidos por un registry central.
+- Se añadieron `group` y `order` a las 26 rutas existentes, sin cambiar URLs ni permisos.
+- Se centralizó el filtrado por módulo contratado y permiso RBAC en `getVisibleNavigationGroups`.
+- Sidebar desktop y drawer mobile reutilizan `NavigationGroups` y eliminan filtros duplicados.
+- Los grupos vacíos no aparecen; Integraciones queda preparado sin entradas visibles.
+- Se incorporaron secciones plegables, apertura automática del grupo activo y atributos accesibles.
+- Se agregó `npm run navigation-groups:check`; no hay migración de base de datos.
+- Pendientes de validación local: TypeScript, build y pruebas funcionales con diferentes roles y tenants.
+
+
+
 ### P3.36 - Perfil y preferencias del usuario
 
 - Se agregó `Mi perfil` al dropdown personal de Topbar, disponible para usuarios autenticados sin permisos administrativos.

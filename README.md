@@ -8,6 +8,17 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, list
 
 ---
 
+## Navegación agrupada por dominios (P3.37)
+
+La sidebar de escritorio y el drawer mobile utilizan el mismo registry (`src/components/dashboard/navigation.ts`) y el mismo componente (`navigation-groups.tsx`).
+
+- Grupos: General, Ventas, Operaciones, Inventario, Logística, Compras, RRHH, Administración e Integraciones.
+- Cada ruta conserva URL, icono, permiso y `moduleKey`, además de `group` y `order`.
+- El filtro central aplica primero `CompanyModule` y luego RBAC. Los grupos sin opciones autorizadas no se renderizan.
+- Las secciones pueden expandirse/contraerse, la sección de la ruta activa se abre automáticamente y se expone `aria-current` para accesibilidad.
+- Integraciones queda preparado, pero oculto hasta que tenga entradas permitidas.
+- No se cambian permisos, entitlements ni esquema Prisma. Verificar con `npm run navigation-groups:check`, `npm run rbac-completeness:check`, `npx tsc --noEmit` y `npm run build`.
+
 ## Perfil y preferencias del usuario (P3.36)
 
 Accesible desde el menú superior **Mi perfil** (`/dashboard/profile`) para cualquier usuario autenticado, independientemente de su rol en la empresa.
