@@ -8,6 +8,50 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### Variantes de módulos, feature flags y providers por tenant
+
+- Se agregó `ModuleVariant` para resolver variantes funcionales estructuradas por empresa.
+- Se agregó `FeatureFlag` para capacidades puntuales, experimentales o configurables.
+- Se definió una capa central de capabilities separada de `CompanyModule` y RBAC.
+- Se mantuvo la separación `CompanyModule = módulo contratado` y `FeatureFlag = capacidad puntual`.
+- Se agregaron scopes de feature flags `COMPANY`, `ROLE` y `USER`.
+- Se definió prioridad de resolución `USER → ROLE → COMPANY → default`.
+- Se incorporaron defaults seguros para variantes y flags.
+- Las capacidades experimentales permanecen deshabilitadas salvo configuración explícita.
+- Se agregó resolución central de variantes y flags desde `TenantContext`.
+- `TenantContext` expone módulos habilitados, variantes, features y configuración efectiva.
+- Se agregó `GET /api/tenant/capabilities` para diagnóstico de capacidades resueltas del tenant autenticado.
+- Un feature flag no puede habilitar una funcionalidad cuyo módulo padre se encuentre deshabilitado.
+- Los overrides configurados se conservan aunque el módulo se deshabilite y vuelven a ser efectivos al reactivarlo.
+- Los feature flags no reemplazan RBAC ni conceden permisos por sí mismos.
+- Se agregaron eventos de auditoría `PLATFORM_MODULE_VARIANT_CHANGE` y `PLATFORM_FEATURE_FLAG_CHANGE`.
+- Platform Admin permite administrar Variantes y Feature Flags desde `/platform/companies/[id]`.
+- Las claves de variantes y flags se validan contra catálogos centrales.
+- Se agregó soporte de providers intercambiables por tenant.
+- Cada módulo del catálogo deriva un slot `<module>.provider`.
+- Los 25 módulos utilizan `standard` como provider default seguro.
+- Se agregó un registry central y reutilizable de providers.
+- La resolución de providers evita branching hardcodeado por `companyId`, slug o nombre de empresa.
+- La foundation permite registrar providers específicos por módulo sin crear forks globales del producto.
+- Se incorporó carga dinámica para seleccionar la implementación correspondiente al tenant.
+- Clientes se convirtió en el primer módulo integrado de punta a punta con providers reales.
+- Las rutas `/dashboard/clients`, `/api/clients` y `/api/clients/[id]` permanecen estables mientras delegan en el provider seleccionado.
+- El provider `standard` conserva el comportamiento completo existente de Clientes.
+- Se agregó un template reutilizable para crear providers específicos sin copiar innecesariamente el core.
+- Se agregó una foundation global de providers para Catálogo, Recursos, Empleados, Transportistas, Proveedores, Compras, Gastos, Cuentas por pagar, Cobros, Facturación, Cuenta corriente, Monedas, Rentabilidad, Reporting, Packs, Inventario, Pricing, Subalquileres, Logística, Remitos, Devoluciones, Agenda, Presupuestos y Operaciones.
+- La foundation global define selección y fallback; la delegación funcional completa puede incorporarse módulo por módulo cuando exista una necesidad real.
+- Se agregó `npm run module-providers:check`.
+- Se agregó `npm run module-providers-global:check`.
+- Se corrigieron los smoke tests de providers para validar el catálogo dinámico de slots en lugar de depender de strings hardcodeados.
+- Se agregó una variante `demo` de Clientes para validar funcionalmente providers por tenant.
+- La variante Demo reutiliza el comportamiento estándar y modifica únicamente elementos visibles de la interfaz.
+- Se validó `clients.provider = demo` en un tenant mientras otro continuaba utilizando `standard`.
+- Se verificó aislamiento entre tenants, mantenimiento de las mismas URLs públicas y conservación de datos.
+- Se verificó que volver de `demo` a `standard` restaure la experiencia original sin pérdida de información.
+- Se validaron correctamente TypeScript, `module-providers:check`, `module-providers-global:check`, `module-variants:check`, `company-modules:check`, `rbac:check`, `audit:check` y `npm run build`.
+- La arquitectura queda preparada para que cualquier módulo pueda incorporar implementaciones específicas por empresa sin recurrir a `src/company-x`, condicionales dispersos ni forks completos de Yacaré.
+
+
 ### Entitlements / módulos por empresa
 
 - `CompanyModule` pasa a representar entitlements efectivos por tenant.

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentSession } from "@/lib/session";
 import { getMembershipPermissions } from "@/modules/rbac/service";
 import { effectivePermissions } from "@/modules/entitlements/permission-map";
+import { resolveTenantCapabilities, type TenantCapabilities } from "@/modules/capabilities/resolver";
 
 export type TenantContext = {
   userId: string;
@@ -13,6 +14,7 @@ export type TenantContext = {
   role: "OWNER" | "ADMIN" | "MEMBER";
   permissions: string[];
   enabledModules: string[];
+  capabilities: TenantCapabilities;
   company: {
     id: string;
     name: string;
@@ -107,6 +109,12 @@ export async function getTenantContext(): Promise<{
 
   const enabledModuleKeys = enabledModules.map((item) => item.key);
   const permissions = effectivePermissions(rawPermissions, enabledModuleKeys);
+  const capabilities = await resolveTenantCapabilities({
+    companyId: membership.companyId,
+    userId: session.user.id,
+    membershipId: membership.id,
+    enabledModules: enabledModuleKeys,
+  });
 
   return {
     session,
@@ -119,6 +127,7 @@ export async function getTenantContext(): Promise<{
       role: membership.role,
       permissions,
       enabledModules: enabledModuleKeys,
+      capabilities,
       company: {
         id: membership.company.id,
         name: membership.company.name,

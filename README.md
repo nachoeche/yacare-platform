@@ -810,6 +810,416 @@ Con este módulo, Yacaré puede venderse en configuraciones diferentes por empre
 
 ---
 
+
+## Variantes de módulos, feature flags y providers por tenant
+
+Yacaré incorpora una capa central de capacidades para resolver diferencias funcionales entre empresas sin crear forks completos del producto ni condicionales dispersos por cliente.
+
+La arquitectura separa explícitamente:
+
+```text
+Subscription
+→ qué contrató comercialmente la empresa
+
+CompanyModule
+→ qué módulos tiene habilitados
+
+ModuleVariant
+→ qué variante estructurada utiliza un módulo
+
+FeatureFlag
+→ qué capacidad puntual o experimental se habilita
+
+Module Provider
+→ qué implementación concreta ejecuta un módulo
+
+RBAC
+→ qué acciones puede realizar el usuario
+```
+
+Estas capas se complementan y no se reemplazan entre sí.
+
+### Variantes de módulos
+
+`ModuleVariant` permite seleccionar una variante funcional por tenant para un slot determinado.
+
+Ejemplos:
+
+```text
+quotes.editor
+operations.requirements
+reporting.workspace
+clients.provider
+```
+
+Cada slot posee un default seguro.
+
+Cuando una empresa no tiene una variante configurada, Yacaré utiliza el comportamiento estándar.
+
+La regla conceptual es:
+
+```text
+variante del tenant
+↓
+si existe y es válida
+→ utilizarla
+
+si no
+→ fallback seguro STANDARD
+```
+
+Las variantes se resuelven mediante servicios centrales y no mediante condicionales por empresa dentro de componentes o servicios.
+
+Se evita explícitamente:
+
+```text
+if (company.slug === "cliente-x")
+```
+
+o estructuras como:
+
+```text
+src/company-a
+src/company-b
+```
+
+### Feature flags
+
+Se incorpora `FeatureFlag` para activaciones puntuales, experimentales o graduales.
+
+Los flags pueden resolverse por:
+
+```text
+COMPANY
+ROLE
+USER
+```
+
+La prioridad efectiva es:
+
+```text
+USER
+↓
+ROLE
+↓
+COMPANY
+↓
+default del catálogo
+```
+
+Los defaults de capacidades experimentales son seguros y permanecen deshabilitados salvo configuración explícita.
+
+Ejemplos de flags preparados:
+
+```text
+quotes.margin_guard_v2
+operations.requirements_v2
+reporting.executive_kpis
+```
+
+### Relación entre flags, módulos y RBAC
+
+Los feature flags no reemplazan permisos.
+
+La autorización efectiva continúa respetando:
+
+```text
+Session
+↓
+TenantContext
+↓
+CompanyModule
+↓
+RBAC
+↓
+FeatureFlag / Variante
+↓
+Acción
+```
+
+Un flag habilitado no concede por sí mismo acceso a una acción.
+
+Además, un flag asociado a un módulo queda efectivamente deshabilitado si el módulo padre no está contratado o se encuentra apagado.
+
+Ejemplo:
+
+```text
+quotes.margin_guard_v2 = true
+quotes = false
+
+Resultado efectivo:
+quotes.margin_guard_v2 = false
+```
+
+Reactivar el módulo permite volver a utilizar el override previamente configurado.
+
+### Resolver central de capacidades
+
+`TenantContext` consume un resolver central y expone capacidades efectivas del tenant.
+
+La resolución incluye:
+
+```text
+enabledModules
+variants
+features
+featureConfigs
+```
+
+Esto evita variables o decisiones distribuidas entre componentes.
+
+También se incorpora:
+
+```text
+GET /api/tenant/capabilities
+```
+
+para consultar las capacidades resueltas del tenant autenticado y facilitar diagnóstico y validación.
+
+### Providers intercambiables por tenant
+
+P3.33 evoluciona el concepto de variante para permitir que cualquier módulo pueda seleccionar una implementación concreta por empresa.
+
+Cada módulo del catálogo posee conceptualmente un slot:
+
+```text
+<module>.provider
+```
+
+Ejemplos:
+
+```text
+clients.provider
+catalog.provider
+resources.provider
+employees.provider
+quotes.provider
+operations.provider
+invoicing.provider
+reporting.provider
+```
+
+Los 25 módulos del catálogo derivan su provider slot con:
+
+```text
+default = standard
+```
+
+La selección se realiza mediante un registry central y carga dinámica.
+
+Esto permite agregar implementaciones específicas sin alterar el core del módulo ni crear branching por `companyId`.
+
+### Provider standard y providers específicos
+
+Cada módulo puede mantener una implementación:
+
+```text
+providers/standard
+```
+
+y agregar otras cuando un cliente requiera una diferencia real:
+
+```text
+providers/acme
+providers/maga
+providers/enterprise
+```
+
+La arquitectura permite que un provider modifique, según el dominio:
+
+```text
+UI
+servicios
+validaciones
+handlers
+persistencia específica
+comportamiento funcional
+```
+
+sin perder las fronteras comunes de:
+
+```text
+tenant
+CompanyModule
+RBAC
+auditoría
+URLs públicas
+```
+
+No es obligatorio duplicar un módulo completo.
+
+Un provider específico puede reutilizar la implementación estándar y sobrescribir únicamente la parte que cambia.
+
+### Clientes como módulo de referencia
+
+Clientes es el primer módulo integrado de punta a punta con providers reales.
+
+Las rutas públicas permanecen estables:
+
+```text
+/dashboard/clients
+/api/clients
+/api/clients/[id]
+```
+
+pero internamente la resolución sigue:
+
+```text
+Tenant
+↓
+CompanyModule clients
+↓
+ModuleVariant clients.provider
+↓
+Provider registry
+↓
+provider seleccionado
+```
+
+El provider `standard` conserva el comportamiento existente.
+
+También se incorporó un template reutilizable para providers específicos.
+
+### Foundation global de providers
+
+Además de la integración real de Clientes, se incorporó una foundation global para que cualquiera de los 25 módulos pueda adoptar el mismo patrón.
+
+El objetivo es que futuras variantes como:
+
+```text
+quotes.provider = acme
+operations.provider = enterprise
+invoicing.provider = custom
+```
+
+se implementen utilizando el mismo registry y contrato, sin diseñar una arquitectura nueva para cada dominio.
+
+La foundation global define el mecanismo de selección; la delegación funcional completa se incorpora módulo por módulo cuando exista una necesidad real.
+
+### Platform Admin
+
+La administración de cada tenant incorpora secciones específicas para:
+
+```text
+Variantes
+Feature flags
+```
+
+desde:
+
+```text
+/platform/companies/[id]
+```
+
+El Platform Admin puede configurar variantes y flags manteniendo el aislamiento por empresa.
+
+Los cambios utilizan catálogos centrales de claves válidas para impedir valores arbitrarios o inconsistentes.
+
+### Auditoría
+
+Los cambios relevantes quedan auditados mediante eventos específicos:
+
+```text
+PLATFORM_MODULE_VARIANT_CHANGE
+PLATFORM_FEATURE_FLAG_CHANGE
+```
+
+La auditoría conserva información suficiente para identificar:
+
+```text
+actor
+empresa
+slot / flag
+valor anterior
+valor nuevo
+fecha
+```
+
+### Prueba funcional de provider por tenant
+
+Para validar el patrón completo se incorporó temporalmente una variante `demo` del provider de Clientes.
+
+La variante reutiliza el comportamiento estándar y modifica únicamente elementos visibles de la interfaz.
+
+Ejemplo:
+
+```text
+standard
+→ Clientes
+→ Cliente
+
+demo
+→ Clientes - Variante Demo
+→ Cliente / Razón social
+```
+
+La prueba funcional realizada fue:
+
+```text
+Tenant A
+clients.provider = demo
+
+Tenant B
+clients.provider = standard
+```
+
+Se verificó que:
+
+- el Tenant A utiliza la variante Demo;
+- el Tenant B conserva el comportamiento Standard;
+- ambas empresas mantienen las mismas URLs públicas;
+- no se mezclan datos entre tenants;
+- RBAC continúa aplicándose;
+- el CRUD y la persistencia estándar permanecen disponibles;
+- volver de `demo` a `standard` restaura la experiencia original;
+- no se pierden clientes ni información al cambiar de provider.
+
+Esta prueba confirma que una empresa puede utilizar una implementación distinta de un módulo sin forkear globalmente Yacaré.
+
+### Validación técnica
+
+P3.33 fue validado mediante:
+
+```text
+npx tsc --noEmit
+
+npm run module-providers:check
+npm run module-providers-global:check
+npm run module-variants:check
+npm run company-modules:check
+npm run rbac:check
+npm run audit:check
+
+npm run build
+```
+
+Los checks validan, entre otros aspectos:
+
+- existencia de `ModuleVariant` y `FeatureFlag`;
+- unicidad de variantes por slot y empresa;
+- unicidad de overrides por scope;
+- defaults seguros;
+- prioridad `USER → ROLE → COMPANY → default`;
+- aislamiento por tenant;
+- integración con entitlements;
+- que los flags no reemplacen RBAC;
+- auditoría;
+- resolución central desde `TenantContext`;
+- foundation global de providers;
+- 25 slots `<module>.provider`;
+- fallback `standard`;
+- ausencia de forks hardcodeados por empresa;
+- registry dinámico;
+- integración real de Clientes;
+- provider standard;
+- template para providers específicos.
+
+También se validó correctamente el build de producción con Next.js/Turbopack.
+
+Con P3.33, Yacaré queda preparado para ofrecer comportamientos diferenciados por empresa sin sacrificar un core común, permitiendo desde pequeñas variaciones configurables hasta implementaciones completas de un módulo mediante providers intercambiables.
+
+---
+
 ## Funcionalidades actuales
 
 ### Autenticación y multiempresa
