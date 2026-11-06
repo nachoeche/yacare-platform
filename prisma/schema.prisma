@@ -335,11 +335,14 @@ model User {
   id              String   @id @default(cuid())
   email           String   @unique
   name            String
+  firstName       String?
+  lastName        String?
   activeCompanyId String?
   platformRole    PlatformRole @default(USER)
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  preference         UserPreference?
   companies          CompanyUser[]
   activeCompany      Company?            @relation("ActiveCompany", fields: [activeCompanyId], references: [id], onDelete: SetNull)
   invitationsSent    CompanyInvitation[] @relation("InvitationInvitedBy")
@@ -353,6 +356,17 @@ model User {
   @@index([activeCompanyId])
   @@index([platformRole])
   @@map("user")
+}
+
+model UserPreference {
+  userId     String   @id
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  locale     String   @default("es-AR")
+  dateFormat String   @default("DD/MM/YYYY")
+  timeZone   String   @default("America/Argentina/Buenos_Aires")
+  theme      String   @default("system")
+  createdAt  DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
 model Company {

@@ -1,0 +1,18 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read = (p) => fs.readFileSync(p, "utf8");
+const schema = read("prisma/schema.prisma");
+assert.match(schema, /model UserPreference/);
+assert.match(schema, /firstName\s+String\?/);
+assert.match(schema, /lastName\s+String\?/);
+assert.match(schema, /userId\s+String\s+@id/);
+const service = read("src/modules/user-profile/service.ts");
+assert.match(service, /El email requiere verificación/);
+assert.match(service, /new Intl.DateTimeFormat/);
+assert.match(service, /AVATAR_PREFIX/);
+assert.match(service, /activeCompanyId/);
+assert.match(read("src/app/api/profile/route.ts"), /getCurrentSession/);
+assert.match(read("src/app/api/profile/avatar/route.ts"), /getCurrentSession/);
+assert.match(read("src/components/dashboard/topbar.tsx"), /Mi perfil/);
+assert.match(read("src/app/dashboard/profile/page.tsx"), /getUserProfile/);
+console.log("P3.36 user-profile structural checks: OK");
