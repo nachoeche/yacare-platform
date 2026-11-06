@@ -8,7 +8,44 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
-Sin cambios pendientes posteriores a `v0.2.0`.
+### Platform Admin / Control Plane
+
+- Se agregó una capa de administración global de Yacaré separada del RBAC de cada tenant.
+- Se incorporó el rol global `PLATFORM_ADMIN`.
+- `PLATFORM_ADMIN` pertenece al usuario global y no reemplaza ni hereda automáticamente `OWNER`.
+- Se mantiene la separación entre permisos de plataforma y permisos empresariales.
+- Se agregó el panel `/platform`.
+- El acceso a `/platform` se autoriza antes de resolver `TenantContext`.
+- Los usuarios sin privilegios globales no pueden acceder al Control Plane aunque sean `OWNER` de una empresa.
+- Se reutilizan `User`, `Company`, `TenantConnection`, `Subscription`, `CompanyModule` y `AuditLog`.
+- No se creó un segundo modelo de empresas ni un RBAC paralelo para tenants.
+- Se agregó listado global de empresas.
+- Se agregó visualización de estado de tenant.
+- Se agregó visualización de modo `SHARED_DATABASE` / `DEDICATED_DATABASE`.
+- Se agregó visualización de estado de migración y salud.
+- Se agregó creación de empresas desde el Control Plane.
+- La creación inicializa `Company`, `TenantConnection`, `Subscription`, RBAC base y OWNER inicial.
+- Cuando el email del OWNER ya existe, se crea su membership y rol `OWNER`.
+- Cuando el email del OWNER no existe, se crea una `CompanyInvitation` con rol `OWNER`.
+- El Platform Admin no crea ni administra contraseñas de clientes.
+- Se agregó suspensión de tenants.
+- Se agregó reactivación de tenants.
+- Se mantiene el comportamiento fail-safe de la capa database-per-tenant.
+- La reactivación queda condicionada a un estado de infraestructura/migración consistente.
+- Se agregó health check desde el Control Plane.
+- Se agregó administración de metadata `CompanyModule`.
+- La activación/desactivación transversal de módulos en UI y backend queda reservada para la etapa de entitlements por empresa.
+- Se agregaron eventos de auditoría `PLATFORM_COMPANY_CREATE`, `PLATFORM_TENANT_SUSPEND`, `PLATFORM_TENANT_REACTIVATE`, `PLATFORM_TENANT_HEALTH_CHECK`, `PLATFORM_MODULE_CHANGE` y `PLATFORM_ADMIN_BOOTSTRAP`.
+- Se agregó el comando `npm run platform-admin:bootstrap -- <email>` para promover explícitamente un usuario existente al rol global `PLATFORM_ADMIN`.
+- El bootstrap del primer Platform Admin queda auditado.
+- El script de bootstrap no crea usuarios inexistentes.
+- La impersonación queda explícitamente deshabilitada en esta etapa.
+- La arquitectura queda preparada para una futura impersonación temporal, visible, con motivo y auditoría.
+- Se agregó la migración correspondiente al Platform Admin.
+- Se agregó `npm run platform-admin:check`.
+- Se validaron correctamente Prisma, TypeScript, `platform-admin:check`, `tenant-db:check`, `rbac:check`, `audit:check` y `npm run build`.
+- Se validó manualmente el flujo completo de acceso global, alta de empresas, OWNER inicial, suspensión, reactivación, health check y módulos por empresa.
+
 
 ---
 

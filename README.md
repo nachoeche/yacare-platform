@@ -106,6 +106,206 @@ La release fue además validada funcionalmente mediante recorridos reales de neg
 
 ---
 
+
+## Platform Admin / Control Plane
+
+Yacaré incorpora una capa de administración global separada del RBAC de cada empresa.
+
+La separación conceptual queda:
+
+```text
+Yacaré Platform
+├── PLATFORM_ADMIN
+│   └── /platform
+│
+└── Tenants
+    └── /dashboard
+        ├── OWNER
+        ├── ADMIN
+        ├── MEMBER
+        └── Custom roles
+```
+
+`PLATFORM_ADMIN` es un rol global del usuario y no reemplaza ni hereda automáticamente el rol `OWNER` de una empresa.
+
+La autorización de plataforma se resuelve antes de ingresar al `TenantContext`, evitando mezclar privilegios globales con permisos internos de cada tenant.
+
+### Acceso de plataforma
+
+La administración global se encuentra disponible en:
+
+```text
+/platform
+```
+
+El acceso queda limitado a usuarios cuyo rol global sea:
+
+```text
+PLATFORM_ADMIN
+```
+
+Un `OWNER` de empresa que no sea también Platform Admin no obtiene acceso al Control Plane.
+
+### Gestión de empresas y tenants
+
+Desde el Control Plane se puede:
+
+- listar empresas;
+- consultar estado del tenant;
+- consultar modo `SHARED_DATABASE` o `DEDICATED_DATABASE`;
+- consultar estado de migración;
+- consultar información de salud;
+- crear nuevas empresas;
+- asignar el primer `OWNER`;
+- generar invitación de `OWNER` cuando el usuario todavía no existe;
+- suspender tenants;
+- reactivar tenants;
+- ejecutar health checks;
+- consultar y administrar metadata de `Subscription`;
+- consultar y administrar registros de `CompanyModule`.
+
+La creación de una empresa reutiliza la infraestructura multiempresa existente:
+
+```text
+Company
+├── TenantConnection
+├── Subscription
+├── RBAC base
+└── OWNER inicial
+```
+
+No se crea un segundo modelo de compañías ni un sistema paralelo de permisos.
+
+### Primer OWNER
+
+Si el email indicado ya pertenece a un `User` existente:
+
+```text
+User existente
+↓
+CompanyUser
+↓
+OWNER
+```
+
+Si todavía no existe:
+
+```text
+Email nuevo
+↓
+CompanyInvitation
+↓
+role = OWNER
+```
+
+De esta manera, el Platform Admin no necesita crear ni conocer la contraseña del cliente.
+
+### Lifecycle de tenant
+
+El Control Plane permite operar estados del tenant reutilizando `TenantConnection`.
+
+Ejemplo:
+
+```text
+ACTIVE
+↓
+SUSPENDED
+↓
+ACTIVE
+```
+
+La suspensión mantiene el comportamiento fail-safe de la capa database-per-tenant.
+
+La reactivación no se permite cuando el estado de migración o infraestructura no es consistente.
+
+### Módulos por empresa
+
+El Control Plane permite consultar y modificar registros `CompanyModule`.
+
+En esta etapa, esto administra la metadata de capacidades contratadas y deja preparada la base para el enforcement transversal del roadmap posterior.
+
+La activación o desactivación efectiva de módulos en navegación, APIs y funcionalidades pertenece a la siguiente etapa de entitlements por empresa.
+
+### Auditoría de plataforma
+
+Las acciones globales relevantes quedan registradas mediante eventos específicos, incluyendo:
+
+```text
+PLATFORM_COMPANY_CREATE
+PLATFORM_TENANT_SUSPEND
+PLATFORM_TENANT_REACTIVATE
+PLATFORM_TENANT_HEALTH_CHECK
+PLATFORM_MODULE_CHANGE
+PLATFORM_ADMIN_BOOTSTRAP
+```
+
+Esto mantiene trazabilidad independiente de las acciones operativas de cada tenant.
+
+### Bootstrap del primer Platform Admin
+
+El primer administrador global se configura mediante un comando explícito sobre un usuario ya existente:
+
+```text
+npm run platform-admin:bootstrap -- usuario@dominio.com
+```
+
+El script no crea usuarios ni convierte automáticamente a ningún `OWNER` en administrador de plataforma.
+
+La promoción queda auditada.
+
+### Impersonación
+
+La arquitectura del Control Plane contempla soporte futuro para impersonación de tenants, pero permanece deshabilitada en esta etapa.
+
+No se habilita acceso silencioso permanente a datos de clientes.
+
+Una futura implementación deberá incorporar obligatoriamente:
+
+```text
+motivo
++
+expiración
++
+sesión temporal
++
+indicador visual
++
+auditoría
+```
+
+### Validación
+
+La implementación fue validada mediante:
+
+```text
+npx prisma migrate dev
+npx prisma generate
+npx tsc --noEmit
+npm run platform-admin:check
+npm run tenant-db:check
+npm run rbac:check
+npm run audit:check
+npm run build
+```
+
+También se validó funcionalmente:
+
+- bloqueo de `/platform` para usuarios no autorizados;
+- acceso correcto para `PLATFORM_ADMIN`;
+- separación entre `OWNER` y Platform Admin;
+- creación de empresa;
+- asignación de OWNER existente;
+- invitación de OWNER inexistente;
+- suspensión;
+- reactivación;
+- health check;
+- administración de `CompanyModule`;
+- persistencia de auditoría de plataforma.
+
+Con este módulo, Yacaré incorpora formalmente un Control Plane global para administrar el producto sin mezclar privilegios de plataforma con permisos empresariales.
+
+---
+
 ## Funcionalidades actuales
 
 ### Autenticación y multiempresa
