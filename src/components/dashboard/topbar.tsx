@@ -432,6 +432,13 @@ export function Topbar({
                   </div>
                 ) : null}
 
+                {permissions.includes("company.read") ? (
+                  <Link href="/dashboard/settings/company" role="menuitem" onClick={() => setUserMenuOpen(false)} className="flex w-full items-center gap-3 border-b border-neutral-100 px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-neutral-50">
+                    <Building2 size={17} className="text-slate-400" />
+                    Mi empresa
+                  </Link>
+                ) : null}
+
                 {permissions.includes("users.read") ? (
                   <Link
                     href="/dashboard/settings/users"

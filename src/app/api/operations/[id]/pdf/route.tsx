@@ -1,3 +1,4 @@
+import { resolveDocumentBranding } from "@/modules/company-settings/branding";
 import { apiErrorResponse } from "@/lib/api-error";
 import {
   renderToBuffer,
@@ -39,6 +40,8 @@ export async function GET(
   const { company } =
     await getActiveCompany("operations.read");
 
+  const branding = await resolveDocumentBranding(company.id);
+
   const operation =
     await getOperationById(
       company.id,
@@ -66,8 +69,9 @@ export async function GET(
   const buffer =
     await renderToBuffer(
       <OperationPdfDocument
+        companyLogo={branding.logoDataUri}
         companyName={
-          company.name
+          branding.name
         }
         operation={{
           name:

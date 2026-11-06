@@ -1,5 +1,6 @@
 import {
   Document,
+  Image,
   Page,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import type {
 
 type Props = {
   companyName: string;
+  companyLogo?: string | null;
   quote: QuoteDetailView;
 };
 
@@ -254,6 +256,7 @@ const styles = StyleSheet.create({
 
 export function QuotePdfDocument({
   companyName,
+  companyLogo,
   quote,
 }: Props) {
   const rootGroups = quote.groups.filter(
@@ -420,6 +423,7 @@ export function QuotePdfDocument({
       >
         <View style={styles.headerTop}>
           <View>
+            {companyLogo ? <Image src={companyLogo} style={{ width: 84, height: 42, objectFit: "contain", marginBottom: 6 }} /> : null}
             <Text style={styles.brand}>
               {companyName}
             </Text>

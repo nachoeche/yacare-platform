@@ -328,6 +328,7 @@ enum ResourceReservationStatus {
 enum DocumentEntityType {
   EMPLOYEE
   EXPENSE
+  COMPANY
 }
 
 model User {
@@ -358,6 +359,18 @@ model Company {
   id        String   @id @default(cuid())
   name      String
   slug      String   @unique
+  legalName String?
+  taxId String?
+  email String?
+  phone String?
+  website String?
+  address String?
+  city String?
+  province String?
+  postalCode String?
+  country String?
+  timeZone String @default("America/Argentina/Buenos_Aires")
+  logoDocumentId String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -408,8 +421,39 @@ model Company {
   exchangeRates            ExchangeRate[]
   documents                Document[]
   provisioning             CompanyProvisioning?
+  history                  CompanyHistory[]
+  brandingSnapshots        CompanyBrandingSnapshot[]
 
 }
+
+model CompanyBrandingSnapshot {
+  id String @id @default(cuid())
+  companyId String
+  entityType String
+  entityId String
+  name String
+  legalName String?
+  taxId String?
+  logoDocumentId String?
+  capturedAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@unique([companyId, entityType, entityId])
+}
+
+model CompanyHistory {
+  id String @id @default(cuid())
+  companyId String
+  actorUserId String
+  field String
+  previousValue String?
+  nextValue String?
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+}
+
 
 model Document {
   id          String             @id @default(cuid())

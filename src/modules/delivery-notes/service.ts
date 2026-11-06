@@ -1,3 +1,4 @@
+import { captureBrandingSnapshot } from "@/modules/company-settings/branding";
 import { DeliveryNoteStatus, OperationStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { calculateOperationRequirements } from "@/modules/operations/calculations";
@@ -180,7 +181,7 @@ export async function createDeliveryNote(input: {
     });
     const sequenceNumber = (last._max.sequenceNumber ?? 0) + 1;
 
-    return tx.deliveryNote.create({
+    const issuedNote = await tx.deliveryNote.create({
       data: {
         companyId: input.companyId,
         operationId: input.operationId,
@@ -200,6 +201,8 @@ export async function createDeliveryNote(input: {
       },
       include: { items: true, operation: { select: { id: true, name: true } } },
     });
+    await captureBrandingSnapshot(tx, input.companyId, "DELIVERY_NOTE", issuedNote.id);
+    return issuedNote;
   });
 }
 

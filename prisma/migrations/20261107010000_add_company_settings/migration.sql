@@ -1,0 +1,12 @@
+ALTER TYPE "DocumentEntityType" ADD VALUE IF NOT EXISTS 'COMPANY';
+ALTER TABLE "Company" ADD COLUMN "legalName" TEXT, ADD COLUMN "taxId" TEXT, ADD COLUMN "email" TEXT, ADD COLUMN "phone" TEXT, ADD COLUMN "website" TEXT, ADD COLUMN "address" TEXT, ADD COLUMN "city" TEXT, ADD COLUMN "province" TEXT, ADD COLUMN "postalCode" TEXT, ADD COLUMN "country" TEXT, ADD COLUMN "timeZone" TEXT NOT NULL DEFAULT 'America/Argentina/Buenos_Aires', ADD COLUMN "logoDocumentId" TEXT;
+CREATE TABLE "CompanyHistory" ("id" TEXT NOT NULL, "companyId" TEXT NOT NULL, "actorUserId" TEXT NOT NULL, "field" TEXT NOT NULL, "previousValue" TEXT, "nextValue" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "CompanyHistory_pkey" PRIMARY KEY ("id"));
+CREATE INDEX "CompanyHistory_companyId_createdAt_idx" ON "CompanyHistory"("companyId","createdAt");
+ALTER TABLE "CompanyHistory" ADD CONSTRAINT "CompanyHistory_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+INSERT INTO "Permission" ("id", "key", "name", "description", "createdAt", "updatedAt") VALUES ('company-settings-read-p35','company.read','Ver configuración de empresa','Consultar la identidad y preferencias de la empresa.',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP), ('company-settings-manage-p35','company.manage','Administrar empresa','Editar identidad, contacto y branding de la empresa activa.',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT ("key") DO NOTHING;
+INSERT INTO "RolePermission" ("roleId", "permissionId") SELECT r."id", p."id" FROM "Role" r JOIN "Permission" p ON p."key" IN ('company.read','company.manage') WHERE r."key" = 'OWNER' ON CONFLICT DO NOTHING;
+INSERT INTO "RolePermission" ("roleId", "permissionId") SELECT r."id", p."id" FROM "Role" r JOIN "Permission" p ON p."key" = 'company.read' WHERE r."key" IN ('ADMIN','MEMBER') ON CONFLICT DO NOTHING;
+
+CREATE TABLE "CompanyBrandingSnapshot" ("id" TEXT NOT NULL, "companyId" TEXT NOT NULL, "entityType" TEXT NOT NULL, "entityId" TEXT NOT NULL, "name" TEXT NOT NULL, "legalName" TEXT, "taxId" TEXT, "logoDocumentId" TEXT, "capturedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "CompanyBrandingSnapshot_pkey" PRIMARY KEY ("id"));
+CREATE UNIQUE INDEX "CompanyBrandingSnapshot_companyId_entityType_entityId_key" ON "CompanyBrandingSnapshot"("companyId","entityType","entityId");
+ALTER TABLE "CompanyBrandingSnapshot" ADD CONSTRAINT "CompanyBrandingSnapshot_companyId_fkey" FOREIGN KEY ("companyId") REFERENCES "Company"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

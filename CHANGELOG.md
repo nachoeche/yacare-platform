@@ -8,6 +8,21 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.35 — Company Settings
+
+- Se agregó `/dashboard/settings/company` con lectura autorizada, edición restringida y acceso desde el menú de usuario.
+- Se incorporaron campos de identidad fiscal, contacto, ubicación y zona horaria a `Company`, conservando `id` y `slug` inmutables.
+- Se incorporaron `company.read` y `company.manage`, independientes de los entitlements comerciales.
+- Se incorporó `CompanyHistory` para conservar cambios de nombre, razón social e identificación fiscal.
+- Se agregaron eventos de auditoría `COMPANY_SETTINGS_CHANGE` y `COMPANY_BRANDING_CHANGE`.
+- Se habilitó branding privado por compañía: imágenes PNG/JPG/WebP validadas y servidas mediante endpoint autenticado.
+- Se incorporó `CompanyBrandingSnapshot` para congelar identidad y logo de Presupuestos, Remitos y Facturas al emitirse.
+- Se integró nombre y logo al PDF de Presupuestos, Remitos y hoja operativa, con historial inmutable donde existe snapshot.
+- Se evitó la modificación libre de moneda base desde Configuración de empresa.
+- Se agregó migración `20261107010000_add_company_settings` y `npm run company-settings:check`.
+- Se ejecutó el chequeo estático P3.35. Build, migración real y pruebas funcionales pendientes de validación local.
+
+
 ### P3.34 — RBAC Completeness / autorización granular
 
 - Se completó la revisión de permisos granulares y su aplicación consistente en acciones visibles de los módulos, conservando la autorización obligatoria del backend.

@@ -1,3 +1,4 @@
+import { captureBrandingSnapshot } from "@/modules/company-settings/branding";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -250,6 +251,7 @@ export async function updateQuoteStatus(
   }
 
   if (status === "SENT" || status === "ACCEPTED") {
+    await captureBrandingSnapshot(prisma, companyId, "QUOTE", quoteId);
     if (existing.status !== status) {
       await createQuoteVersion(companyId, quoteId, status, status);
     }

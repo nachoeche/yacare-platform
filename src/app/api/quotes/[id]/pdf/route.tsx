@@ -1,3 +1,4 @@
+import { resolveDocumentBranding } from "@/modules/company-settings/branding";
 import { renderToBuffer } from "@react-pdf/renderer";
 
 import { QuotePdfDocument } from "@/components/quotes/quote-pdf-document";
@@ -158,12 +159,13 @@ export async function GET(
       totals,
     };
 
+    const branding = await resolveDocumentBranding(company.id, "QUOTE", quote.id);
+
     const pdfBuffer =
       await renderToBuffer(
         <QuotePdfDocument
-          companyName={
-            company.name
-          }
+          companyName={branding.name}
+          companyLogo={branding.logoDataUri}
           quote={
             serializedQuote
           }

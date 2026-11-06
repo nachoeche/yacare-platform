@@ -1,5 +1,6 @@
 import {
   Document,
+  Image,
   Page,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ type Requirement = {
 
 type Props = {
   companyName: string;
+  companyLogo?: string | null;
 
   operation: {
     name: string;
@@ -179,6 +181,7 @@ const styles =
 
 export function OperationPdfDocument({
   companyName,
+  companyLogo,
   operation,
   requirements,
 }: Props) {
@@ -188,6 +191,7 @@ export function OperationPdfDocument({
         size="A4"
         style={styles.page}
       >
+        {companyLogo ? <Image src={companyLogo} style={{ width: 90, height: 45, objectFit: "contain", marginBottom: 8 }} /> : null}
         <Text
           style={styles.brand}
         >

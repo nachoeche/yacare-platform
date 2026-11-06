@@ -1,3 +1,4 @@
+import { resolveDocumentBranding } from "@/modules/company-settings/branding";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { getDeliveryNote } from "@/modules/delivery-notes/service";
@@ -11,9 +12,11 @@ export async function GET(_request: Request, context: Context) {
     const { id } = await context.params;
     const { company } = await getActiveCompany("delivery_notes.read", "delivery_notes");
     const note = await getDeliveryNote(company.id, id);
+    const branding = await resolveDocumentBranding(company.id, "DELIVERY_NOTE", note.id);
     const buffer = await renderToBuffer(
       <DeliveryNotePdfDocument
-        companyName={company.name}
+        companyName={branding.name}
+        companyLogo={branding.logoDataUri}
         note={{
           number: note.number,
           status: note.status,
