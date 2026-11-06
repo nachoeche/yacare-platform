@@ -6,7 +6,7 @@ import {
 } from "@/modules/subrentals/service";
 
 export default async function SubrentalsPage() {
-  const { company } = await getActiveCompany("inventory.read", "subrentals");
+  const { company, tenant } = await getActiveCompany("subrentals.read", "subrentals");
 
   const [subrentals, options] = await Promise.all([
     listSubrentals(company.id),
@@ -20,6 +20,7 @@ export default async function SubrentalsPage() {
       products={options.products}
       operations={options.operations}
       suppliers={options.suppliers}
+      canManage={tenant.permissions.includes("subrentals.manage")}
     />
   );
 }

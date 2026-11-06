@@ -17,7 +17,7 @@ import {
 
 import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
 
-type Permission = { key: string; name: string; description: string };
+type Permission = { key: string; name: string; description: string; sensitivity?: "standard" | "sensitive" };
 type Role = {
   id: string;
   key: string;
@@ -45,6 +45,26 @@ const GROUP_LABELS: Record<string, string> = {
   inventory: "Stock",
   quotes: "Presupuestos",
   operations: "Operaciones",
+  pricing: "Tarifas",
+  subrentals: "Subalquileres",
+  logistics: "Preparación logística",
+  delivery_notes: "Remitos",
+  returns: "Devoluciones",
+  agenda: "Agenda",
+  accounts_payable: "Cuentas por pagar",
+  payments: "Cobros y garantías",
+  guarantees: "Garantías",
+  invoices: "Facturación",
+  current_accounts: "Cuenta corriente",
+  currencies: "Monedas",
+  profitability: "Rentabilidad",
+  reporting: "Reportes",
+  documents: "Documentos privados",
+  employees: "Empleados",
+  carriers: "Transportistas",
+  suppliers: "Proveedores",
+  purchasing: "Compras",
+  expenses: "Gastos",
   users: "Usuarios",
   roles: "Roles y permisos",
 };
@@ -568,8 +588,14 @@ function PermissionGroupRows({
             <tr key={permission.key} className="border-b border-neutral-100 hover:bg-neutral-50/60">
               <td className="sticky left-0 z-10 bg-white px-5 py-3 hover:bg-neutral-50">
                 <div className="pl-6">
-                  <span className="block font-medium text-slate-800">{permission.name}</span>
-                  <span className="block text-xs text-slate-400">{permission.key}</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="block font-medium text-slate-800">{permission.name}</span>
+                    {permission.sensitivity === "sensitive" ? (
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-700">Sensible</span>
+                    ) : null}
+                  </div>
+                  <span className="mt-0.5 block max-w-[460px] text-xs leading-4 text-slate-500">{permission.description}</span>
+                  <span className="mt-0.5 block text-[11px] font-mono text-slate-400">{permission.key}</span>
                 </div>
               </td>
               {roles.map((role) => {
@@ -737,8 +763,14 @@ function RoleModal({
                       )}
                     />
                     <span>
-                      <span className="font-medium">{permission.name}</span>
-                      <span className="block text-xs text-slate-400">{permission.key}</span>
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{permission.name}</span>
+                        {permission.sensitivity === "sensitive" ? (
+                          <span className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-700">Sensible</span>
+                        ) : null}
+                      </span>
+                      <span className="mt-0.5 block text-xs leading-4 text-slate-500">{permission.description}</span>
+                      <span className="mt-0.5 block text-[11px] font-mono text-slate-400">{permission.key}</span>
                     </span>
                   </label>
                 ))}

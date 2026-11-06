@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function GET(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company } = await getActiveCompany("operations.read", "delivery_notes");
+    const { company } = await getActiveCompany("delivery_notes.read", "delivery_notes");
     const note = await getDeliveryNote(company.id, id);
     const buffer = await renderToBuffer(
       <DeliveryNotePdfDocument

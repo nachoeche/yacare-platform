@@ -16,7 +16,7 @@ const statuses = ["CONFIRMED", "CANCELLED", "COMPLETED"] as const;
 export async function PUT(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
+    const { company, session } = await getActiveCompany("subrentals.manage", "subrentals");
     const body = await request.json();
 
     const updated = await updateDraftSubrental(company.id, id, {
@@ -53,7 +53,7 @@ export async function PUT(request: Request, context: Context) {
 export async function PATCH(request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
+    const { company, session } = await getActiveCompany("subrentals.manage", "subrentals");
     const body = await request.json();
     const status = body.status;
 
@@ -85,7 +85,7 @@ export async function PATCH(request: Request, context: Context) {
 export async function DELETE(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
+    const { company, session } = await getActiveCompany("subrentals.manage", "subrentals");
     await deleteDraftSubrental(company.id, id);
 
     await recordAuditLogSafe({

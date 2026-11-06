@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 export async function PATCH(_request: Request, context: Context) {
   try {
     const { id } = await context.params;
-    const { company, session } = await getActiveCompany("operations.update", "logistics");
+    const { company, session } = await getActiveCompany("logistics.prepare", "logistics");
     const operation = await startLogisticsPreparation(company.id, id);
     await recordAuditLogSafe({
       companyId: company.id, userId: session.user.id, action: AUDIT_ACTIONS.LOGISTICS_PREPARATION_CHANGE,

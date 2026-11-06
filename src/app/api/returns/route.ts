@@ -7,7 +7,7 @@ import { getReturnOverview, registerReturn } from "@/modules/returns/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("operations.read", "returns");
+    const { company } = await getActiveCompany("returns.read", "returns");
     return NextResponse.json(await getReturnOverview(company.id));
   } catch (error) {
     return apiErrorResponse(error, "No se pudieron cargar las devoluciones.", 400);
@@ -16,7 +16,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { company, session } = await getActiveCompany("inventory.adjust", "returns");
+    const { company, session } = await getActiveCompany("returns.register", "returns");
     const body = await request.json();
     const record = await registerReturn({
       companyId: company.id,

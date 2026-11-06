@@ -107,6 +107,29 @@ La release fue además validada funcionalmente mediante recorridos reales de neg
 ---
 
 
+## P3.34 — RBAC Completeness
+
+Esta etapa consolida la aplicación consistente de permisos RBAC en la interfaz y en las operaciones protegidas de Yacaré. La autorización efectiva continúa requiriendo simultáneamente un módulo habilitado para el tenant y el permiso correspondiente del usuario; ocultar una acción en la UI no sustituye la comprobación en backend.
+
+En Subalquileres se distingue `subrentals.read` (consulta) de `subrentals.manage` (acciones de gestión). El componente `SubrentalsPageClient` recibe explícitamente `canManage` para mostrar u ocultar las acciones de creación y edición según los permisos efectivos.
+
+### Validación de cierre
+
+Se ejecutaron satisfactoriamente:
+
+```text
+npx tsc --noEmit
+npm run rbac-completeness:check
+npm run rbac:check
+npm run company-modules:check
+npm run audit:check
+npm run build
+```
+
+También se validaron funcionalmente los accesos por rol, las restricciones de gestión, el rechazo de operaciones no autorizadas por backend, la deshabilitación de módulos y el aislamiento entre empresas.
+
+---
+
 ## Platform Admin / Control Plane
 
 Yacaré incorpora una capa de administración global separada del RBAC de cada empresa.

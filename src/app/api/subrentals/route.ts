@@ -10,7 +10,7 @@ import {
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("inventory.read", "subrentals");
+    const { company } = await getActiveCompany("subrentals.read", "subrentals");
     return NextResponse.json({ subrentals: await listSubrentals(company.id) });
   } catch (error) {
     return NextResponse.json(
@@ -22,7 +22,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const { company, session } = await getActiveCompany("inventory.adjust", "subrentals");
+    const { company, session } = await getActiveCompany("subrentals.manage", "subrentals");
     const body = await request.json();
 
     const created = await createSubrental(company.id, {

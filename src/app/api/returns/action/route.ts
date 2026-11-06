@@ -6,7 +6,7 @@ import { applyReturnInventoryAction } from "@/modules/returns/service";
 
 export async function POST(request: Request) {
   try {
-    const { company, session } = await getActiveCompany("inventory.adjust", "returns");
+    const { company, session } = await getActiveCompany("returns.manage", "returns");
     const body = await request.json();
     const action = String(body.action ?? "");
     if (!["REPAIR_START", "REPAIR_COMPLETE", "WRITE_OFF_LOST"].includes(action)) {

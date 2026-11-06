@@ -23,7 +23,7 @@ const TYPES = new Set([
 
 export async function GET(request: Request) {
   try {
-    const { company } = await getActiveCompany("operations.read", "agenda");
+    const { company } = await getActiveCompany("agenda.read", "agenda");
     const url = new URL(request.url);
     const from = parseDate(url.searchParams.get("from"));
     const to = parseDate(url.searchParams.get("to"));
