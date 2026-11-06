@@ -10447,3 +10447,7 @@ corresponde al primer MVP suficientemente estable y completo para ser presentado
 ## Yacaré
 
 **Tu negocio, en equilibrio.**
+
+## Design System (P3.39)
+
+Los tokens semánticos y componentes reutilizables están documentados en [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). La migración es gradual; la paleta oscura está preparada, pero no se activa automáticamente. Validación: `npm run design-system:check`.

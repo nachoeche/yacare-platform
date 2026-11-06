@@ -47,7 +47,8 @@
     "company-settings:check": "node scripts/check-company-settings.mjs",
     "user-profile:check": "node scripts/check-user-profile.mjs",
     "navigation-groups:check": "node scripts/check-navigation-groups.mjs",
-    "operations-table:check": "node scripts/check-operations-table.mjs"
+    "operations-table:check": "node scripts/check-operations-table.mjs",
+    "design-system:check": "node scripts/check-design-system.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

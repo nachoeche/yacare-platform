@@ -1,65 +1,92 @@
 @import "tailwindcss";
 
+/* P3.39: semantic design tokens; light is the default, dark is opt-in via .dark. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f8faf9;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-subtle: #f1f5f4;
+  --foreground: #102720;
+  --muted: #576a64;
+  --border: #d7e2dd;
+  --primary: #086b50;
+  --primary-hover: #07543f;
+  --primary-foreground: #ffffff;
+  --success: #14804a;
+  --success-soft: #e9f8ee;
+  --warning: #a25b08;
+  --warning-soft: #fff5de;
+  --danger: #bd343b;
+  --danger-soft: #fff0f0;
+  --focus: #16a37c;
+  --radius-control: 0.75rem;
+  --radius-panel: 1rem;
+  --shadow-panel: 0 1px 3px rgb(18 49 38 / 7%);
+}
+
+/* No automatic theme flip: user theme preferences can toggle .dark later. */
+:root.dark, .dark {
+  color-scheme: dark;
+  --background: #0b1815;
+  --surface: #15241f;
+  --surface-raised: #1b2c26;
+  --surface-subtle: #24372f;
+  --foreground: #eef7f1;
+  --muted: #a6b9ae;
+  --border: #385147;
+  --primary: #4ccea2;
+  --primary-hover: #7de1bd;
+  --primary-foreground: #09291d;
+  --success: #66dfa0;
+  --success-soft: #173c2c;
+  --warning: #eab66c;
+  --warning-soft: #45331d;
+  --danger: #ff9d9d;
+  --danger-soft: #4a2528;
+  --focus: #7de1bd;
 }
 
 @theme inline {
   --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-subtle: var(--surface-subtle);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-focus: var(--focus);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+body { background: var(--background); color: var(--foreground); font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif; }
+:where(button, a, input, select, textarea, [role="tab"]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
+input, textarea, select { color: var(--foreground); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 0.75; }
+input:disabled, textarea:disabled, select:disabled { color: var(--muted); cursor: not-allowed; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
-/*
- * Base form contrast.
- * Individual components can still override these values when needed,
- * but editable content should never inherit an overly pale text color.
- */
-input,
-textarea,
-select {
-  color: #0f172a;
-}
-
-input::placeholder,
-textarea::placeholder {
-  color: #94a3b8;
-  opacity: 1;
-}
-
-input:disabled,
-textarea:disabled,
-select:disabled {
-  color: #64748b;
-  cursor: not-allowed;
-}
-
-/*
- * Numeric fields are typed directly in Yacaré. Hide browser steppers to avoid
- * accidental +/- 0.01 changes in prices, costs, quantities and stock values.
- */
-input[type="number"]::-webkit-inner-spin-button,
-input[type="number"]::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"] {
-  appearance: textfield;
-  -moz-appearance: textfield;
-}
+/* Shared patterns (usable by legacy markup while migrations are incremental). */
+.ds-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); box-shadow: var(--shadow-panel); }
+.ds-field { width: 100%; min-height: 2.5rem; padding: .5rem .75rem; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); color: var(--foreground); font-size: .875rem; }
+.ds-field:disabled { background: var(--surface-subtle); opacity: .7; }
+.ds-field[aria-invalid="true"] { border-color: var(--danger); }
+.ds-table { border-collapse: separate; border-spacing: 0; width: 100%; text-align: left; font-size: .875rem; }
+.ds-table th { background: var(--surface-subtle); color: var(--muted); font-weight: 600; }
+.ds-table th, .ds-table td { border-bottom: 1px solid var(--border); padding: .75rem; }
+.ds-table tbody tr:hover { background: var(--surface-subtle); }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
