@@ -66,6 +66,12 @@ enum CompanyProvisioningStatus {
   FAILED
 }
 
+enum FeatureFlagScope {
+  COMPANY
+  ROLE
+  USER
+}
+
 
 enum EmployeeStatus {
   ACTIVE
@@ -362,6 +368,8 @@ model Company {
   tenantConnection    TenantConnection?
   subscription        Subscription?
   modules             CompanyModule[]
+  moduleVariants      ModuleVariant[]
+  featureFlags        FeatureFlag[]
   categories           Category[]
   catalogItems         CatalogItem[]
   stockMovements       StockMovement[]
@@ -584,6 +592,42 @@ model CompanyModule {
 
   @@unique([companyId, key])
   @@index([companyId, enabled])
+}
+
+model ModuleVariant {
+  id            String   @id @default(cuid())
+  companyId     String
+  moduleKey     String
+  slotKey       String
+  variantKey    String
+  config        Json?
+  configVersion Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, slotKey])
+  @@index([companyId, moduleKey])
+  @@index([moduleKey, variantKey])
+}
+
+model FeatureFlag {
+  id        String           @id @default(cuid())
+  companyId String
+  key       String
+  scope     FeatureFlagScope @default(COMPANY)
+  subjectId String           @default("")
+  enabled   Boolean          @default(false)
+  config    Json?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, key, scope, subjectId])
+  @@index([companyId, key])
+  @@index([companyId, scope, subjectId])
 }
 
 model CompanyProvisioning {

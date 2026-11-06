@@ -39,7 +39,10 @@
     "platform-admin:bootstrap": "node --env-file=.env scripts/bootstrap-platform-admin.mjs",
     "platform-admin:check": "node --env-file=.env scripts/check-platform-admin.mjs",
     "company-provisioning:check": "node --env-file=.env scripts/check-company-provisioning.mjs",
-    "company-modules:check": "node --env-file=.env scripts/check-company-modules.mjs"
+    "company-modules:check": "node --env-file=.env scripts/check-company-modules.mjs",
+    "module-variants:check": "node --env-file=.env scripts/check-module-variants.mjs",
+    "module-providers:check": "node scripts/check-module-providers.mjs",
+    "module-providers-global:check": "node scripts/check-global-module-providers.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

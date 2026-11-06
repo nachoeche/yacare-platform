@@ -33,11 +33,15 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 type Props = {
   companyName: string;
   clients: ClientView[];
+  title?: string;
+  primaryColumnLabel?: string;
 };
 
 export function ClientsPageClient({
   companyName,
   clients,
+  title = "Clientes",
+  primaryColumnLabel = "Cliente",
 }: Props) {
   const router = useRouter();
 
@@ -211,7 +215,7 @@ export function ClientsPageClient({
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-900">
-            Clientes
+            {title}
           </h1>
 
           <p className="mt-1 text-neutral-500">
@@ -321,7 +325,7 @@ export function ClientsPageClient({
                 <thead className="bg-neutral-50">
                   <tr className="text-left text-xs font-medium uppercase tracking-wide text-neutral-400">
                     <th className="px-5 py-3">
-                      Cliente
+                      {primaryColumnLabel}
                     </th>
 
                     <th className="px-5 py-3">
