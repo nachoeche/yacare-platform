@@ -1288,6 +1288,16 @@ Con P3.33, Yacaré queda preparado para ofrecer comportamientos diferenciados po
 
 ---
 
+## P3.38 — Operaciones en tabla
+
+El listado `/dashboard/operations` utiliza una tabla de alto volumen con búsqueda, filtros por cliente, estado, responsable y fecha de inicio, ordenamiento por columna, encabezados fijos y paginación de 25/50/100 filas. La selección de columnas se guarda **por usuario** mediante `UserPreference.operationsTableColumns` y se valida en backend.
+
+El botón de creación requiere `operations.create`; la eliminación de borradores requiere `operations.delete` y continúa pasando por la API existente. Abrir una fila navega al detalle anterior sin modificaciones. No hay edición inline de estados, fechas o cantidades. La paginación es client-side para este alcance; no se introduce virtualización ni paginación de base de datos.
+
+Checks: `npm run operations-table:check`, `npx tsc --noEmit`, `npm run build`.
+
+---
+
 ## Funcionalidades actuales
 
 ### Autenticación y multiempresa

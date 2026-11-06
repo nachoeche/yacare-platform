@@ -3,27 +3,16 @@
 import { useModalDismiss } from "@/components/ui/use-modal-dismiss";
 import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
-import Link from "next/link";
 
-import {
-  useMemo,
-  useState,
-} from "react";
+import { useState } from "react";
 
 import {
   useRouter,
 } from "next/navigation";
 
-import {
-  CalendarDays,
-  ClipboardCheck,
-  MapPin,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  Trash2,
-  UserRound,
-} from "lucide-react";
+import { Plus } from "lucide-react";
+import { OperationsTable } from "./operations-table";
+import type { OperationTableColumn } from "@/modules/operations-table/columns";
 
 type OperationType =
   | "EVENT"
@@ -61,7 +50,7 @@ type QuoteOption = {
   };
 };
 
-type OperationListItem = {
+export type OperationListItem = {
   id: string;
 
   name: string;
@@ -135,6 +124,9 @@ type Props = {
 
   acceptedQuotes:
     QuoteOption[];
+  initialColumns: OperationTableColumn[];
+  canCreate: boolean;
+  canDelete: boolean;
 };
 
 type CreateMode =
@@ -207,17 +199,11 @@ export function OperationsClient({
   operations,
   clients,
   acceptedQuotes,
+  initialColumns,
+  canCreate,
+  canDelete,
 }: Props) {
   const router = useRouter();
-
-  const [search, setSearch] =
-    useState("");
-
-  const [statusFilter, setStatusFilter] =
-    useState<"ALL" | OperationStatus>("ALL");
-
-  const [typeFilter, setTypeFilter] =
-    useState<"ALL" | OperationType>("ALL");
 
   const [
     createOpen,
@@ -304,62 +290,6 @@ export function OperationsClient({
     internalNotes,
     setInternalNotes,
   ] = useState("");
-
-  const filtered =
-    useMemo(() => {
-      const term =
-        search
-          .trim()
-          .toLowerCase();
-
-      return operations.filter(
-        (operation) => {
-          const matchesSearch =
-            !term ||
-            [
-              operation.name,
-              operation.client
-                ?.name,
-              operation.location,
-              operation.responsibleName,
-              operation.quote
-                ?.title,
-              typeLabels[
-                operation.type
-              ],
-              statusLabels[
-                operation.status
-              ],
-            ]
-              .filter(Boolean)
-              .some((value) =>
-                String(value)
-                  .toLowerCase()
-                  .includes(term)
-              );
-
-          const matchesStatus =
-            statusFilter === "ALL" ||
-            operation.status === statusFilter;
-
-          const matchesType =
-            typeFilter === "ALL" ||
-            operation.type === typeFilter;
-
-          return (
-            matchesSearch &&
-            matchesStatus &&
-            matchesType
-          );
-        }
-      );
-    }, [
-      search,
-      statusFilter,
-      typeFilter,
-      operations,
-    ]);
-
 
   async function handleDeleteOperation() {
     if (!deleteTarget) return;
@@ -594,7 +524,7 @@ export function OperationsClient({
           </p>
         </div>
 
-        <button
+        {canCreate && <button
           type="button"
           onClick={() => {
             resetForm();
@@ -605,236 +535,15 @@ export function OperationsClient({
           <Plus className="h-4 w-4" />
 
           Nueva operación
-        </button>
+        </button>}
       </div>
 
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-            <input
-              value={search}
-              onChange={(event) =>
-                setSearch(
-                  event.target.value
-                )
-              }
-              placeholder="Buscar por operación, cliente, ubicación, presupuesto..."
-              className="h-10 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-3 text-sm outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-3">
-            <div className="relative">
-              <SlidersHorizontal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-
-              <select
-                value={statusFilter}
-                onChange={(event) =>
-                  setStatusFilter(
-                    event.target.value as "ALL" | OperationStatus
-                  )
-                }
-                className="h-10 rounded-xl border border-neutral-300 bg-white pl-9 pr-9 text-sm text-slate-700 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-              >
-                <option value="ALL">Todos los estados</option>
-                {Object.entries(statusLabels).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <select
-              value={typeFilter}
-              onChange={(event) =>
-                setTypeFilter(
-                  event.target.value as "ALL" | OperationType
-                )
-              }
-              className="h-10 rounded-xl border border-neutral-300 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
-            >
-              <option value="ALL">Todos los tipos</option>
-              {operationTypeOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-neutral-300 bg-white px-6 py-16 text-center">
-          <ClipboardCheck className="mx-auto h-9 w-9 text-slate-400" />
-
-          <h2 className="mt-4 text-base font-semibold text-slate-900">
-            {operations.length === 0
-              ? "Todavía no hay operaciones"
-              : "No encontramos operaciones con esos criterios"}
-          </h2>
-
-          <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-            {operations.length === 0
-              ? "Creá una operación manualmente o a partir de un presupuesto aceptado para empezar a planificar la ejecución."
-              : "Probá con otra búsqueda o limpiá los filtros para volver a ver todas las operaciones."}
-          </p>
-
-          {operations.length === 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                resetForm();
-                setCreateOpen(true);
-              }}
-              className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-medium text-white transition hover:bg-emerald-900"
-            >
-              <Plus className="h-4 w-4" />
-              Nueva operación
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setStatusFilter("ALL");
-                setTypeFilter("ALL");
-              }}
-              className="mt-5 h-10 rounded-xl border border-neutral-300 bg-white px-4 text-sm font-medium text-slate-700 transition hover:bg-neutral-50"
-            >
-              Limpiar filtros
-            </button>
-          )}
-        </div>
-      ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {filtered.map(
-            (operation) => (
-              <div
-                key={operation.id}
-                role="link"
-                tabIndex={0}
-                onClick={() =>
-                  router.push(`/dashboard/operations/${operation.id}`)
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    router.push(`/dashboard/operations/${operation.id}`);
-                  }
-                }}
-                className="group cursor-pointer rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md focus:outline-none focus:ring-4 focus:ring-emerald-600/10"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-semibold text-slate-950">
-                        {
-                          operation.name
-                        }
-                      </h2>
-
-                      <span className="rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                        {
-                          typeLabels[
-                            operation
-                              .type
-                          ]
-                        }
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <OperationStatusBadge status={operation.status} />
-
-                      <span className="text-sm text-slate-500">
-                        {operation.origin === "QUOTE"
-                          ? "Desde presupuesto"
-                          : "Manual"}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    {operation.status === "DRAFT" && operation.confirmedAt === null ? (
-                      <button
-                        type="button"
-                        title="Eliminar borrador"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setDeleteError(null);
-                          setDeleteTarget(operation);
-                        }}
-                        onKeyDown={(event) => event.stopPropagation()}
-                        disabled={deletingId === operation.id}
-                        className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100 focus:opacity-100 disabled:cursor-not-allowed disabled:opacity-30"
-                      >
-                        <Trash2 size={17} />
-                      </button>
-                    ) : null}
-
-                    <span className="text-sm font-medium text-emerald-800 opacity-0 transition group-hover:opacity-100">
-                      Abrir
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-5 grid gap-3 text-sm text-slate-600 md:grid-cols-2">
-                  <div className="flex items-center gap-2">
-                    <UserRound className="h-4 w-4 text-slate-400" />
-
-                    <span>
-                      {operation
-                        .client
-                        ?.name ??
-                        "Sin cliente"}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <CalendarDays className="h-4 w-4 text-slate-400" />
-
-                    <span>
-                      {formatDate(
-                        operation.startsAt
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-slate-400" />
-
-                    <span className="truncate">
-                      {operation.location ??
-                        "Sin ubicación"}
-                    </span>
-                  </div>
-
-                  <div className="text-slate-500">
-                    {formatCount(operation._count.items, "ítem", "ítems")} ·{" "}
-                    {formatCount(operation._count.groups, "grupo", "grupos")}
-                  </div>
-                </div>
-
-                {operation.quote ? (
-                  <Link
-                    href={`/dashboard/quotes/${operation.quote.id}`}
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                    className="mt-4 block rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-900 transition hover:bg-emerald-100"
-                    title="Abrir presupuesto de origen"
-                  >
-                    Presupuesto: {operation.quote.title}
-                  </Link>
-                ) : null}
-              </div>
-            )
-          )}
-        </div>
-      )}
+      <OperationsTable
+        operations={operations}
+        initialColumns={initialColumns}
+        canDelete={canDelete}
+        onDelete={(operation) => { setDeleteError(null); setDeleteTarget(operation); }}
+      />
 
       <DeleteConfirmDialog
         open={deleteTarget !== null}
