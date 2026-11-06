@@ -1,4 +1,4 @@
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
 type Item = {
   nameSnapshot: string;
@@ -9,6 +9,7 @@ type Item = {
 
 type Props = {
   companyName: string;
+  companyLogo?: string | null;
   note: {
     number: string;
     status: string;
@@ -54,12 +55,13 @@ function formatDate(value: string | null) {
   return new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires" }).format(new Date(value));
 }
 
-export function DeliveryNotePdfDocument({ companyName, note, items }: Props) {
+export function DeliveryNotePdfDocument({ companyName, companyLogo, note, items }: Props) {
   return (
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
           <View>
+            {companyLogo ? <Image src={companyLogo} style={{ width: 80, height: 40, objectFit: "contain", marginBottom: 4 }} /> : null}
             <Text style={styles.brand}>{companyName}</Text>
             <Text>Remito de entrega</Text>
           </View>

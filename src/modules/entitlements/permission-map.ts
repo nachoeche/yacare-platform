@@ -32,6 +32,7 @@ const MODULE_BY_PERMISSION_PREFIX: ReadonlyArray<[string, ModuleKey]> = [
 export function moduleForPermission(permission: string): ModuleKey | null {
   if (
     permission === "dashboard.read" ||
+    permission.startsWith("company.") ||
     permission.startsWith("users.") ||
     permission.startsWith("roles.") ||
     permission.startsWith("documents.")

@@ -6,6 +6,7 @@ import type { PermissionKey } from "@/modules/rbac/permissions";
 export type DocumentAction = "read" | "manage";
 
 const ENTITY_PERMISSIONS: Record<DocumentEntityType, { read: PermissionKey; manage: PermissionKey }> = {
+  COMPANY: { read: "company.read", manage: "company.manage" },
   EMPLOYEE: { read: "employees.read", manage: "employees.update" },
   EXPENSE: { read: "expenses.read", manage: "expenses.update" },
 };
@@ -22,6 +23,12 @@ export function entityPermission(entityType: DocumentEntityType, action: Documen
 
 export async function validateDocumentEntity(companyId: string, entityType: DocumentEntityType, entityId: string) {
   if (!entityId) throw new Error("La entidad asociada es obligatoria.");
+  if (entityType === DocumentEntityType.COMPANY) {
+    if (companyId !== entityId) throw new Error("La empresa activa no coincide con el documento.");
+    const entity = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, name: true } });
+    if (!entity) throw new Error("La empresa asociada no existe.");
+    return entity;
+  }
   if (entityType === DocumentEntityType.EMPLOYEE) {
     const entity = await prisma.employee.findFirst({ where: { id: entityId, companyId }, select: { id: true, name: true } });
     if (!entity) throw new Error("La entidad asociada no existe en la empresa activa.");

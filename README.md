@@ -130,6 +130,26 @@ También se validaron funcionalmente los accesos por rol, las restricciones de g
 
 ---
 
+## P3.35 — Configuración de empresa
+
+Ruta: `/dashboard/settings/company` (menú de usuario → **Mi empresa**).
+
+- `company.read`: consulta de los datos de la empresa activa; `company.manage`: edición y gestión del logo. Estos permisos administrativos no dependen de los módulos comerciales habilitados.
+- Edición de nombre comercial, razón social, identificación fiscal, contacto, dirección y zona horaria; la moneda base se muestra como solo lectura y continúa gestionándose desde Monedas.
+- `Company.id` y `Company.slug` son inmutables mediante esta API. Los cambios de identidad (`name`, `legalName`, `taxId`) generan registros `CompanyHistory` y auditoría `COMPANY_SETTINGS_CHANGE`.
+- Logos privados PNG/JPG/WebP de hasta 2 MB; acceso autenticado y guardado mediante storage privado. Se registra `COMPANY_BRANDING_CHANGE`. Los formatos PNG/JPG pueden incorporarse a los PDFs; WebP se muestra en la configuración pero no se incrusta en React PDF.
+- Se agregan snapshots de identidad al **enviar o aceptar Presupuestos**, **emitir Remitos** y **emitir Facturas**. Las próximas reimpresiones de PDFs de Presupuestos/Remitos utilizan esos snapshots; las hojas de Operaciones usan la identidad actual.
+- Los documentos ya emitidos antes de esta migración no tienen snapshot documental retroactivo confiable. Su visualización sigue usando la identidad vigente como fallback. No se fabrican ni reescriben históricos.
+- No se implementan fusiones empresariales ni cambios de `companyId`; esas operaciones requerirán un proceso especializado.
+
+**Migración:** `20261107010000_add_company_settings`. Antes de validar, ejecutar `npx prisma migrate dev` y `npx prisma generate`.
+
+**Chequeos:** `npm run company-settings:check`, `npx tsc --noEmit`, `npm run rbac:check`, `npm run company-modules:check`, `npm run audit:check`, `npm run build`.
+
+**Estado de pruebas:** chequeo estático P3.35 ejecutado en el paquete; build, conexión y pruebas funcionales quedan pendientes de ejecución sobre el ambiente local.
+
+---
+
 ## Platform Admin / Control Plane
 
 Yacaré incorpora una capa de administración global separada del RBAC de cada empresa.

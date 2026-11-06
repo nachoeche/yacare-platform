@@ -1,3 +1,4 @@
+import { captureBrandingSnapshot } from "@/modules/company-settings/branding";
 import { InvoiceStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { postInvoiceCancelledEntry, postInvoiceIssuedEntry } from "@/modules/current-accounts/service";
@@ -271,6 +272,7 @@ export async function issueInvoice(companyId: string, invoiceId: string, issueDa
       data: { status: InvoiceStatus.ISSUED, issueDate, exchangeRateSnapshot: fx.rate, exchangeRateDateSnapshot: fx.rateDate, baseCurrencySnapshot: fx.baseCurrency },
       include: invoiceInclude,
     });
+    await captureBrandingSnapshot(tx, companyId, "INVOICE", invoiceId);
     await postInvoiceIssuedEntry(tx, invoice);
     return withFinancials(invoice);
   });
