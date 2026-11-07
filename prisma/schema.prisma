@@ -342,6 +342,7 @@ model User {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
+  dashboardLayouts   DashboardLayoutPreference[]
   preference         UserPreference?
   companies          CompanyUser[]
   activeCompany      Company?            @relation("ActiveCompany", fields: [activeCompanyId], references: [id], onDelete: SetNull)
@@ -389,6 +390,7 @@ model Company {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  dashboardLayouts     DashboardLayoutPreference[]
   users                CompanyUser[]
   activeUsers          User[]              @relation("ActiveCompany")
   invitations         CompanyInvitation[]
@@ -2311,4 +2313,20 @@ model ResourceReservation {
   @@index([startsAt])
   @@index([endsAt])
   @@index([resourceId, startsAt, endsAt])
+}
+
+// P3.42: one saved dashboard per user/company, never shared across tenants.
+model DashboardLayoutPreference {
+  id        String   @id @default(cuid())
+  userId    String
+  companyId String
+  widgets   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@index([companyId])
 }
