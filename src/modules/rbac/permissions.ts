@@ -2,6 +2,7 @@ export const PERMISSIONS = {
   DASHBOARD_READ: "dashboard.read",
   COMPANY_READ: "company.read",
   COMPANY_MANAGE: "company.manage",
+  INTEGRATIONS_SECRETS_MANAGE: "integrations.secrets.manage",
 
   CLIENTS_READ: "clients.read",
   CLIENTS_CREATE: "clients.create",
@@ -131,6 +132,7 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   sensitivity?: PermissionSensitivity;
 }> = [
   { key: PERMISSIONS.COMPANY_READ, name: "Ver configuración de empresa", description: "Consultar la identidad y preferencias de la empresa." },
+  { key: PERMISSIONS.INTEGRATIONS_SECRETS_MANAGE, name: "Administrar credenciales de integraciones", description: "Registrar, rotar y revocar secretos de las integraciones de la empresa.", sensitivity: "sensitive" },
   { key: PERMISSIONS.COMPANY_MANAGE, name: "Administrar empresa", description: "Editar identidad, contacto y branding de la empresa activa.", sensitivity: "sensitive" },
   { key: PERMISSIONS.DASHBOARD_READ, name: "Ver dashboard", description: "Acceder al dashboard general de la empresa." },
   { key: PERMISSIONS.CLIENTS_READ, name: "Ver clientes", description: "Permite consultar clientes y sus datos comerciales principales." },
@@ -227,7 +229,7 @@ const ALL = PERMISSION_DEFINITIONS.map((item) => item.key);
 
 export const SYSTEM_ROLE_PERMISSIONS: Record<"OWNER" | "ADMIN" | "MEMBER", readonly PermissionKey[]> = {
   OWNER: ALL,
-  ADMIN: ALL.filter((permission) => permission !== PERMISSIONS.ROLES_MANAGE && permission !== PERMISSIONS.COMPANY_MANAGE),
+  ADMIN: ALL.filter((permission) => permission !== PERMISSIONS.ROLES_MANAGE && permission !== PERMISSIONS.COMPANY_MANAGE && permission !== PERMISSIONS.INTEGRATIONS_SECRETS_MANAGE),
   MEMBER: [
     PERMISSIONS.COMPANY_READ,
     PERMISSIONS.DASHBOARD_READ,

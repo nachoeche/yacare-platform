@@ -1546,3 +1546,5 @@ Las versiones `v0.0.1` a `v0.0.7` construyeron progresivamente la base del produ
 - Operaciones.
 
 ---
+
+- P3.44: Added encrypted credential vault foundation, per-company secret references, owner-scoped sensitive RBAC permission, rotation/revocation and audit events.

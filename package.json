@@ -52,6 +52,8 @@
     "dialogs:check": "node scripts/check-dialog-standardization.mjs",
     "dark-mode:check": "node scripts/check-dark-mode.mjs",
     "custom-dashboard:check": "node scripts/check-custom-dashboard.mjs",
+    "secret-vault:check": "node scripts/check-secret-vault.mjs",
+    "secret-vault:provision": "node --env-file=.env scripts/provision-secret-vault-permission.mjs",
     "integration-center:check": "node scripts/check-integration-center.mjs"
   },
   "dependencies": {

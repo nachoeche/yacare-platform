@@ -33,6 +33,7 @@ export function moduleForPermission(permission: string): ModuleKey | null {
   if (
     permission === "dashboard.read" ||
     permission.startsWith("company.") ||
+    permission.startsWith("integrations.") ||
     permission.startsWith("users.") ||
     permission.startsWith("roles.") ||
     permission.startsWith("documents.")
