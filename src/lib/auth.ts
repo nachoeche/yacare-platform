@@ -34,6 +34,27 @@ export const auth = betterAuth({
     enabled: true,
   },
 
+  // Persistent counters are required for multiple instances / serverless.
+  // /sign-in/email is a Better Auth path (without /api/auth prefix).
+  rateLimit: {
+    enabled: true,
+    storage: "database",
+    window: 60,
+    max: 100,
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 3 },
+      "/request-password-reset": { window: 60, max: 3 },
+      "/reset-password": { window: 60, max: 5 },
+    },
+  },
+
+  session: {
+    expiresIn: 60 * 60 * 24 * 7,
+    updateAge: 60 * 60 * 24,
+  },
+
+
   databaseHooks: {
     session: {
       create: {

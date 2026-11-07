@@ -2378,3 +2378,13 @@ model ExchangeRateImport {
   @@unique([companyId, currencyId, rateDate, provider])
   @@index([companyId, createdAt])
 }
+
+// Better Auth persistent rate limiter. Required for distributed/serverless hosting.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}

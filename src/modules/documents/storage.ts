@@ -14,6 +14,14 @@ const BLOCKED_MIME_TYPES = new Set([
 
 function storageRoot() {
   const configured = process.env.PRIVATE_DOCUMENT_STORAGE_PATH?.trim();
+  // Serverless filesystems are ephemeral. Never acknowledge an upload that
+  // would disappear on a new instance, even if a path was configured.
+  if (process.env.VERCEL === "1") {
+    throw new Error("Documentos no disponibles en Vercel: configurar almacenamiento privado persistente antes de habilitarlos.");
+  }
+  if (process.env.NODE_ENV === "production" && !configured) {
+    throw new Error("PRIVATE_DOCUMENT_STORAGE_PATH es obligatorio para almacenamiento local en producción.");
+  }
   const root = path.resolve(/* turbopackIgnore: true */ configured || path.join(os.tmpdir(), "yacare-private-documents"));
   const publicRoot = path.resolve(process.cwd(), "public");
   if (root === publicRoot || root.startsWith(`${publicRoot}${path.sep}`)) {
