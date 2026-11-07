@@ -10468,3 +10468,7 @@ Los tokens semánticos y componentes reutilizables están documentados en [`docs
 - Compras, Gastos, Cobros y Facturación eliminan wrappers locales en favor del Dialog común.
 - Eliminación de proveedores se confirma con diálogo destructivo.
 - Auditoría y pendientes en `docs/DIALOG_AUDIT_P340.md`.
+
+
+### P3.42 — Dashboard personalizable
+Cada usuario puede personalizar Inicio con widgets disponibles según sus permisos y los módulos habilitados de su empresa. Los cambios se guardan por usuario y empresa. Ver `docs/CUSTOM_DASHBOARD.md`.
