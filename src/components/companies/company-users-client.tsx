@@ -41,6 +41,16 @@ type Invitation = {
   };
 };
 
+type EmailDeliveryReason = "EMAIL_NOT_CONFIGURED" | "PROVIDER_ERROR" | null;
+
+function invitationDeliveryMessage(emailSent: boolean, reason: EmailDeliveryReason, sentMessage: string) {
+  if (emailSent) return { type: "success" as const, text: sentMessage };
+  if (reason === "EMAIL_NOT_CONFIGURED") {
+    return { type: "error" as const, text: "La invitación se creó, pero el correo no está configurado. Podés copiar el enlace." };
+  }
+  return { type: "error" as const, text: "La invitación se creó, pero Resend no pudo enviar el correo. Verificá que el destinatario esté autorizado para las pruebas o copiá el enlace." };
+}
+
 export function CompanyUsersClient({
   companyName,
   currentUserId,
@@ -90,12 +100,11 @@ export function CompanyUsersClient({
       }
 
       setLatestLink(data.invitationUrl ?? null);
-      setMessage({
-        type: "success",
-        text: data.emailSent
-          ? `Invitación enviada a ${email.trim()}.`
-          : "Invitación creada. El email todavía no está configurado, podés copiar el enlace manualmente.",
-      });
+      setMessage(invitationDeliveryMessage(
+        data.emailSent === true,
+        data.emailReason ?? null,
+        `Invitación enviada a ${email.trim()}.`,
+      ));
       setEmail("");
       setInviteOpen(false);
       router.refresh();
@@ -151,12 +160,11 @@ export function CompanyUsersClient({
       }
 
       setLatestLink(data.invitationUrl ?? null);
-      setMessage({
-        type: "success",
-        text: data.emailSent
-          ? "Invitación reenviada correctamente."
-          : "Se generó un enlace nuevo. El email todavía no está configurado.",
-      });
+      setMessage(invitationDeliveryMessage(
+        data.emailSent === true,
+        data.emailReason ?? null,
+        "Invitación reenviada correctamente.",
+      ));
       router.refresh();
     } catch (error) {
       setMessage({ type: "error", text: error instanceof Error ? error.message : "Ocurrió un error inesperado." });

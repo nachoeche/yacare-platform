@@ -153,6 +153,7 @@ export async function createCompanyInvitation(input: {
     invitation: created.invitation,
     invitationUrl: created.invitationUrl,
     emailSent: emailResult.sent,
+    emailReason: emailResult.sent ? null : emailResult.reason,
   };
 }
 
