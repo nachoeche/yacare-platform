@@ -33,6 +33,10 @@ Accesible desde el menú superior **Mi perfil** (`/dashboard/profile`) para cual
 
 Validar con `npm run user-profile:check`, `npx tsc --noEmit` y `npm run build` tras aplicar la migración.
 
+## P3.41 — Dark Mode
+
+Yacaré supports a per-user `system` / `light` / `dark` preference from **Mi perfil**, applied to the dashboard using Design System tokens and a legacy-theme compatibility layer. Theme does not affect PDF/export output. See `docs/DARK_MODE.md`.
+
 ## Estado actual
 
 **Versión actual: `v0.2.0`**

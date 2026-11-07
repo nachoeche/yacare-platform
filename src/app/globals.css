@@ -90,3 +90,43 @@ input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 .ds-table th, .ds-table td { border-bottom: 1px solid var(--border); padding: .75rem; }
 .ds-table tbody tr:hover { background: var(--surface-subtle); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+
+
+/* P3.41: Dark-mode compatibility bridge for legacy Tailwind utility classes.
+ * This intentionally stays under :root.dark and does not touch React-PDF or exports.
+ * New code should use semantic tokens rather than relying on these aliases. */
+:root.dark .bg-white, :root.dark .bg-neutral-50, :root.dark .bg-slate-50 { background-color: var(--surface); }
+:root.dark .bg-neutral-100, :root.dark .bg-slate-100 { background-color: var(--surface-subtle); }
+:root.dark .bg-neutral-200, :root.dark .bg-slate-200 { background-color: var(--border); }
+:root.dark .bg-slate-950, :root.dark .bg-slate-900, :root.dark .bg-slate-800 { background-color: var(--surface-raised); }
+:root.dark .text-slate-950, :root.dark .text-slate-900, :root.dark .text-slate-800,
+:root.dark .text-slate-700, :root.dark .text-neutral-900, :root.dark .text-neutral-800,
+:root.dark .text-neutral-700 { color: var(--foreground); }
+:root.dark .text-slate-600, :root.dark .text-slate-500, :root.dark .text-slate-400,
+:root.dark .text-neutral-600, :root.dark .text-neutral-500, :root.dark .text-neutral-400,
+:root.dark .text-neutral-300, :root.dark .text-slate-300 { color: var(--muted); }
+:root.dark .border-slate-100, :root.dark .border-slate-200, :root.dark .border-slate-300,
+:root.dark .border-neutral-100, :root.dark .border-neutral-200, :root.dark .border-neutral-300 { border-color: var(--border); }
+:root.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+:root.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]),
+:root.dark .divide-neutral-100 > :not([hidden]) ~ :not([hidden]) { border-color: var(--border); }
+:root.dark .bg-emerald-50, :root.dark .bg-emerald-100 { background-color: var(--success-soft); }
+:root.dark .bg-amber-50, :root.dark .bg-amber-100, :root.dark .bg-yellow-50 { background-color: var(--warning-soft); }
+:root.dark .bg-red-50, :root.dark .bg-red-100, :root.dark .bg-rose-50, :root.dark .bg-rose-100 { background-color: var(--danger-soft); }
+:root.dark .text-emerald-700, :root.dark .text-emerald-800, :root.dark .text-emerald-900 { color: var(--success); }
+:root.dark .text-amber-700, :root.dark .text-amber-800 { color: var(--warning); }
+:root.dark .text-red-600, :root.dark .text-red-700, :root.dark .text-red-800,
+:root.dark .text-rose-600, :root.dark .text-rose-700 { color: var(--danger); }
+:root.dark .hover\:bg-neutral-50:hover, :root.dark .hover\:bg-neutral-100:hover,
+:root.dark .hover\:bg-slate-50:hover { background-color: var(--surface-subtle); }
+:root.dark input:not([type="checkbox"]):not([type="radio"]),
+:root.dark textarea, :root.dark select { color: var(--foreground); }
+:root.dark input.bg-white, :root.dark textarea.bg-white, :root.dark select.bg-white { background-color: var(--surface-raised); }
+:root.dark input::placeholder, :root.dark textarea::placeholder { color: var(--muted); }
+/* Preserve brand sidebar and white text on strong action buttons. */
+:root.dark .bg-emerald-700, :root.dark .bg-emerald-800 { background-color: #08785a; }
+:root.dark .bg-emerald-700.text-white, :root.dark .bg-emerald-800.text-white { color: #fff; }
+/* Printed and exported documents retain light colors, independent of UI theme. */
+@media print {
+  :root.dark { color-scheme: light; --background: #fff; --surface: #fff; --surface-raised: #fff; --surface-subtle: #f1f5f4; --foreground: #102720; --muted: #576a64; --border: #d7e2dd; }
+}

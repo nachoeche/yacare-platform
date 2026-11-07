@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -65,8 +66,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-[#f4f7f5] p-3 sm:p-4">
-      <div className="grid w-full max-w-7xl overflow-hidden rounded-3xl bg-white shadow-xl lg:h-[calc(100dvh-2rem)] lg:max-h-[900px] lg:grid-cols-2">
+    <main className="flex min-h-dvh items-center justify-center bg-background p-3 sm:p-4">
+      <div className="grid w-full max-w-7xl overflow-hidden rounded-3xl bg-surface shadow-xl lg:h-[calc(100dvh-2rem)] lg:max-h-[900px] lg:grid-cols-2">
 
         {/* Panel izquierdo */}
         <section
@@ -137,20 +138,20 @@ export default function LoginPage() {
           <div className="w-full max-w-[420px]">
             <Link
               href="/"
-              className="mb-8 inline-flex text-xl font-semibold tracking-tight text-[#063b30] lg:hidden"
+              className="mb-8 inline-flex text-xl font-semibold tracking-tight text-foreground lg:hidden"
             >
               Yacaré
             </Link>
 
             {/* Header */}
-            <div className="mb-8">
-              <h2 className="text-3xl font-semibold tracking-tight text-neutral-900">
-                Bienvenido a Yacaré
-              </h2>
-
-              <p className="mt-2 text-neutral-500">
-                Ingresá para continuar
-              </p>
+            <div className="mb-8 flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-3xl font-semibold tracking-tight text-foreground">
+                  Bienvenido a Yacaré
+                </h2>
+                <p className="mt-2 text-muted">Ingresá para continuar</p>
+              </div>
+              <ThemeSwitcher variant="login" />
             </div>
 
             {/* Formulario */}
@@ -158,7 +159,7 @@ export default function LoginPage() {
               <div>
                 <label
                   htmlFor="email"
-                  className="mb-2 block text-sm font-medium text-neutral-700"
+                  className="mb-2 block text-sm font-medium text-foreground"
                 >
                   Email
                 </label>
@@ -166,7 +167,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <Mail
                     size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
                   />
 
                   <input
@@ -177,7 +178,7 @@ export default function LoginPage() {
                     placeholder="tu@email.com"
                     autoComplete="email"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-4 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-border bg-surface pl-11 pr-4 text-foreground outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
                 </div>
               </div>
@@ -185,7 +186,7 @@ export default function LoginPage() {
               <div>
                 <label
                   htmlFor="password"
-                  className="mb-2 block text-sm font-medium text-neutral-700"
+                  className="mb-2 block text-sm font-medium text-foreground"
                 >
                   Contraseña
                 </label>
@@ -193,7 +194,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <LockKeyhole
                     size={18}
-                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400"
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
                   />
 
                   <input
@@ -204,7 +205,7 @@ export default function LoginPage() {
                     placeholder="••••••••"
                     autoComplete="current-password"
                     required
-                    className="h-12 w-full rounded-xl border border-neutral-300 bg-white pl-11 pr-12 text-neutral-900 outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                    className="h-12 w-full rounded-xl border border-border bg-surface pl-11 pr-12 text-foreground outline-none transition placeholder:text-slate-500 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
                   />
 
                   <button
@@ -215,7 +216,7 @@ export default function LoginPage() {
                         ? "Ocultar contraseña"
                         : "Mostrar contraseña"
                     }
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 transition hover:text-neutral-700"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-muted transition hover:text-foreground"
                   >
                     {showPassword ? (
                       <EyeOff size={18} />
@@ -228,7 +229,7 @@ export default function LoginPage() {
 
               {/* Opciones */}
               <div className="flex items-center justify-between gap-4">
-                <label className="flex cursor-pointer items-center gap-2 text-sm text-neutral-600">
+                <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
                   <input
                     type="checkbox"
                     checked={rememberMe}
@@ -238,7 +239,7 @@ export default function LoginPage() {
                     className="peer sr-only"
                   />
 
-                  <span className="flex h-4 w-4 items-center justify-center rounded border border-neutral-300 transition peer-checked:border-emerald-700 peer-checked:bg-emerald-700">
+                  <span className="flex h-4 w-4 items-center justify-center rounded border border-border transition peer-checked:border-emerald-700 peer-checked:bg-emerald-700">
                     {rememberMe && (
                       <Check
                         size={12}
@@ -265,7 +266,7 @@ export default function LoginPage() {
               {error && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700"
+                  className="rounded-xl border border-danger bg-danger-soft px-4 py-3 text-sm text-danger"
                 >
                   {error}
                 </p>
@@ -285,7 +286,7 @@ export default function LoginPage() {
             <div className="my-6 flex items-center gap-4">
               <div className="h-px flex-1 bg-neutral-200" />
 
-              <span className="whitespace-nowrap text-sm text-neutral-400">
+              <span className="whitespace-nowrap text-sm text-muted">
                 o continuá con
               </span>
 
@@ -297,7 +298,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 title="Disponible próximamente"
-                className="flex h-12 items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white font-medium text-neutral-700 transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-neutral-50 hover:shadow-sm"
+                className="flex h-12 items-center justify-center gap-3 rounded-xl border border-border bg-surface font-medium text-foreground transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-surface-subtle hover:shadow-sm"
               >
                 <GoogleIcon />
                 Google
@@ -306,7 +307,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 title="Disponible próximamente"
-                className="flex h-12 items-center justify-center gap-3 rounded-xl border border-neutral-300 bg-white font-medium text-neutral-700 transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-neutral-50 hover:shadow-sm"
+                className="flex h-12 items-center justify-center gap-3 rounded-xl border border-border bg-surface font-medium text-foreground transition hover:-translate-y-0.5 hover:border-neutral-400 hover:bg-surface-subtle hover:shadow-sm"
               >
                 <MicrosoftIcon />
                 Microsoft
@@ -314,7 +315,7 @@ export default function LoginPage() {
             </div>
 
             {/* Register */}
-            <p className="mt-7 text-center text-sm text-neutral-500">
+            <p className="mt-7 text-center text-sm text-muted">
               ¿No tenés una cuenta?{" "}
               <Link
                 href="/register"
@@ -323,6 +324,8 @@ export default function LoginPage() {
                 Crear cuenta
               </Link>
             </p>
+
+
           </div>
         </section>
       </div>

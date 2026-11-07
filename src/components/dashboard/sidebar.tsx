@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { Sprout } from "lucide-react";
 
 import { NavigationGroups } from "@/components/dashboard/navigation-groups";
+import { ThemeSwitcher } from "@/components/theme/theme-switcher";
 
 export function Sidebar({ permissions, enabledModules }: { permissions: string[]; enabledModules: string[] }) {
   const pathname = usePathname();
@@ -49,9 +50,10 @@ export function Sidebar({ permissions, enabledModules }: { permissions: string[]
         </p>
       </div>
 
-      <p className="px-6 pb-5 text-[11px] text-emerald-100/40">
-        Yacaré v0.2.0
-      </p>
+      <div className="flex items-center justify-between px-5 pb-4">
+        <p className="text-[11px] text-emerald-100/40">Yacaré v0.2.0</p>
+        <ThemeSwitcher variant="sidebar" />
+      </div>
     </aside>
   );
 }

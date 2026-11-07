@@ -7,6 +7,16 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 ---
 
 ## [Unreleased]
+
+### Dark Mode (P3.41)
+
+- Applied persisted UserPreference.theme with System/Light/Dark choices.
+- Added an early theme bootstrap and server-backed dashboard theme selection.
+- Added OS theme change and cross-tab synchronization.
+- Added a legacy Tailwind dark compatibility layer and preserved semantic status colors.
+- Kept printed documents and exports independent from app theme.
+- Added `npm run dark-mode:check` and docs/DARK_MODE.md.
+
 ### P3.40 — segunda pasada de unificación de dialogs
 
 - Proveedores y Empleados adoptan Dialog del Design System con footer fijo.
