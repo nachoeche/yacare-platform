@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ grou
     const stamp = new Date().toISOString().slice(0, 10);
     const baseName = `yacare-${group}-${stamp}`;
     if (format === "csv") return new Response(toCsv(sheets), { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${baseName}.csv"`, "Cache-Control": "private, no-store" } });
-    if (format === "xlsx") return new Response(new Uint8Array(toXlsx(sheets)), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${baseName}.xlsx"`, "Cache-Control": "private, no-store" } });
+    if (format === "xlsx") return new Response(new Uint8Array(await toXlsx(sheets)), { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="${baseName}.xlsx"`, "Cache-Control": "private, no-store" } });
     const period = `${url.searchParams.get("from") ?? "inicio"} → ${url.searchParams.get("to") ?? "hoy"}`;
     const pdf = await renderReportingPdf({ companyName: company.name, title: `Reporte ${REPORT_GROUP_LABELS[group]}`, period, sheets });
     return new Response(new Uint8Array(pdf), { headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="${baseName}.pdf"`, "Cache-Control": "private, no-store" } });

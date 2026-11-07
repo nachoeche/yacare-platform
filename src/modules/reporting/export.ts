@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import type { ReportGroup } from "./types";
 
 type Sheet = { name: string; rows: Record<string, string | number | boolean | null | undefined>[] };
@@ -38,11 +38,19 @@ export function toCsv(sheets: Sheet[]) {
   return `\uFEFF${parts.join("\r\n")}`;
 }
 
-export function toXlsx(sheets: Sheet[]) {
-  const workbook = XLSX.utils.book_new();
+export async function toXlsx(sheets: Sheet[]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
   for (const sheet of sheets) {
-    const ws = XLSX.utils.json_to_sheet(sheet.rows.length ? sheet.rows : [{ Resultado: "Sin datos" }]);
-    XLSX.utils.book_append_sheet(workbook, ws, sheet.name.slice(0, 31));
+    const worksheet = workbook.addWorksheet(sheet.name.slice(0, 31));
+    const items = sheet.rows.length ? sheet.rows : [{ Resultado: "Sin datos" }];
+    const headers = Array.from(new Set(items.flatMap((row) => Object.keys(row))));
+    worksheet.addRow(headers);
+    for (const item of items) {
+      worksheet.addRow(headers.map((header) => item[header] ?? null));
+    }
+    worksheet.getRow(1).font = { bold: true };
+    worksheet.views = [{ state: "frozen", ySplit: 1 }];
   }
-  return XLSX.write(workbook, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  const bytes = await workbook.xlsx.writeBuffer();
+  return Buffer.from(bytes);
 }
