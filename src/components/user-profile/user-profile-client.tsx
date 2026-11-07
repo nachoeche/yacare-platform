@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { UserRound, ShieldCheck, Save, Camera } from "lucide-react";
+import { applyThemePreference, isThemePreference } from "@/components/theme/theme-controller";
 
 type Preferences = { locale: string; dateFormat: string; timeZone: string; theme: string };
 type Profile = { id: string; name: string; firstName: string; lastName: string; email: string; emailVerified: boolean; hasAvatar: boolean; preferences: Preferences };
@@ -18,7 +19,9 @@ export function UserProfileClient({ initial }: { initial: Profile }) {
       const response = await fetch("/api/profile", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ firstName: profile.firstName, lastName: profile.lastName, preferences: profile.preferences }) });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "No se pudo guardar el perfil.");
-      setProfile(data); setMessage("Perfil guardado correctamente."); router.refresh();
+      setProfile(data);
+      if (isThemePreference(data.preferences?.theme)) applyThemePreference(data.preferences.theme);
+      setMessage("Perfil guardado correctamente."); router.refresh();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Error al guardar."); }
     finally { setSaving(false); }
   }
@@ -52,7 +55,7 @@ export function UserProfileClient({ initial }: { initial: Profile }) {
       <label className="text-sm font-medium text-slate-700">Formato de fecha<select className={fieldClass} value={profile.preferences.dateFormat} onChange={e=>setPreference("dateFormat",e.target.value)}><option value="DD/MM/YYYY">DD/MM/YYYY</option><option value="MM/DD/YYYY">MM/DD/YYYY</option><option value="YYYY-MM-DD">YYYY-MM-DD</option></select></label>
       <label className="text-sm font-medium text-slate-700">Zona horaria<select className={fieldClass} value={profile.preferences.timeZone} onChange={e=>setPreference("timeZone",e.target.value)}><option value="America/Argentina/Buenos_Aires">Argentina / Buenos Aires</option><option value="America/Montevideo">Uruguay / Montevideo</option><option value="America/Santiago">Chile / Santiago</option><option value="America/Sao_Paulo">Brasil / São Paulo</option><option value="America/Bogota">Colombia / Bogotá</option><option value="America/Mexico_City">México / Ciudad de México</option><option value="UTC">UTC</option></select></label>
       <label className="text-sm font-medium text-slate-700">Tema preferido<select className={fieldClass} value={profile.preferences.theme} onChange={e=>setPreference("theme",e.target.value)}><option value="system">Sistema</option><option value="light">Claro</option><option value="dark">Oscuro</option></select></label>
-    </div><p className="mt-4 text-xs text-slate-500">Las preferencias se guardan globalmente. Su aplicación visual completa en todos los módulos se incorporará progresivamente.</p></section>
+    </div><p className="mt-4 text-xs text-slate-500">El tema se aplica al guardar. Las demás preferencias pueden requerir integración específica por módulo.</p></section>
     <div className="flex flex-wrap items-center justify-between gap-3">{message ? <p role="status" className="text-sm text-emerald-800">{message}</p>:<span/>}<button onClick={()=>void save()} disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-semibold text-white disabled:opacity-50"><Save size={17}/>{saving?"Guardando...":"Guardar cambios"}</button></div>
   </div>;
 }
