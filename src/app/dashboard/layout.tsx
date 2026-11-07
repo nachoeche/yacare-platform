@@ -1,3 +1,4 @@
+import { CrokyAssistant } from "@/components/croky/croky-assistant";
 import { ThemeController } from "@/components/theme/theme-controller";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
@@ -21,6 +22,7 @@ export default async function DashboardLayout({
   return (
     <>
       <ThemeController initialTheme={userTheme} />
+      <CrokyAssistant />
       <div className="flex h-dvh overflow-hidden bg-background">
         <Sidebar permissions={tenant.permissions} enabledModules={tenant.enabledModules} />
 
