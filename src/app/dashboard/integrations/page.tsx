@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
 export default async function IntegrationsPage() {
   const { tenant } = await getActiveCompany("company.read");
   const initial = await listIntegrations(tenant.companyId, tenant.enabledModules);
-  return <IntegrationCenterClient initial={initial} canManage={tenant.permissions.includes("company.manage")} />;
+  return <IntegrationCenterClient initial={initial} canManage={tenant.permissions.includes("company.manage")} canManageSecrets={tenant.permissions.includes("integrations.secrets.manage")} />;
 }

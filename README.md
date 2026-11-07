@@ -10476,3 +10476,6 @@ Cada usuario puede personalizar Inicio con widgets disponibles según sus permis
 
 ### P3.43 — Centro de Integraciones
 La pantalla `/dashboard/integrations` concentra el estado y la configuración no secreta por empresa. Ver `docs/INTEGRATION_CENTER.md`.
+
+### P3.44 Credential / Secret Vault
+Integration secrets use the `SecretStore` abstraction; see `docs/SECRET_VAULT.md`. Enable only after configuring protected external encrypted storage.

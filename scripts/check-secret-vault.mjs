@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+const read = (path) => readFileSync(path, "utf8");
+for (const file of ["src/modules/secret-vault/store.ts", "src/modules/secret-vault/service.ts", "src/app/api/integrations/secrets/route.ts", "src/components/integration-center/secret-controls.tsx", "scripts/provision-secret-vault-permission.mjs"]) assert.ok(existsSync(file), file);
+assert.match(read("src/modules/secret-vault/store.ts"), /aes-256-gcm/);
+assert.match(read("src/modules/secret-vault/store.ts"), /setAAD/);
+assert.match(read("src/modules/secret-vault/service.ts"), /recordAuditLog/);
+assert.match(read("src/modules/secret-vault/service.ts"), /secretRef: newRef/);
+assert.match(read("src/modules/secret-vault/service.ts"), /INTEGRATION_SECRET_REVOKE/);
+assert.match(read("src/app/api/integrations/secrets/route.ts"), /INTEGRATIONS_SECRETS_MANAGE/);
+assert.doesNotMatch(read("src/app/api/integrations/secrets/route.ts"), /getIntegrationSecretForConnector/);
+assert.match(read("src/modules/rbac/permissions.ts"), /integrations\.secrets\.manage/);
+assert.match(read("src/components/integration-center/secret-controls.tsx"), /Rotar credencial/);
+console.log("P3.44 Secret Vault structural checks: OK");
