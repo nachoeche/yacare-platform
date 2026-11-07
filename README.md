@@ -10479,3 +10479,7 @@ La pantalla `/dashboard/integrations` concentra el estado y la configuración no
 
 ### P3.44 Credential / Secret Vault
 Integration secrets use the `SecretStore` abstraction; see `docs/SECRET_VAULT.md`. Enable only after configuring protected external encrypted storage.
+
+
+### P3.45 — Cotizaciones automáticas de monedas
+Configuración por empresa, proveedor intercambiable BCRA/Frankfurter y worker programado con token privado. Ver [docs/EXCHANGE_RATE_PROVIDERS.md](docs/EXCHANGE_RATE_PROVIDERS.md).

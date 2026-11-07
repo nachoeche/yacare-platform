@@ -18,9 +18,11 @@ export const PROVIDERS: readonly IntegrationProvider[] = [
     { key: "environment", label: "Ambiente", kind: "select", help: "Homologación permite preparar pruebas; Producción corresponde a comprobantes reales. No establece la conexión.", options: [{ value: "testing", label: "Homologación (pruebas)" }, { value: "production", label: "Producción (real)" }] },
     { key: "pointOfSale", label: "Punto de venta", kind: "number", help: "Número del punto de venta habilitado en ARCA para la empresa. No cargues certificados ni claves aquí.", placeholder: "Ej.: 5" },
   ] },
-  { id: "exchange_rates", name: "Cotizaciones", description: "Fuentes externas de tipos de cambio.", moduleKey: "currencies", fields: [
-    { key: "source", label: "Fuente de cotizaciones", kind: "text", maxLength: 80, placeholder: "Ej.: BCRA", help: "Nombre de la fuente que usará el futuro conector; escribirlo aquí no activa una consulta automática." },
-    { key: "automatic", label: "Solicitar sincronización automática", kind: "boolean", help: "Preferencia para un conector futuro. Todavía no se ejecutan tareas periódicas." },
+  { id: "exchange_rates", name: "Cotizaciones", description: "Actualización automática de tipos de cambio.", moduleKey: "currencies", fields: [
+    { key: "source", label: "Proveedor", kind: "select", options: [{ value: "bcra", label: "BCRA (estadísticas cambiarias)" }, { value: "frankfurter", label: "Frankfurter (fuentes oficiales agregadas)" }], help: "Cada proveedor publica su metodología y calendario. Se guardan las fechas efectivas de cotización." },
+    { key: "currencies", label: "Monedas", kind: "text", maxLength: 120, placeholder: "USD,EUR", help: "Códigos ISO separados por comas; previamente deben existir y estar activos en Monedas." },
+    { key: "frequency", label: "Frecuencia", kind: "select", options: [{ value: "daily", label: "Diaria" }, { value: "every_6h", label: "Cada 6 horas" }], help: "La frecuencia se aplica cuando se ejecuta el CronJob configurado." },
+    { key: "automatic", label: "Actualización automática", kind: "boolean", help: "Permite sincronizar mediante el worker programado. También podés actualizar manualmente." },
   ] },
   { id: "calendar", name: "Calendarios", description: "Sincronización de agenda con calendarios externos.", moduleKey: "agenda", fields: [
     { key: "calendarName", label: "Nombre del calendario", kind: "text", maxLength: 100, placeholder: "Ej.: Agenda operativa", help: "Nombre de referencia. Vincular una cuenta de calendario requerirá autorización posteriormente." },

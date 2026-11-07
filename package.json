@@ -54,7 +54,8 @@
     "custom-dashboard:check": "node scripts/check-custom-dashboard.mjs",
     "secret-vault:check": "node scripts/check-secret-vault.mjs",
     "secret-vault:provision": "node --env-file=.env scripts/provision-secret-vault-permission.mjs",
-    "integration-center:check": "node scripts/check-integration-center.mjs"
+    "integration-center:check": "node scripts/check-integration-center.mjs",
+    "exchange-rate-providers:check": "node scripts/check-exchange-rate-providers.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

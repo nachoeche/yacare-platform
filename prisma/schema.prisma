@@ -437,6 +437,7 @@ model Company {
   invoices                 Invoice[]
   currencies               Currency[]
   exchangeRates            ExchangeRate[]
+  exchangeRateImports      ExchangeRateImport[]
   documents                Document[]
   provisioning             CompanyProvisioning?
   history                  CompanyHistory[]
@@ -1597,6 +1598,7 @@ model Currency {
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
   exchangeRates ExchangeRate[]
+  exchangeRateImports ExchangeRateImport[]
 
   @@unique([companyId, code])
   @@index([companyId, isActive])
@@ -2357,4 +2359,22 @@ model Integration {
 
   @@unique([companyId, provider])
   @@index([companyId, status])
+}
+
+// P3.45: idempotent per company/currency/date/provider. Historical ExchangeRate remains unchanged.
+model ExchangeRateImport {
+  id String @id @default(cuid())
+  companyId String
+  currencyId String
+  rateDate DateTime @db.Date
+  provider String
+  rate Decimal @db.Decimal(18, 6)
+  exchangeRateId String
+  outcome String
+  createdAt DateTime @default(now())
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  currency Currency @relation(fields: [currencyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, currencyId, rateDate, provider])
+  @@index([companyId, createdAt])
 }

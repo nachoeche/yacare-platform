@@ -150,7 +150,7 @@ const explicitExceptions = [
   "/api/employees/[id]/documents/documents/",
 ];
 const securityMarkers = [
-  "getActiveCompany(", "getActiveTenant(", "getTenantContext(", "getClientsProviderRuntime(", "requirePermission(", "requirePlatformAdmin", "getImportPermission(", "getCurrentSession(",
+  "assertCronAuthorization(", "getActiveCompany(", "getActiveTenant(", "getTenantContext(", "getClientsProviderRuntime(", "requirePermission(", "requirePlatformAdmin", "getImportPermission(", "getCurrentSession(",
 ];
 const unguarded = [];
 for (const file of routeFiles) {

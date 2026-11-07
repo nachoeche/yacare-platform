@@ -8,6 +8,12 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.45 — Cotizaciones automáticas de monedas
+- Adapters BCRA / Frankfurter y configuración por empresa.
+- Sincronización manual y programada, controles RBAC, status y diagnóstico.
+- Importaciones idempotentes sin sobrescribir valores existentes ni documentos emitidos.
+
+
 ### P3.43 — Integration Center
 - Catálogo multiempresa de integraciones, estados PENDING/CONNECTED/ERROR/DISABLED, configuración no secreta, auditoría y autorización RBAC/CompanyModule.
 - La conexión real con terceros y custodia de credenciales quedan reservadas a conectores futuros.
