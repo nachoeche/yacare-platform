@@ -8,6 +8,11 @@ El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP.
 
 ## [Unreleased]
 
+### P3.43 — Integration Center
+- Catálogo multiempresa de integraciones, estados PENDING/CONNECTED/ERROR/DISABLED, configuración no secreta, auditoría y autorización RBAC/CompanyModule.
+- La conexión real con terceros y custodia de credenciales quedan reservadas a conectores futuros.
+
+
 ### P3.42 — Dashboard personalizable
 - Widgets filtrados por CompanyModule y RBAC antes de consultar datos.
 - Layout por usuario y empresa, editor de orden/tamaño y fallback a configuración predeterminada.

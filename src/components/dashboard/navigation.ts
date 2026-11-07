@@ -55,6 +55,7 @@ export type DashboardNavigationItem = {
 };
 
 export const dashboardNavigation: DashboardNavigationItem[] = [
+  { name: "Centro de Integraciones", href: "/dashboard/integrations", group: "integrations", order: 10, icon: PlugZap, permission: "company.read" },
   {
     name: "Inicio",
     href: "/dashboard",
