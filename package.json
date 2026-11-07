@@ -51,7 +51,8 @@
     "design-system:check": "node scripts/check-design-system.mjs",
     "dialogs:check": "node scripts/check-dialog-standardization.mjs",
     "dark-mode:check": "node scripts/check-dark-mode.mjs",
-    "custom-dashboard:check": "node scripts/check-custom-dashboard.mjs"
+    "custom-dashboard:check": "node scripts/check-custom-dashboard.mjs",
+    "integration-center:check": "node scripts/check-integration-center.mjs"
   },
   "dependencies": {
     "@better-auth/prisma-adapter": "^1.7.5",

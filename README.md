@@ -10472,3 +10472,7 @@ Los tokens semánticos y componentes reutilizables están documentados en [`docs
 
 ### P3.42 — Dashboard personalizable
 Cada usuario puede personalizar Inicio con widgets disponibles según sus permisos y los módulos habilitados de su empresa. Los cambios se guardan por usuario y empresa. Ver `docs/CUSTOM_DASHBOARD.md`.
+
+
+### P3.43 — Centro de Integraciones
+La pantalla `/dashboard/integrations` concentra el estado y la configuración no secreta por empresa. Ver `docs/INTEGRATION_CENTER.md`.
