@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { getVisibleNavigationGroups, isDashboardNavigationActive } from "@/components/dashboard/navigation";
+import { NavigationLinkStatus } from "@/components/dashboard/navigation-link-status";
 
 type Props = {
   pathname: string;
@@ -63,6 +64,7 @@ export function NavigationGroups({ pathname, permissions, enabledModules, onNavi
                   >
                     <ItemIcon size={18} strokeWidth={1.8} aria-hidden="true" />
                     <span>{item.name}</span>
+                    <NavigationLinkStatus />
                   </Link>
                 );
               })}

@@ -13,7 +13,14 @@ const css = read("src/app/globals.css");
 assert.match(root, /themeBootstrap/, "Root layout must define the pre-paint theme bootstrap.");
 assert.match(root, /suppressHydrationWarning/, "Root HTML must allow its theme attributes to be initialized before hydration.");
 assert.match(root, /dangerouslySetInnerHTML=\{\{\s*__html:\s*themeBootstrap\s*\}\}/, "Root layout must render the theme bootstrap.");
-assert.match(dashboard, /userPreference\.findUnique/, "Dashboard must read the saved user theme preference.");
+// P5.48 shares one request-scoped workspace snapshot between tenant resolution and the layout.
+// Verify the preference still flows into the controller without reintroducing a DB round trip.
+const workspace = read("src/modules/companies/user-workspace-snapshot.ts");
+assert.match(dashboard, /getUserWorkspaceSnapshot\(session\.user\.id\)/, "Dashboard must load the request-scoped user workspace.");
+assert.match(dashboard, /currentUser\?\.preference\?\.theme/, "Dashboard must derive theme from the saved preference.");
+assert.match(dashboard, /<ThemeController initialTheme=\{userTheme\}/, "Dashboard must pass the resolved theme to ThemeController.");
+assert.match(workspace, /UserPreference/, "Workspace snapshot must query saved user preferences.");
+assert.match(workspace, /pref\.\"theme\"/, "Workspace snapshot must read the saved theme value.");
 assert.match(dashboard, /ThemeController/, "Dashboard must synchronize the authenticated user's theme.");
 assert.doesNotMatch(dashboard, /<script\b/i, "Dashboard must not render the pre-paint script during client navigation.");
 

@@ -130,3 +130,8 @@ input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
 @media print {
   :root.dark { color-scheme: light; --background: #fff; --surface: #fff; --surface-raised: #fff; --surface-subtle: #f1f5f4; --foreground: #102720; --muted: #576a64; --border: #d7e2dd; }
 }
+
+/* P5.49: small, delayed per-link indication; respects reduced motion. */
+@keyframes yacare-nav-indicator { to { transform: rotate(360deg); } }
+.yacare-nav-pending { opacity: 1; animation: yacare-nav-indicator 850ms linear infinite; animation-delay: 120ms; }
+@media (prefers-reduced-motion: reduce) { .yacare-nav-pending { animation: none; border-style: dotted; } }

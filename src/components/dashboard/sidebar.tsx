@@ -7,6 +7,7 @@ import { Sprout } from "lucide-react";
 
 import { NavigationGroups } from "@/components/dashboard/navigation-groups";
 import { ThemeSwitcher } from "@/components/theme/theme-switcher";
+import { NavigationLinkStatus } from "@/components/dashboard/navigation-link-status";
 
 export function Sidebar({ permissions, enabledModules }: { permissions: string[]; enabledModules: string[] }) {
   const pathname = usePathname();
@@ -17,7 +18,7 @@ export function Sidebar({ permissions, enabledModules }: { permissions: string[]
         <Link
           href="/dashboard"
           aria-label="Ir al inicio de Yacaré"
-          className="inline-block rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-300/60"
+          className="inline-flex items-center gap-2 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-300/60"
         >
           <Image
             src="/images/yacare-logo.png"
@@ -27,6 +28,7 @@ export function Sidebar({ permissions, enabledModules }: { permissions: string[]
             priority
             className="h-auto w-36 transition hover:opacity-90"
           />
+          <NavigationLinkStatus />
         </Link>
 
         <p className="mt-2 pl-1 text-xs text-emerald-100/60">
