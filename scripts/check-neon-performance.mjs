@@ -1,0 +1,27 @@
+/** Structural regression guard: this does not substitute a TypeScript build or runtime tests. */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const read = (file) => fs.readFileSync(file, 'utf8');
+const nav = read('src/components/dashboard/navigation-groups.tsx');
+assert.match(nav, /prefetch=\{prefetchHref === item\.href \? null : false\}/);
+assert.match(nav, /onMouseEnter=\{\(\) => setPrefetchHref\(item\.href\)\}/);
+const prisma = read('src/lib/prisma.ts');
+assert.match(prisma, /YACARE_DB_POOL_MAX/);
+assert.match(prisma, /connectionTimeoutMillis:/);
+const config = read('prisma7.config.ts');
+assert.match(config, /DIRECT_URL/);
+const layout = read('src/app/dashboard/layout.tsx');
+assert.match(layout, /preference: \{ select: \{ theme: true \} \}/);
+assert.match(layout, /companies: \{/);
+assert.doesNotMatch(layout, /getUserCompanies\(/);
+const tenant = read('src/modules/companies/tenant-context.ts');
+const permissions = read('src/modules/rbac/service.ts');
+const capabilities = read('src/modules/capabilities/resolver.ts');
+assert.match(tenant, /getMembershipAuthorization\(membership\.id\)/);
+assert.match(tenant, /roleIds: authorization\.roleIds/);
+assert.match(permissions, /roleIds: assigned\.map/);
+assert.match(capabilities, /input\.roleIds \?\?/);
+const widgets = read('src/modules/custom-dashboard/providers.ts');
+assert.match(widgets, /quote\.aggregate\(/);
+assert.doesNotMatch(widgets, /quotes\.reduce\(/);
+console.log('PASS P5.48 Neon: navigation intent, bounded DB pool, direct migrations, layout query, RBAC role reuse, aggregate.');

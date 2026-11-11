@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { getPacks } from "@/modules/packs/queries";
 
 export type PackTotals = {
   cost: number;
@@ -207,4 +208,61 @@ export async function calculatePackPrice(
     );
 
   return totals.price;
+}
+
+/**
+ * Compute totals for an entire tenant-scoped pack list without issuing queries
+ * per pack or per child-pack. The caller must load packs using getPacks(companyId).
+ * Pure in-memory calculation; missing children and cycles fail closed.
+ */
+export function calculateLoadedPackTotals(
+  packs: Awaited<ReturnType<typeof getPacks>>,
+): Map<string, PackTotals> {
+  const byId = new Map(packs.map((pack) => [pack.id, pack]));
+  const memo = new Map<string, PackTotals>();
+
+  function visit(id: string, inPath: Set<string>): PackTotals {
+    if (inPath.has(id)) {
+      throw new Error("Se detectó una referencia circular entre packs.");
+    }
+    const saved = memo.get(id);
+    if (saved) return saved;
+    const pack = byId.get(id);
+    if (!pack) throw new Error("Pack no encontrado.");
+
+    const nextPath = new Set(inPath);
+    nextPath.add(id);
+    let cost = 0;
+    let price = 0;
+
+    for (const item of pack.catalogItems) {
+      const quantity = Number(item.quantity);
+      cost += Number(item.catalogItem.cost ?? 0) * quantity;
+      price += Number(item.catalogItem.price ?? 0) * quantity;
+    }
+    for (const item of pack.resources) {
+      const quantity = Number(item.quantity);
+      cost += Number(item.resource.cost ?? 0) * quantity;
+      price += Number(item.resource.price ?? 0) * quantity;
+    }
+    for (const relation of pack.childPacks) {
+      const child = visit(relation.childPackId, nextPath);
+      const quantity = Number(relation.quantity);
+      cost += child.cost * quantity;
+      price += child.price * quantity;
+    }
+
+    const profit = price - cost;
+    const result: PackTotals = {
+      cost,
+      price,
+      profit,
+      marginPercentage: price > 0 ? (profit / price) * 100 : 0,
+    };
+    memo.set(id, result);
+    return result;
+  }
+
+  for (const pack of packs) visit(pack.id, new Set());
+  return memo;
 }

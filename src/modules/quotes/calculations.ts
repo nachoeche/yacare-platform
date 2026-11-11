@@ -2,57 +2,27 @@ import { prisma } from "@/lib/prisma";
 
 export type QuoteTotals = {
   cost: number;
-
   basePrice: number;
-
   finalPrice: number;
-
   profit: number;
-
   marginPercentage: number;
 };
 
-export async function calculateQuoteTotals(
-  companyId: string,
-  quoteId: string
-): Promise<QuoteTotals> {
-  const quote =
-    await prisma.quote.findFirst({
-      where: {
-        id: quoteId,
-        companyId,
-      },
+type TotalsInput = {
+  finalPrice: { toString(): string } | number | null;
+  groups: Array<{ id: string; parentGroupId: string | null; quantity: { toString(): string } | number }>;
+  items: Array<{
+    groupId: string | null;
+    quantity: { toString(): string } | number;
+    unitCost: { toString(): string } | number;
+    unitPrice: { toString(): string } | number;
+    pricingModeSnapshot: string | null;
+    pricingMultiplierSnapshot: { toString(): string } | number | null;
+  }>;
+};
 
-      select: {
-        finalPrice: true,
-
-        groups: {
-          select: {
-            id: true,
-            parentGroupId: true,
-            quantity: true,
-          },
-        },
-
-        items: {
-          select: {
-            groupId: true,
-            quantity: true,
-            unitCost: true,
-            unitPrice: true,
-            pricingModeSnapshot: true,
-            pricingMultiplierSnapshot: true,
-          },
-        },
-      },
-    });
-
-  if (!quote) {
-    throw new Error(
-      "Presupuesto no encontrado."
-    );
-  }
-
+/** Pure totals evaluation, reused by single-quote and batch reads. */
+export function calculateQuoteTotalsFromData(quote: TotalsInput): QuoteTotals {
   const groupsById =
     new Map(
       quote.groups.map(
@@ -190,4 +160,37 @@ export async function calculateQuoteTotals(
     profit,
     marginPercentage,
   };
+}
+/** Single quote API keeps its original company scoped lookup. */
+export async function calculateQuoteTotals(companyId: string, quoteId: string): Promise<QuoteTotals> {
+  const quote = await prisma.quote.findFirst({
+    where: { id: quoteId, companyId },
+    select: {
+      finalPrice: true,
+      groups: { select: { id: true, parentGroupId: true, quantity: true } },
+      items: { select: {
+        groupId: true, quantity: true, unitCost: true, unitPrice: true,
+        pricingModeSnapshot: true, pricingMultiplierSnapshot: true,
+      } },
+    },
+  });
+  if (!quote) throw new Error("Presupuesto no encontrado.");
+  return calculateQuoteTotalsFromData(quote);
+}
+
+/** One company-scoped batch read, independent of the number of quotes. */
+export async function calculateQuoteTotalsBatch(companyId: string, quoteIds: readonly string[]): Promise<Map<string, QuoteTotals>> {
+  if (!quoteIds.length) return new Map();
+  const quotes = await prisma.quote.findMany({
+    where: { companyId, id: { in: [...new Set(quoteIds)] } },
+    select: {
+      id: true, finalPrice: true,
+      groups: { select: { id: true, parentGroupId: true, quantity: true } },
+      items: { select: {
+        groupId: true, quantity: true, unitCost: true, unitPrice: true,
+        pricingModeSnapshot: true, pricingMultiplierSnapshot: true,
+      } },
+    },
+  });
+  return new Map(quotes.map((quote) => [quote.id, calculateQuoteTotalsFromData(quote)]));
 }

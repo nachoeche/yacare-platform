@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { apiErrorResponse } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
@@ -5,8 +6,8 @@ import { createDeliveryNote, listDeliveryNotes } from "@/modules/delivery-notes/
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("delivery_notes.read", "delivery_notes");
-    return NextResponse.json({ deliveryNotes: await listDeliveryNotes(company.id) });
+    const { company } = await timeServerStep("delivery-notes.list", "authorization", () => getActiveCompany("delivery_notes.read", "delivery_notes"));
+    return NextResponse.json({ deliveryNotes: await timeServerStep("delivery-notes.list", "query", () => listDeliveryNotes(company.id)) });
   } catch (error) {
     return apiErrorResponse(error, "No se pudieron obtener los remitos.", 400);
   }

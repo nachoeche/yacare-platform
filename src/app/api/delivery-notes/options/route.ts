@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { NextResponse } from "next/server";
 
 import { apiErrorResponse } from "@/lib/api-error";
@@ -7,10 +8,10 @@ import { listLogisticsOperations } from "@/modules/logistics/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("delivery_notes.create", "delivery_notes");
+    const { company } = await timeServerStep("delivery-notes.options", "authorization", () => getActiveCompany("delivery_notes.create", "delivery_notes"));
     const [operations, carriers] = await Promise.all([
-      listLogisticsOperations(company.id),
-      carrierOptions(company.id),
+      timeServerStep("delivery-notes.options", "operations", () => listLogisticsOperations(company.id)),
+      timeServerStep("delivery-notes.options", "carriers", () => carrierOptions(company.id)),
     ]);
 
     return NextResponse.json({ operations, carriers });

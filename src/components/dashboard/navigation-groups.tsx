@@ -18,6 +18,8 @@ export function NavigationGroups({ pathname, permissions, enabledModules, onNavi
   const groups = getVisibleNavigationGroups(permissions, enabledModules);
   const activeGroups = groups.filter((group) => group.items.some((item) => isDashboardNavigationActive(pathname, item.href))).map((group) => group.key);
   const [expanded, setExpanded] = useState<string[]>(activeGroups.length ? activeGroups : ["general"]);
+  // Intent-driven prefetch: the dashboard contains many expensive dynamic routes.
+  const [prefetchHref, setPrefetchHref] = useState<string | null>(null);
 
   // Opening a deep link keeps its section visible even after in-app navigation.
   useEffect(() => {
@@ -52,6 +54,9 @@ export function NavigationGroups({ pathname, permissions, enabledModules, onNavi
                   <Link
                     key={item.href}
                     href={item.href}
+                    prefetch={prefetchHref === item.href ? null : false}
+                    onMouseEnter={() => setPrefetchHref(item.href)}
+                    onFocus={() => setPrefetchHref(item.href)}
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-300 ${active ? "bg-emerald-600/80 text-white shadow-sm" : "text-emerald-50/80 hover:bg-white/5 hover:text-white"}`}

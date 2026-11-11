@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { NextResponse } from "next/server";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { getOperationsAgenda } from "@/modules/operations/agenda";
@@ -23,7 +24,7 @@ const TYPES = new Set([
 
 export async function GET(request: Request) {
   try {
-    const { company } = await getActiveCompany("agenda.read", "agenda");
+    const { company } = await timeServerStep("agenda.list", "authorization", () => getActiveCompany("agenda.read", "agenda"));
     const url = new URL(request.url);
     const from = parseDate(url.searchParams.get("from"));
     const to = parseDate(url.searchParams.get("to"));
@@ -45,12 +46,12 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "Tipo inválido." }, { status: 400 });
     }
 
-    const events = await getOperationsAgenda(company.id, from, to, {
+    const events = await timeServerStep("agenda.list", "query", () => getOperationsAgenda(company.id, from, to, {
       status,
       type,
       clientId: normalizeFilter(url.searchParams.get("clientId")),
       responsibleName: normalizeFilter(url.searchParams.get("responsibleName")),
-    });
+    }));
 
     return NextResponse.json({ events });
   } catch (error) {

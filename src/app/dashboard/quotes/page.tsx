@@ -1,26 +1,26 @@
 import { getActiveCompany } from "@/modules/companies/get-active-company";
-import { calculateQuoteTotals } from "@/modules/quotes/calculations";
+import { calculateQuoteTotalsBatch } from "@/modules/quotes/calculations";
 import {
-  getQuoteBuilderOptions,
+  getQuoteListOptions,
   getQuotes,
 } from "@/modules/quotes/queries";
 
 import { QuotesPageClient } from "@/components/quotes/quotes-page-client";
 
 export default async function QuotesPage() {
+  const startedAt = performance.now();
   const { company } = await getActiveCompany("quotes.read");
 
   const [quotes, options] = await Promise.all([
     getQuotes(company.id),
-    getQuoteBuilderOptions(company.id),
+    getQuoteListOptions(company.id),
   ]);
 
-  const quotesWithTotals = await Promise.all(
-    quotes.map(async (quote) => {
-      const totals = await calculateQuoteTotals(
-        company.id,
-        quote.id
-      );
+  const readDuration = performance.now() - startedAt;
+  const totalsByQuote = await calculateQuoteTotalsBatch(company.id, quotes.map((quote) => quote.id));
+  const quotesWithTotals = quotes.map((quote) => {
+      const totals = totalsByQuote.get(quote.id);
+      if (!totals) throw new Error("No se pudieron calcular los totales del presupuesto.");
 
       return {
         id: quote.id,
@@ -49,8 +49,11 @@ export default async function QuotesPage() {
 
         totals,
       };
-    })
-  );
+    });
+
+  if (process.env.YACARE_PERF_LOGS === "1") {
+    console.info(`[PERF] quotes.list rows=${quotes.length} context+list=${readDuration.toFixed(0)}ms total=${(performance.now() - startedAt).toFixed(0)}ms`);
+  }
 
   const builderOptions = {
     clients: options.clients.map((client) => ({

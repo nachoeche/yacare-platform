@@ -1,6 +1,6 @@
 import { LogisticsStatus, OperationStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { calculateOperationRequirements } from "@/modules/operations/calculations";
+import { calculateOperationRequirements, calculateLoadedOperationRequirements } from "@/modules/operations/calculations";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -14,12 +14,14 @@ export async function listLogisticsOperations(companyId: string) {
     include: {
       client: { select: { id: true, name: true } },
       logisticsPreparationItems: true,
+      groups: true,
+      items: true,
     },
     orderBy: [{ startsAt: "asc" }, { createdAt: "desc" }],
   });
 
-  return Promise.all(operations.map(async (operation) => {
-    const requirements = await calculateOperationRequirements(companyId, operation.id);
+  return operations.map((operation) => {
+    const requirements = calculateLoadedOperationRequirements(operation);
     const preparedByProduct = new Map(
       operation.logisticsPreparationItems.map((item) => [item.catalogItemId, Number(item.preparedQuantity)])
     );
@@ -52,7 +54,7 @@ export async function listLogisticsOperations(companyId: string) {
         pending: products.reduce((sum, item) => sum + item.pending, 0),
       },
     };
-  }));
+  });
 }
 
 export async function startLogisticsPreparation(companyId: string, operationId: string) {

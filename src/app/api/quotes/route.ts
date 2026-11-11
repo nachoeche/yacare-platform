@@ -8,6 +8,7 @@ import {
 
 import {
   calculateQuoteTotals,
+  calculateQuoteTotalsBatch,
 } from "@/modules/quotes/calculations";
 
 import {
@@ -45,23 +46,12 @@ export async function GET() {
         company.id
       );
 
-    const quotesWithTotals =
-      await Promise.all(
-        quotes.map(
-          async (quote) => {
-            const totals =
-              await calculateQuoteTotals(
-                company.id,
-                quote.id
-              );
-
-            return {
-              ...quote,
-              totals,
-            };
-          }
-        )
-      );
+    const totalsByQuote = await calculateQuoteTotalsBatch(company.id, quotes.map((quote) => quote.id));
+    const quotesWithTotals = quotes.map((quote) => {
+      const totals = totalsByQuote.get(quote.id);
+      if (!totals) throw new Error("No se pudieron calcular los totales del presupuesto.");
+      return { ...quote, totals };
+    });
 
     return Response.json(
       quotesWithTotals

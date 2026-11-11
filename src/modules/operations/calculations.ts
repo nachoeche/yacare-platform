@@ -70,6 +70,27 @@ export async function calculateOperationRequirements(
     );
   }
 
+  return calculateLoadedOperationRequirements(operation);
+}
+
+// Pure calculation reused by list endpoints that already loaded groups/items.
+// Keeps the same multiplier, grouping and cycle-detection logic as the
+// single-operation path, without additional database round trips.
+export function calculateLoadedOperationRequirements(operation: {
+  groups: Array<{ id: string; quantity: Prisma.Decimal; parentGroupId: string | null }>;
+  items: Array<{
+    groupId: string | null;
+    quantity: Prisma.Decimal;
+    unitCost: Prisma.Decimal;
+    type: "PRODUCT" | "SERVICE" | "RESOURCE";
+    sourceCatalogItemId: string | null;
+    sourceResourceId: string | null;
+    operationalTypeSnapshot: "CONSUMABLE" | "RETURNABLE" | "NON_STOCK" | null;
+    name: string;
+    description: string | null;
+    unit: string | null;
+  }>;
+}): OperationRequirementsSummary {
   const groupMap =
     new Map(
       operation.groups.map(

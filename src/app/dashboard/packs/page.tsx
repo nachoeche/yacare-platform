@@ -12,7 +12,7 @@ import {
 } from "@/modules/packs/queries";
 
 import {
-  calculatePackTotals,
+  calculateLoadedPackTotals,
 } from "@/modules/packs/cost";
 
 export default async function PacksPage() {
@@ -29,14 +29,12 @@ export default async function PacksPage() {
     ),
   ]);
 
+  const totalsById = calculateLoadedPackTotals(packs);
+
   const serializedPacks =
     await Promise.all(
       packs.map(async (pack) => {
-        const totals =
-          await calculatePackTotals(
-            company.id,
-            pack.id
-          );
+        const totals = totalsById.get(pack.id)!;
 
         return {
           id: pack.id,
@@ -129,11 +127,8 @@ export default async function PacksPage() {
     await Promise.all(
       builderOptions.packs.map(
         async (pack) => {
-          const totals =
-            await calculatePackTotals(
-              company.id,
-              pack.id
-            );
+          const totals = totalsById.get(pack.id);
+          if (!totals) throw new Error("Pack no encontrado.");
 
           return {
             id: pack.id,

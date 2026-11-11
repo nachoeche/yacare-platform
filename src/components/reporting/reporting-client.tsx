@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BarChart3, Download, FileSpreadsheet, FileText } from "lucide-react";
 
@@ -10,16 +10,23 @@ const money=(v:number,c="ARS")=>new Intl.NumberFormat("es-AR",{style:"currency",
 const number=(v:number)=>new Intl.NumberFormat("es-AR",{maximumFractionDigits:2}).format(v);
 const date=(v:string|null|undefined)=>v?new Intl.DateTimeFormat("es-AR").format(new Date(v)):"—";
 
-export function ReportingClient({companyName,groups,reports,initialFrom,initialTo}:{companyName:string;groups:Group[];reports:Record<string,any>;initialFrom:string;initialTo:string}){
-  const router=useRouter(); const [group,setGroup]=useState<Group>(groups[0]??"commercial"); const [from,setFrom]=useState(initialFrom); const [to,setTo]=useState(initialTo);
+export function ReportingClient({companyName,groups,reports,initialGroup,initialFrom,initialTo}:{companyName:string;groups:Group[];reports:Record<string,any>;initialGroup?:Group;initialFrom:string;initialTo:string}){
+  const router=useRouter(); const [isPending,startTransition]=useTransition(); const group=initialGroup??groups[0]??"commercial"; const [from,setFrom]=useState(initialFrom); const [to,setTo]=useState(initialTo);
   const report=reports[group];
-  const apply=()=>{const p=new URLSearchParams();if(from)p.set("from",from);if(to)p.set("to",to);router.push(`/dashboard/reports${p.size?`?${p}`:""}`)};
+  const navigate=(nextGroup:Group,nextFrom=from,nextTo=to)=>{
+    const p=new URLSearchParams({group:nextGroup});
+    if(nextFrom)p.set("from",nextFrom);
+    if(nextTo)p.set("to",nextTo);
+    startTransition(()=>router.push(`/dashboard/reports?${p.toString()}`));
+  };
+  const apply=()=>navigate(group);
   const exportUrl=(format:string)=>{const p=new URLSearchParams({format});if(from)p.set("from",from);if(to)p.set("to",to);return `/api/reports/${group}/export?${p}`};
   if(!groups.length)return <div className="rounded-2xl border border-slate-200 bg-white p-8 text-slate-600">Tenés acceso al módulo Reportes, pero no a ninguno de los dominios reportables.</div>;
   return <div className="space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-4"><div><div className="flex items-center gap-2"><BarChart3 className="h-6 w-6 text-slate-700"/><h1 className="text-2xl font-semibold text-slate-950">Reportes</h1></div><p className="mt-1 text-sm text-slate-500">{companyName} · información derivada de las fuentes reales de cada módulo.</p></div><div className="flex flex-wrap gap-2">{[["csv","CSV",Download],["xlsx","Excel",FileSpreadsheet],["pdf","PDF",FileText]].map(([fmt,label,Icon]:any)=><a key={fmt} href={exportUrl(fmt)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Icon className="h-4 w-4"/>{label}</a>)}</div></div>
-    <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4"><label className="text-sm text-slate-600">Desde<input type="date" value={from} onChange={e=>setFrom(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-slate-900"/></label><label className="text-sm text-slate-600">Hasta<input type="date" value={to} onChange={e=>setTo(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-slate-900"/></label><button onClick={apply} className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white">Aplicar período</button><button onClick={()=>{setFrom("");setTo("");router.push("/dashboard/reports")}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700">Limpiar</button></div>
-    <div className="flex flex-wrap gap-2">{groups.map(g=><button key={g} onClick={()=>setGroup(g)} className={`rounded-xl px-4 py-2 text-sm font-medium ${group===g?"bg-slate-950 text-white":"border border-slate-200 bg-white text-slate-700"}`}>{labels[g]}</button>)}</div>
+    <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4"><label className="text-sm text-slate-600">Desde<input type="date" value={from} onChange={e=>setFrom(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-slate-900"/></label><label className="text-sm text-slate-600">Hasta<input type="date" value={to} onChange={e=>setTo(e.target.value)} className="mt-1 block rounded-xl border border-slate-200 px-3 py-2 text-slate-900"/></label><button onClick={apply} className="rounded-xl bg-slate-950 px-4 py-2 text-sm font-medium text-white">Aplicar período</button><button onClick={()=>{setFrom("");setTo("");navigate(group,"","")}} className="rounded-xl border border-slate-200 px-4 py-2 text-sm text-slate-700">Limpiar</button></div>
+    <div className="flex flex-wrap gap-2">{groups.map(g=><button key={g} onClick={()=>navigate(g)} className={`rounded-xl px-4 py-2 text-sm font-medium ${group===g?"bg-slate-950 text-white":"border border-slate-200 bg-white text-slate-700"}`}>{labels[g]}</button>)}</div>
+    {isPending&&<p className="text-sm text-slate-500" role="status">Cargando reporte…</p>}
     {group==="commercial"&&<Commercial r={report}/>} {group==="operations"&&<Operations r={report}/>} {group==="inventory"&&<Inventory r={report}/>} {group==="finance"&&<Finance r={report}/>} {group==="profitability"&&<Profitability r={report.report}/>} 
   </div>
 }

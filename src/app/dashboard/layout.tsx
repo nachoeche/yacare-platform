@@ -2,8 +2,7 @@ import { CrokyAssistant } from "@/components/croky/croky-assistant";
 import { ThemeController } from "@/components/theme/theme-controller";
 import { Sidebar } from "@/components/dashboard/sidebar";
 import { Topbar } from "@/components/dashboard/topbar";
-import { prisma } from "@/lib/prisma";
-import { getUserCompanies } from "@/modules/companies/queries";
+import { getUserWorkspaceSnapshot } from "@/modules/companies/user-workspace-snapshot";
 import { getTenantContext } from "@/modules/companies/tenant-context";
 
 export default async function DashboardLayout({
@@ -12,12 +11,11 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const { session, tenant } = await getTenantContext();
-  const [companies, currentUser, userPreference] = await Promise.all([
-    getUserCompanies(session.user.id),
-    prisma.user.findUnique({ where: { id: session.user.id }, select: { name: true, image: true } }),
-    prisma.userPreference.findUnique({ where: { userId: session.user.id }, select: { theme: true } }),
-  ]);
-  const userTheme = ["system", "light", "dark"].includes(userPreference?.theme ?? "") ? userPreference!.theme : "system";
+  // getTenantContext already requested this snapshot. React cache reuses
+  // its result during the same render instead of querying Neon again.
+  const currentUser = await getUserWorkspaceSnapshot(session.user.id);
+  const requestedTheme = currentUser?.preference?.theme;
+  const userTheme = requestedTheme === "light" || requestedTheme === "dark" ? requestedTheme : "system";
 
   return (
     <>
@@ -35,7 +33,7 @@ export default async function DashboardLayout({
             role={tenant.role}
             permissions={tenant.permissions}
             enabledModules={tenant.enabledModules}
-            companies={companies.map((membership) => ({
+            companies={(currentUser?.companies ?? []).map((membership) => ({
               id: membership.company.id,
               name: membership.company.name,
             }))}

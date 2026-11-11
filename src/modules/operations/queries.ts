@@ -154,3 +154,26 @@ export async function getOperationBuilderOptions(
     acceptedQuotes,
   };
 }
+
+/** Options consumed by the operations LIST create dialog only.
+ * Avoid eagerly fetching catalog, resources, and packs used by the detail builder.
+ */
+export async function getOperationListOptions(companyId: string) {
+  const [clients, acceptedQuotes] = await Promise.all([
+    prisma.client.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.quote.findMany({
+      where: { companyId, status: "ACCEPTED" },
+      select: {
+        id: true,
+        title: true,
+        client: { select: { id: true, name: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+  return { clients, acceptedQuotes };
+}

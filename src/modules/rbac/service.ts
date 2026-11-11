@@ -115,28 +115,36 @@ export async function assignSystemRoleToMembership(input: {
   });
 }
 
-export async function getMembershipPermissions(companyUserId: string) {
-  const assigned = await prisma.companyUserRole.findMany({
-    where: { companyUserId },
-    select: {
-      role: {
-        select: {
-          permissions: {
-            select: { permission: { select: { key: true } } },
-          },
-        },
-      },
-    },
-  });
+export async function getMembershipAuthorization(companyUserId: string) {
+  // A single parameterized PostgreSQL read replaces nested Prisma relation
+  // loading (membership roles -> role permissions -> permission keys).
+  // LEFT JOIN is intentional: roles with no permissions must still be returned
+  // because role-scoped feature flags depend on their IDs.
+  const rows = await prisma.$queryRaw<
+    Array<{ roleId: string; permissionKey: string | null }>
+  >`
+    SELECT cur."roleId" AS "roleId", p."key" AS "permissionKey"
+    FROM "CompanyUserRole" AS cur
+    LEFT JOIN "RolePermission" AS rp ON rp."roleId" = cur."roleId"
+    LEFT JOIN "Permission" AS p ON p."id" = rp."permissionId"
+    WHERE cur."companyUserId" = ${companyUserId}
+  `;
 
   const permissions = new Set<string>();
-  for (const assignment of assigned) {
-    for (const entry of assignment.role.permissions) {
-      permissions.add(entry.permission.key);
-    }
+  const roleIds = new Set<string>();
+  for (const row of rows) {
+    roleIds.add(row.roleId);
+    if (row.permissionKey !== null) permissions.add(row.permissionKey);
   }
 
-  return [...permissions].sort() as PermissionKey[];
+  return {
+    permissions: [...permissions].sort() as PermissionKey[],
+    roleIds: [...roleIds],
+  };
+}
+
+export async function getMembershipPermissions(companyUserId: string) {
+  return (await getMembershipAuthorization(companyUserId)).permissions;
 }
 
 export async function listCompanyRoles(companyId: string) {

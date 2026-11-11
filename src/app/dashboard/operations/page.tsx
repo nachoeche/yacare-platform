@@ -3,7 +3,7 @@ import {
 } from "@/modules/companies/get-active-company";
 
 import {
-  getOperationBuilderOptions,
+  getOperationListOptions,
   getOperations,
 } from "@/modules/operations/queries";
 
@@ -24,43 +24,17 @@ export default async function OperationsPage() {
         company.id
       ),
 
-      getOperationBuilderOptions(
+      getOperationListOptions(
         company.id
       ),
       getOperationTableColumns(session.user.id),
     ]);
 
-  const serializedAcceptedQuotes =
-    options.acceptedQuotes.map(
-      (quote) => ({
-        id:
-          quote.id,
-
-        title:
-          quote.title,
-
-        description:
-          quote.description,
-
-        clientId:
-          quote.clientId,
-
-        finalPrice:
-          quote.finalPrice !== null
-            ? Number(
-                quote.finalPrice
-              )
-            : null,
-
-        client: {
-          id:
-            quote.client.id,
-
-          name:
-            quote.client.name,
-        },
-      })
-    );
+  const serializedAcceptedQuotes = options.acceptedQuotes.map((quote) => ({
+    id: quote.id,
+    title: quote.title,
+    client: { id: quote.client.id, name: quote.client.name },
+  }));
 
   return (
     <OperationsClient

@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { apiErrorResponse } from "@/lib/api-error";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { createInvoice, listInvoices } from "@/modules/invoicing/service";
@@ -6,8 +7,8 @@ import { recordAuditLogSafe } from "@/modules/audit/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("invoices.read");
-    return Response.json({ invoices: await listInvoices(company.id) });
+    const { company } = await timeServerStep("invoices.list", "authorization", () => getActiveCompany("invoices.read"));
+    return Response.json({ invoices: await timeServerStep("invoices.list", "query", () => listInvoices(company.id)) });
   } catch (error) {
     return apiErrorResponse(error, "No se pudieron obtener las facturas.", 400);
   }

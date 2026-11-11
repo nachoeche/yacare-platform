@@ -75,7 +75,13 @@ export async function getQuoteById(
 export async function getQuoteBuilderOptions(
   companyId: string
 ) {
-  await ensureDefaultCurrencies(companyId);
+  const existingCodes = await prisma.currency.findMany({
+    where: { companyId, code: { in: ["ARS", "USD"] } },
+    select: { code: true },
+  });
+  if (!existingCodes.some(({ code }) => code === "ARS") || !existingCodes.some(({ code }) => code === "USD")) {
+    await ensureDefaultCurrencies(companyId);
+  }
   const [
     clients,
     catalogItems,
@@ -181,4 +187,35 @@ export async function getQuoteBuilderOptions(
     priceLists,
     currencies,
   };
+}
+/** Lightweight options needed by the create dialog on the quotes LIST page. */
+export async function getQuoteListOptions(companyId: string) {
+  const [clients, priceLists, availableCurrencies] = await Promise.all([
+    prisma.client.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, name: true, legalName: true, taxId: true, email: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.priceList.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, name: true, currency: true, isDefault: true },
+      orderBy: [{ isDefault: "desc" }, { name: "asc" }],
+    }),
+    prisma.currency.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, code: true, name: true, symbol: true, isBase: true },
+      orderBy: [{ isBase: "desc" }, { code: "asc" }],
+    }),
+  ]);
+  let currencies = availableCurrencies;
+  // Provision defaults only for new/legacy companies lacking them.
+  if (!availableCurrencies.some((c) => c.code === "ARS") || !availableCurrencies.some((c) => c.code === "USD")) {
+    await ensureDefaultCurrencies(companyId);
+    currencies = await prisma.currency.findMany({
+      where: { companyId, isActive: true },
+      select: { id: true, code: true, name: true, symbol: true, isBase: true },
+      orderBy: [{ isBase: "desc" }, { code: "asc" }],
+    });
+  }
+  return { clients, priceLists, currencies };
 }

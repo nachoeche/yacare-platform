@@ -8,8 +8,11 @@ const money = (amount: number) => new Intl.NumberFormat("es-AR", { style: "curre
 async function quotesMonth(companyId: string) {
   const now = new Date();
   const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const quotes = await prisma.quote.findMany({ where: { companyId, createdAt: { gte: from } }, select: { finalPrice: true } });
-  return { kind: "metric" as const, value: money(quotes.reduce((sum, q) => sum + Number(q.finalPrice ?? 0), 0)), note: "Presupuestado este mes" };
+  const totals = await prisma.quote.aggregate({
+    where: { companyId, createdAt: { gte: from } },
+    _sum: { finalPrice: true },
+  });
+  return { kind: "metric" as const, value: money(Number(totals._sum.finalPrice ?? 0)), note: "Presupuestado este mes" };
 }
 async function activeClients(companyId: string) {
   return { kind: "metric" as const, value: String(await prisma.client.count({ where: { companyId, isActive: true } })), note: "Clientes habilitados" };

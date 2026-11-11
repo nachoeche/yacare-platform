@@ -17,25 +17,38 @@ type ResolveInput = {
   companyId: string;
   userId?: string;
   membershipId?: string;
+  // Pass role IDs from the existing RBAC query to avoid a second round trip.
+  roleIds?: readonly string[];
   enabledModules: readonly string[];
 };
 
-export async function resolveTenantCapabilities(input: ResolveInput): Promise<TenantCapabilities> {
-  const roleIds = input.membershipId
+// A variant lookup depends only on companyId, not on roles or enabled modules.
+// Starting it as soon as the active membership is known overlaps its Neon round
+// trip with authorization and entitlement reads. Do not cache across requests.
+export function loadTenantVariantRows(companyId: string) {
+  return controlDb.moduleVariant.findMany({ where: { companyId } });
+}
+
+type VariantRows = Awaited<ReturnType<typeof loadTenantVariantRows>>;
+
+type ResolvePrefetch = { variantRowsPromise?: Promise<VariantRows> };
+
+export async function resolveTenantCapabilities(input: ResolveInput, prefetch: ResolvePrefetch = {}): Promise<TenantCapabilities> {
+  const roleIds = input.roleIds ?? (input.membershipId
     ? (await controlDb.companyUserRole.findMany({
         where: { companyUserId: input.membershipId, companyId: input.companyId },
         select: { roleId: true },
       })).map((item) => item.roleId)
-    : [];
+    : []);
 
   const flagScopes: Prisma.FeatureFlagWhereInput[] = [
     { scope: "COMPANY", subjectId: "" },
     ...(input.userId ? [{ scope: "USER" as const, subjectId: input.userId }] : []),
-    ...(roleIds.length ? [{ scope: "ROLE" as const, subjectId: { in: roleIds } }] : []),
+    ...(roleIds.length ? [{ scope: "ROLE" as const, subjectId: { in: [...roleIds] } }] : []),
   ];
 
   const [variantRows, flagRows] = await Promise.all([
-    controlDb.moduleVariant.findMany({ where: { companyId: input.companyId } }),
+    prefetch.variantRowsPromise ?? loadTenantVariantRows(input.companyId),
     controlDb.featureFlag.findMany({
       where: {
         companyId: input.companyId,

@@ -61,13 +61,16 @@ export function DeliveryNotesClient({ canCreate, canUpdate, canConfirm, canVoid 
     setLoading(true);
     setError(null);
     try {
-      const notesResponse = await fetch("/api/delivery-notes", { cache: "no-store" });
-      const notesData = await readJson(notesResponse);
+      // The two authorized endpoints are independent. Fetch concurrently so
+      // the initial page does not pay for their round trips sequentially.
+      const [notesData, optionsData] = await Promise.all([
+        fetch("/api/delivery-notes", { cache: "no-store" }).then(readJson),
+        canCreate
+          ? fetch("/api/delivery-notes/options", { cache: "no-store" }).then(readJson)
+          : Promise.resolve(null),
+      ]);
       setNotes(notesData.deliveryNotes);
-
-      if (canCreate) {
-        const optionsResponse = await fetch("/api/delivery-notes/options", { cache: "no-store" });
-        const optionsData = await readJson(optionsResponse);
+      if (optionsData) {
         setOperations(optionsData.operations ?? []);
         setCarriers(optionsData.carriers ?? []);
       }
