@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { ExpensesClient } from "@/components/expenses/expenses-client";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { expenseOptions, listExpenseCategories, listExpenses, listRecurringExpenses } from "@/modules/expenses/service";
@@ -5,10 +6,10 @@ import { expenseOptions, listExpenseCategories, listExpenses, listRecurringExpen
 export default async function ExpensesPage() {
   const { company } = await getActiveCompany("expenses.read");
   const [expenses, recurring, categories, options] = await Promise.all([
-    listExpenses(company.id),
-    listRecurringExpenses(company.id),
-    listExpenseCategories(company.id),
-    expenseOptions(company.id),
+    timeServerStep("expenses.page", "list", () => listExpenses(company.id)),
+    timeServerStep("expenses.page", "recurring", () => listRecurringExpenses(company.id)),
+    timeServerStep("expenses.page", "categories", () => listExpenseCategories(company.id)),
+    timeServerStep("expenses.page", "options", () => expenseOptions(company.id)),
   ]);
 
   return (

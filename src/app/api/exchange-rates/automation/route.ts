@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { prisma } from "@/lib/prisma";
 import { configureIntegration } from "@/modules/integration-center/service";
@@ -9,8 +10,8 @@ const headers = { "Cache-Control": "private, no-store" };
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("currencies.read", "currencies");
-    const integration = await prisma.integration.findUnique({ where: { companyId_provider: { companyId: company.id, provider: "exchange_rates" } } });
+    const { company } = await timeServerStep("exchange-rates.automation", "authorization", () => getActiveCompany("currencies.read", "currencies"));
+    const integration = await timeServerStep("exchange-rates.automation", "query", () => prisma.integration.findUnique({ where: { companyId_provider: { companyId: company.id, provider: "exchange_rates" } } }));
     return Response.json({ settings: parseSettings(integration?.config), status: integration?.status ?? "DISABLED", lastSyncAt: integration?.lastSyncAt, lastError: integration?.lastError && !/(token|secret|password|authorization|bearer|credential|api.?key)/i.test(integration.lastError) ? integration.lastError.slice(0, 160) : integration?.lastError ? "Error del proveedor (detalles reservados)." : null }, { headers });
   } catch { return Response.json({ error: "No se pudo cargar la automatización." }, { status: 400, headers }); }
 }

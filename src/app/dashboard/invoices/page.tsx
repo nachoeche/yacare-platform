@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { InvoicesClient } from "@/components/invoices/invoices-client";
 import { getActiveCompany } from "@/modules/companies/get-active-company";
 import { invoiceOptions, listInvoices } from "@/modules/invoicing/service";
@@ -5,8 +6,8 @@ import { invoiceOptions, listInvoices } from "@/modules/invoicing/service";
 export default async function InvoicesPage() {
   const { company } = await getActiveCompany("invoices.read");
   const [invoices, options] = await Promise.all([
-    listInvoices(company.id),
-    invoiceOptions(company.id),
+    timeServerStep("invoices.page", "list", () => listInvoices(company.id)),
+    timeServerStep("invoices.page", "options", () => invoiceOptions(company.id)),
   ]);
 
   return (

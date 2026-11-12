@@ -9,7 +9,7 @@ import type { WidgetData } from "@/modules/custom-dashboard/providers";
 type CatalogEntry = { id: WidgetId; title: string; description: string; sizes: readonly WidgetSize[] };
 type DashboardWidget = { placement: WidgetPlacement; data: WidgetData | null };
 
-export function CustomDashboard({ initial, catalog, firstName, companyName, canCreateQuote }: { initial: DashboardWidget[]; catalog: CatalogEntry[]; firstName: string; companyName: string; canCreateQuote: boolean }) {
+export function CustomDashboard({ initial, catalog, firstName, companyName, canCreateQuote, renderedWidgets }: { initial: DashboardWidget[]; catalog: CatalogEntry[]; firstName: string; companyName: string; canCreateQuote: boolean; renderedWidgets?: Partial<Record<WidgetId, React.ReactNode>> }) {
   const [widgets, setWidgets] = useState(initial.map((item) => item.placement));
   const [data] = useState(() => new Map(initial.map((item) => [item.placement.id, item.data])));
   const [editing, setEditing] = useState(false);
@@ -150,7 +150,7 @@ export function CustomDashboard({ initial, catalog, firstName, companyName, canC
                 <h2 className="break-words text-base font-semibold leading-snug text-foreground">{meta.title}</h2>
                 <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{meta.description}</p>
               </div>
-              <WidgetContent data={data.get(widget.id) ?? null}/>
+              {renderedWidgets?.[widget.id] ?? <WidgetContent data={data.get(widget.id) ?? null} />}
             </section>;
           })}</div>}
       </div>
@@ -169,7 +169,7 @@ export function CustomDashboard({ initial, catalog, firstName, companyName, canC
   </div>;
 }
 
-function WidgetContent({ data }: { data: WidgetData | null }) {
+export function WidgetContent({ data }: { data: WidgetData | null }) {
   if (!data) return <p className="text-sm text-muted-foreground">Guardá la distribución para cargar este widget.</p>;
   if (data.kind === "metric") return <div><p className="text-3xl font-semibold text-foreground">{data.value}</p><p className="mt-3 text-xs text-muted-foreground">{data.note}</p></div>;
   if (data.kind === "stock") return <div className="space-y-3">{data.rows.map((row) => <div key={row.label} className="flex items-center justify-between border-b border-border pb-2 text-sm"><span className="text-muted-foreground">{row.label}</span><strong className={row.tone === "success" ? "text-emerald-600" : row.tone === "warning" ? "text-amber-600" : "text-red-600"}>{row.count}</strong></div>)}</div>;

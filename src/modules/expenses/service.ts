@@ -64,12 +64,7 @@ async function validateReferences(db: Db, companyId: string, input: Record<strin
 }
 
 export async function expenseOptions(companyId: string) {
-  const [categories, suppliers, operations, currencies] = await Promise.all([
-    prisma.expenseCategory.findMany({
-      where: { companyId, isActive: true },
-      include: { subcategories: { where: { isActive: true }, orderBy: { name: "asc" } } },
-      orderBy: { name: "asc" },
-    }),
+  const [suppliers, operations, currencies] = await Promise.all([
     prisma.supplier.findMany({
       where: { companyId, status: "ACTIVE" },
       select: { id: true, legalName: true, tradeName: true },
@@ -83,7 +78,7 @@ export async function expenseOptions(companyId: string) {
     }),
     listActiveCurrencies(companyId),
   ]);
-  return { categories, suppliers, operations, currencies };
+  return { suppliers, operations, currencies };
 }
 
 export async function listExpenseCategories(companyId: string) {

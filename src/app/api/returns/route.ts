@@ -1,3 +1,4 @@
+import { timeServerStep } from "@/lib/performance";
 import { apiErrorResponse } from "@/lib/api-error";
 import { NextResponse } from "next/server";
 import { AUDIT_ACTIONS } from "@/modules/audit/events";
@@ -7,8 +8,8 @@ import { getReturnOverview, registerReturn } from "@/modules/returns/service";
 
 export async function GET() {
   try {
-    const { company } = await getActiveCompany("returns.read", "returns");
-    return NextResponse.json(await getReturnOverview(company.id));
+    const { company } = await timeServerStep("returns.list", "authorization", () => getActiveCompany("returns.read", "returns"));
+    return NextResponse.json(await timeServerStep("returns.list", "query", () => getReturnOverview(company.id)));
   } catch (error) {
     return apiErrorResponse(error, "No se pudieron cargar las devoluciones.", 400);
   }

@@ -85,14 +85,12 @@ function commercialValue(item: {
 }
 
 export async function buildProfitabilityReport(companyId: string, range?: { from?: Date; to?: Date }) {
-  const baseCurrency = await prisma.currency.findFirst({
+  const baseCurrencyPromise = prisma.currency.findFirst({
     where: { companyId, isBase: true, isActive: true },
     select: { code: true },
     orderBy: { createdAt: "asc" },
   });
-  const base = baseCurrency?.code ?? "ARS";
-
-  const operations = await prisma.operation.findMany({
+  const operationsPromise = prisma.operation.findMany({
     where: {
       companyId,
       status: { in: ["PLANNED", "IN_PREPARATION", "IN_PROGRESS", "COMPLETED"] },
@@ -152,6 +150,9 @@ export async function buildProfitabilityReport(companyId: string, range?: { from
     },
     orderBy: [{ startsAt: "desc" }, { createdAt: "desc" }],
   });
+
+  const [baseCurrency, operations] = await Promise.all([baseCurrencyPromise, operationsPromise]);
+  const base = baseCurrency?.code ?? "ARS";
 
   const operationRows: OperationProfitability[] = [];
   const productRows = new Map<string, {
