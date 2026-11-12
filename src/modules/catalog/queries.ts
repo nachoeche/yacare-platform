@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { cache } from "react";
 
 export async function getCatalogItems(companyId: string) {
   const [items, stockTotals] = await Promise.all([
@@ -47,7 +48,7 @@ export async function getCatalogItems(companyId: string) {
   }));
 }
 
-export async function getCategories(companyId: string) {
+export const getCategories = cache(async (companyId: string) => {
   return prisma.category.findMany({
     where: {
       companyId,
@@ -56,4 +57,4 @@ export async function getCategories(companyId: string) {
       name: "asc",
     },
   });
-}
+});

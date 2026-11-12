@@ -111,8 +111,10 @@ export function PurchasingClient({
   initialOrders,
   suppliers,
   products,
+  currentPage,
 }: {
   initialOrders: Order[];
+  currentPage: number;
   suppliers: SupplierOption[];
   products: ProductOption[];
 }) {
@@ -136,7 +138,7 @@ export function PurchasingClient({
   }, [orders, query]);
 
   async function refresh() {
-    const response = await fetch("/api/purchasing/orders");
+    const response = await fetch(`/api/purchasing/orders?page=${currentPage}${typeof window !== "undefined" ? `&${new URLSearchParams(window.location.search).toString()}` : ""}`);
     const data = await response.json();
     if (response.ok) setOrders(data.orders);
   }
@@ -282,13 +284,13 @@ export function PurchasingClient({
       </div>
 
       <div className="grid gap-3 md:grid-cols-4">
-        <Metric label="Órdenes" value={orders.length} />
-        <Metric label="Pendientes" value={orders.filter((o) => ["SENT", "PARTIALLY_RECEIVED"].includes(o.status)).length} />
-        <Metric label="Recibidas" value={orders.filter((o) => o.status === "RECEIVED").length} />
-        <Metric label="Borradores" value={orders.filter((o) => o.status === "DRAFT").length} />
+        <Metric label="Órdenes (página)" value={orders.length} />
+        <Metric label="Pendientes (página)" value={orders.filter((o) => ["SENT", "PARTIALLY_RECEIVED"].includes(o.status)).length} />
+        <Metric label="Recibidas (página)" value={orders.filter((o) => o.status === "RECEIVED").length} />
+        <Metric label="Borradores (página)" value={orders.filter((o) => o.status === "DRAFT").length} />
       </div>
 
-      <div className="relative">
+      <div className="relative hidden">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar por orden, proveedor o CUIT..." className="w-full rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4" />
       </div>

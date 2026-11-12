@@ -33,6 +33,7 @@ type Invoice = {
 
 type Props = {
   initialInvoices: Invoice[];
+  currentPage: number;
   clients: ClientOption[];
   quotes: QuoteOption[];
   operations: OperationOption[];
@@ -83,7 +84,7 @@ function Field({ label, children, wide = false }: { label: string; children: Rea
   return <label className={wide ? "md:col-span-2" : ""}><span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>{children}</label>;
 }
 
-export function InvoicesClient({ initialInvoices, clients, quotes, operations, currencies }: Props) {
+export function InvoicesClient({ initialInvoices, clients, quotes, operations, currencies, currentPage }: Props) {
   const [invoices, setInvoices] = useState(initialInvoices);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"ALL" | InvoiceStatus>("ALL");
@@ -118,7 +119,7 @@ export function InvoicesClient({ initialInvoices, clients, quotes, operations, c
   const financialEntries = Object.entries(financialSummary) as Array<[string, { issued: number; paid: number; balance: number }]>;
 
   async function reload() {
-    const res = await fetch("/api/invoices", { cache: "no-store" });
+    const res = await fetch(`/api/invoices?page=${currentPage}${typeof window !== "undefined" ? `&${new URLSearchParams(window.location.search).toString()}` : ""}`, { cache: "no-store" });
     const body = await res.json();
     if (res.ok) setInvoices(body.invoices);
   }
@@ -214,13 +215,13 @@ export function InvoicesClient({ initialInvoices, clients, quotes, operations, c
     {message && !showForm && !cancelTarget && !paymentTarget && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{message}</div>}
 
     <div className="grid gap-4 md:grid-cols-3">
-      <Metric icon={<FileText className="h-5 w-5"/>} label="Facturado" values={financialEntries.map(([currency,row])=>money(row.issued,currency))} note="Facturas emitidas por moneda"/>
-      <Metric icon={<CircleDollarSign className="h-5 w-5"/>} label="Cobrado" values={financialEntries.map(([currency,row])=>money(row.paid,currency))} note="Cobros vinculados a facturas"/>
-      <Metric icon={<Landmark className="h-5 w-5"/>} label="Saldo" values={financialEntries.map(([currency,row])=>money(row.balance,currency))} note="Importe menos cobros registrados"/>
+      <Metric icon={<FileText className="h-5 w-5"/>} label="Facturado" values={financialEntries.map(([currency,row])=>money(row.issued,currency))} note="Solo facturas de esta página"/>
+      <Metric icon={<CircleDollarSign className="h-5 w-5"/>} label="Cobrado" values={financialEntries.map(([currency,row])=>money(row.paid,currency))} note="Solo cobros de esta página"/>
+      <Metric icon={<Landmark className="h-5 w-5"/>} label="Saldo" values={financialEntries.map(([currency,row])=>money(row.balance,currency))} note="Solo saldo de esta página"/>
     </div>
 
     <div className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row"><input value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Buscar factura, cliente, presupuesto..." className={`${inputClass} md:max-w-sm`}/><select value={status} onChange={(e)=>setStatus(e.target.value as typeof status)} className={`${inputClass} md:max-w-52`}><option value="ALL">Todos los estados</option>{Object.entries(statusLabel).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
+      <div className="flex flex-col gap-3 border-b border-slate-200 p-4 md:flex-row"><input hidden value={search} onChange={(e)=>setSearch(e.target.value)} placeholder="Buscar factura, cliente, presupuesto..." className={`${inputClass} md:max-w-sm`}/><select hidden value={status} onChange={(e)=>setStatus(e.target.value as typeof status)} className={`${inputClass} md:max-w-52`}><option value="ALL">Todos los estados</option>{Object.entries(statusLabel).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[1150px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">Documento</th><th className="px-4 py-3">Cliente</th><th className="px-4 py-3">Emisión</th><th className="px-4 py-3">Vencimiento</th><th className="px-4 py-3">Importe</th><th className="px-4 py-3">Cobrado</th><th className="px-4 py-3">Saldo</th><th className="px-4 py-3">Estado</th><th className="px-4 py-3">Acciones</th></tr></thead><tbody className="divide-y divide-slate-100">{filtered.map((invoice)=><tr key={invoice.id} className="hover:bg-slate-50/60"><td className="px-4 py-3 font-medium">{invoice.number}<div className="text-xs font-normal text-slate-500">{invoice.quoteTitleSnapshot ?? invoice.operationNameSnapshot ?? "Administrativa"}</div></td><td className="px-4 py-3">{invoice.clientNameSnapshot}</td><td className="px-4 py-3">{dateText(invoice.issueDate)}</td><td className="px-4 py-3">{dateText(invoice.dueDate)}</td><td className="px-4 py-3">{money(invoice.totalAmount,invoice.currency)}</td><td className="px-4 py-3">{money(invoice.paidAmount,invoice.currency)}</td><td className="px-4 py-3 font-medium">{money(invoice.balance,invoice.currency)}</td><td className="px-4 py-3"><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium">{statusLabel[invoice.status]}</span></td><td className="px-4 py-3"><div className="flex flex-wrap gap-1">
         {invoice.status==="DRAFT" && <><IconButton title="Editar" onClick={()=>openEdit(invoice)}><Pencil className="h-4 w-4"/></IconButton><IconButton title="Emitir" onClick={()=>issue(invoice)}><Send className="h-4 w-4"/></IconButton><IconButton title="Eliminar" onClick={()=>remove(invoice)}><Trash2 className="h-4 w-4"/></IconButton></>}
         {(invoice.status==="ISSUED"||invoice.status==="PARTIALLY_PAID") && <IconButton title="Registrar cobro" onClick={()=>openPayment(invoice)}><Receipt className="h-4 w-4"/></IconButton>}

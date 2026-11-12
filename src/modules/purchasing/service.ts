@@ -1,5 +1,6 @@
 import { Prisma, PurchaseOrderStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { pageQuery } from "@/lib/server-pagination";
 import { registerStockMovementInTransaction } from "@/modules/stock/actions";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -82,9 +83,13 @@ export async function purchasingOptions(companyId: string) {
   return { suppliers, products };
 }
 
-export async function listPurchaseOrders(companyId: string) {
+export async function listPurchaseOrders(companyId: string, page?: number, q = "") {
   const orders = await prisma.purchaseOrder.findMany({
-    where: { companyId },
+    where: { companyId, ...(q ? { OR: [
+      { number: { contains: q, mode: "insensitive" as const } },
+      { supplierNameSnapshot: { contains: q, mode: "insensitive" as const } },
+      { supplierTaxIdSnapshot: { contains: q, mode: "insensitive" as const } },
+    ] } : {}) },
     include: {
       supplier: { select: { id: true, legalName: true, tradeName: true } },
       items: { orderBy: { createdAt: "asc" } },
@@ -93,7 +98,8 @@ export async function listPurchaseOrders(companyId: string) {
         orderBy: { createdAt: "desc" },
       },
     },
-    orderBy: [{ orderDate: "desc" }, { sequenceNumber: "desc" }],
+    orderBy: [{ orderDate: "desc" }, { sequenceNumber: "desc" }, { id: "asc" }],
+    ...(page ? pageQuery(page) : {}),
   });
 
   return orders.map((order) => {

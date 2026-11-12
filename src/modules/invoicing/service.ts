@@ -1,6 +1,7 @@
 import { captureBrandingSnapshot } from "@/modules/company-settings/branding";
 import { InvoiceStatus, Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { pageQuery } from "@/lib/server-pagination";
 import { postInvoiceCancelledEntry, postInvoiceIssuedEntry } from "@/modules/current-accounts/service";
 import { listActiveCurrencies, resolveExchangeRateSnapshot } from "@/modules/currencies/service";
 
@@ -171,11 +172,20 @@ export async function invoiceOptions(companyId: string) {
   return { clients, quotes, operations, currencies };
 }
 
-export async function listInvoices(companyId: string) {
+export async function listInvoices(companyId: string, page?: number, q = "", status = "") {
   const invoices = await prisma.invoice.findMany({
-    where: { companyId },
+    where: { companyId,
+      ...(q ? { OR: [
+        { number: { contains: q, mode: "insensitive" as const } },
+        { clientNameSnapshot: { contains: q, mode: "insensitive" as const } },
+        { quoteTitleSnapshot: { contains: q, mode: "insensitive" as const } },
+        { operationNameSnapshot: { contains: q, mode: "insensitive" as const } },
+      ] } : {}),
+      ...(status ? { status: status as import("@/generated/prisma/client").InvoiceStatus } : {}),
+    },
     include: invoiceInclude,
-    orderBy: [{ createdAt: "desc" }],
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    ...(page ? pageQuery(page) : {}),
   });
   return invoices.map(withFinancials);
 }

@@ -32,6 +32,7 @@ import { DeleteConfirmDialog } from "@/components/ui/delete-confirm-dialog";
 
 type Props = {
   companyName: string;
+  serverSearch?: boolean;
   clients: ClientView[];
   title?: string;
   primaryColumnLabel?: string;
@@ -40,6 +41,7 @@ type Props = {
 export function ClientsPageClient({
   companyName,
   clients,
+  serverSearch = false,
   title = "Clientes",
   primaryColumnLabel = "Cliente",
 }: Props) {
@@ -241,7 +243,7 @@ export function ClientsPageClient({
 
       <div className="mt-7 rounded-2xl border border-neutral-200 bg-white shadow-sm">
         <div className="flex flex-col gap-4 border-b border-neutral-100 p-5 md:flex-row md:items-center md:justify-between">
-          <div className="relative w-full md:max-w-md">
+          {!serverSearch && <div className="relative w-full md:max-w-md">
             <Search
               size={18}
               className="absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
@@ -257,13 +259,13 @@ export function ClientsPageClient({
               placeholder="Buscar por nombre, razón social, identificación..."
               className="h-11 w-full rounded-xl border border-neutral-300 bg-white pl-10 pr-4 text-sm text-neutral-900 outline-none transition placeholder:text-neutral-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
             />
-          </div>
+          </div>}
 
           <p className="text-sm text-neutral-500">
             {filteredClients.length}{" "}
             {filteredClients.length === 1
-              ? "cliente"
-              : "clientes"}
+              ? "cliente en esta página"
+              : "clientes en esta página"}
           </p>
         </div>
 

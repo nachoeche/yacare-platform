@@ -849,6 +849,7 @@ model CatalogItem {
   @@index([type])
   @@index([operationalType])
   @@index([isActive])
+  @@index([companyId, type, trackStock, isActive, name, id])
 }
 
 model StockMovement {
@@ -941,6 +942,7 @@ model Client {
   @@index([companyId])
   @@index([name])
   @@index([taxId])
+  @@index([companyId, name, id])
 }
 
 model Resource {
@@ -1206,6 +1208,7 @@ model PurchaseOrder {
   @@index([supplierId])
   @@index([orderDate])
   @@index([expectedAt])
+  @@index([companyId, orderDate, sequenceNumber, id])
 }
 
 model PurchaseOrderItem {
@@ -1533,6 +1536,7 @@ model Invoice {
   @@index([quoteId])
   @@index([operationId])
   @@index([dueDate])
+  @@index([companyId, createdAt, id])
 }
 
 model InvoiceItem {
@@ -1988,6 +1992,7 @@ model Operation {
   @@index([pickupVehicleId])
   @@index([confirmedAt])
   @@index([createdAt])
+  @@index([companyId, startsAt, createdAt, id])
 }
 
 model OperationGroup {

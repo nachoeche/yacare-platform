@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { pageQuery } from "@/lib/server-pagination";
 
 export type StockManagementStatus =
   | "IN_STOCK"
@@ -7,13 +8,24 @@ export type StockManagementStatus =
   | "SHORTAGE";
 
 export async function getStockManagementItems(
-  companyId: string
+  companyId: string,
+  page?: number,
+  q = "",
+  category = "",
+  operational = ""
 ) {
   const items = await prisma.catalogItem.findMany({
     where: {
       companyId,
       type: "PRODUCT",
       trackStock: true,
+      ...(q ? { OR: [
+        { name: { contains: q, mode: "insensitive" as const } },
+        { sku: { contains: q, mode: "insensitive" as const } },
+        { category: { name: { contains: q, mode: "insensitive" as const } } },
+      ] } : {}),
+      ...(category ? { categoryId: category } : {}),
+      ...(operational ? { operationalType: operational as import("@/generated/prisma/client").CatalogOperationalType } : {}),
     },
     include: {
       category: true,
@@ -21,7 +33,9 @@ export async function getStockManagementItems(
     orderBy: [
       { isActive: "desc" },
       { name: "asc" },
+      { id: "asc" },
     ],
+    ...(page ? pageQuery(page) : {}),
   });
 
   if (items.length === 0) {

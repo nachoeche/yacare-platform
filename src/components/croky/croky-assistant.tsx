@@ -51,9 +51,9 @@ function replyFor(query: string): Reply {
 let nextMessageId = 1;
 const greeting = "¡Hola! Soy Croky 🐊. Estoy acá para ayudarte a conocer Yacaré. ¿Qué te gustaría explorar?";
 
-export function CrokyAssistant() {
+export function CrokyAssistant({ initialOpen = false }: { initialOpen?: boolean }) {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([{ id: 0, from: "croky", text: greeting }]);
   const scrollEndRef = useRef<HTMLDivElement>(null);

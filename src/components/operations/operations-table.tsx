@@ -126,11 +126,12 @@ export function OperationsTable({ operations, initialColumns, canDelete, onDelet
   return (
     <section className="space-y-3" aria-label="Tabla de operaciones">
       <div className="rounded-2xl border border-neutral-200 bg-surface p-4 shadow-sm">
+        <p className="mb-2 text-xs text-muted">Los filtros de esta tabla y el orden visual se aplican solo a los 50 registros de la página. Utilizá los filtros superiores para buscar en toda la empresa.</p>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           <label className="relative xl:col-span-2">
             <span className="sr-only">Buscar operaciones</span>
             <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar operación, cliente, responsable..." className={`${selectClass} w-full pl-9`} />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Filtrar solo esta página..." className={`${selectClass} w-full pl-9`} />
           </label>
           <label><span className="sr-only">Estado</span><select className={`${selectClass} w-full`} value={status} onChange={(e) => setStatus(e.target.value)}><option value="ALL">Todos los estados</option>{Object.entries(statuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label><span className="sr-only">Cliente</span><select className={`${selectClass} w-full`} value={client} onChange={(e) => setClient(e.target.value)}><option value="ALL">Todos los clientes</option>{clients.map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>

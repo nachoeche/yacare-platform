@@ -12,7 +12,7 @@ export type ClientsProviderContext = {
 
 export type ClientsModuleProvider = {
   key: string;
-  renderPage(context: ClientsProviderContext): Promise<ReactNode>;
+  renderPage(context: ClientsProviderContext, page?: number, q?: string): Promise<ReactNode>;
   collectionGet(context: ClientsProviderContext): Promise<Response>;
   collectionPost(request: Request, context: ClientsProviderContext): Promise<Response>;
   itemGet(clientId: string, context: ClientsProviderContext): Promise<Response>;

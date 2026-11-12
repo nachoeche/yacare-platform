@@ -141,12 +141,12 @@ export function StockPageClient({
     setCategoryFilter("ALL");
     setStatusFilter(status);
 
-    router.replace(
-      status === "ALL"
-        ? "/dashboard/stock"
-        : `/dashboard/stock?status=${status}`,
-      { scroll: false }
-    );
+    const params = new URLSearchParams(searchParams.toString());
+    if (status === "ALL") params.delete("status");
+    else params.set("status", status);
+    // Stock availability status is computed from the selected 50 items.
+    const next = params.toString();
+    router.replace(`/dashboard/stock${next ? `?${next}` : ""}`, { scroll: false });
   }
 
   const filteredItems = useMemo(() => {
@@ -337,7 +337,7 @@ export function StockPageClient({
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
-          label="Productos controlados"
+          label="Productos controlados (página)"
           value={summary.total}
           icon={<Boxes size={20} />}
           active={statusFilter === "ALL"}
@@ -345,7 +345,7 @@ export function StockPageClient({
         />
 
         <SummaryCard
-          label="Stock bajo"
+          label="Stock bajo (página)"
           value={summary.low}
           icon={<AlertTriangle size={20} />}
           tone="amber"
@@ -354,7 +354,7 @@ export function StockPageClient({
         />
 
         <SummaryCard
-          label="Sin stock"
+          label="Sin stock (página)"
           value={summary.out}
           icon={<PackageCheck size={20} />}
           tone="red"
@@ -363,7 +363,7 @@ export function StockPageClient({
         />
 
         <SummaryCard
-          label="Con faltantes"
+          label="Con faltantes (página)"
           value={summary.shortage}
           icon={<TriangleAlert size={20} />}
           tone="red"
@@ -396,12 +396,13 @@ export function StockPageClient({
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por producto, SKU o categoría..."
+              placeholder="Refinar esta página..."
               className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-11 pr-4 text-sm outline-none transition focus:border-emerald-600 focus:bg-white focus:ring-4 focus:ring-emerald-600/10"
             />
           </div>
 
           <div className="flex flex-wrap gap-3">
+            <span className="self-center text-xs text-muted-foreground">Estado de stock: filtra solo la página; categoría y comportamiento se filtran arriba en toda la empresa.</span>
             <div className="relative">
               <SlidersHorizontal
                 size={16}
@@ -425,7 +426,7 @@ export function StockPageClient({
               </select>
             </div>
 
-            <select
+            <select hidden
               value={operationalFilter}
               onChange={(event) => setOperationalFilter(event.target.value)}
               className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"
@@ -435,7 +436,7 @@ export function StockPageClient({
               <option value="RETURNABLE">Retornables</option>
             </select>
 
-            <select
+            <select hidden
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
               className="h-11 rounded-xl border border-neutral-200 bg-white px-3 text-sm text-neutral-700 outline-none"

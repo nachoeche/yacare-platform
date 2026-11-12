@@ -1,5 +1,7 @@
 import { ClientsPageClient } from "@/components/clients/clients-page-client";
 import { getClients } from "@/modules/clients/queries";
+import { ServerListSearch } from "@/components/ui/server-list-search";
+import { ServerPagination } from "@/components/ui/server-pagination";
 import { standardClientsProvider } from "@/modules/clients/providers/standard/provider";
 import type { ClientsModuleProvider } from "@/modules/clients/providers/types";
 
@@ -40,16 +42,24 @@ export const demoClientsProvider: ClientsModuleProvider = {
   ...standardClientsProvider,
   key: "demo",
 
-  async renderPage(context) {
-    const clients = await getClients(context.company.id, context.db);
+  async renderPage(context, page = 1, q = "") {
+    const [clients, total] = await Promise.all([
+      getClients(context.company.id, context.db, page, q),
+      context.db.client.count({ where: { companyId: context.company.id, ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { legalName: { contains: q, mode: "insensitive" as const } }, { taxId: { contains: q, mode: "insensitive" as const } }, { email: { contains: q, mode: "insensitive" as const } }, { phone: { contains: q, mode: "insensitive" as const } }] } : {}) } }),
+    ]);
 
     return (
-      <ClientsPageClient
+      <>
+      <ServerListSearch path="/dashboard/clients" filters={{q}} />
+      <ClientsPageClient key={`${page}:${q}`} serverSearch
+
         companyName={context.company.name}
         clients={clients.map(serializeClientForList)}
         title="Clientes - Variante Demo"
         primaryColumnLabel="Cliente / Razón social"
       />
+      <ServerPagination path="/dashboard/clients" page={page} total={total} query={new URLSearchParams(q ? {q} : {}).toString()} />
+      </>
     );
   },
 };

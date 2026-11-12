@@ -1,11 +1,22 @@
 import { prisma } from "@/lib/prisma";
+import { pageQuery } from "@/lib/server-pagination";
 
 export async function getOperations(
-  companyId: string
+  companyId: string,
+  page?: number,
+  q = "",
+  status = ""
 ) {
   return prisma.operation.findMany({
     where: {
       companyId,
+      ...(q ? { OR: [
+        { name: { contains: q, mode: "insensitive" as const } },
+        { responsibleName: { contains: q, mode: "insensitive" as const } },
+        { location: { contains: q, mode: "insensitive" as const } },
+        { client: { name: { contains: q, mode: "insensitive" as const } } },
+      ] } : {}),
+      ...(status ? { status: status as import("@/generated/prisma/client").OperationStatus } : {}),
     },
 
     include: {
@@ -34,7 +45,9 @@ export async function getOperations(
       {
         createdAt: "desc",
       },
+      { id: "asc" },
     ],
+    ...(page ? pageQuery(page) : {}),
   });
 }
 
