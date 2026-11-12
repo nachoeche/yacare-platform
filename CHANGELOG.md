@@ -2,11 +2,58 @@
 
 Todos los cambios relevantes de Yacaré se documentan en este archivo.
 
-El proyecto utiliza versiones `v0.0.x` durante la construcción inicial del MVP. La versión `v0.1.0` queda reservada para el primer MVP suficientemente estable para ser utilizado en un piloto real.
+El historial conserva las versiones iniciales del MVP y la release estable `v0.2.0`. La rama `release/v1.0.0` agrupa la preparación de la próxima versión; no implica por sí sola una publicación o etiqueta `v1.0.0`.
 
 ---
 
 ## [Unreleased]
+
+### Preparación de `release/v1.0.0` — seguridad, UX y rendimiento (P5.48–P5.52)
+
+> Estado al 2026-11-12: implementación y validaciones locales completadas; mejoras funcionales probadas por el equipo en el hosting de demostración. La etiqueta y la promoción de `v1.0.0` a `main` quedan sujetas al proceso formal de publicación.
+
+#### P5.48 — Optimización del contexto multiempresa
+- Se redujo el costo recurrente de sesión, membresía, permisos RBAC, módulos y capacidades mediante reutilización de lecturas en el contexto de solicitud y consultas más eficientes a PostgreSQL.
+- Se mantuvieron la autorización obligatoria en backend, el aislamiento por empresa y los permisos efectivos como `CompanyModule + RBAC`.
+- Se incorporaron mediciones opcionales para localizar diferencias entre ejecución local y Render/Neon sin exponer secretos en el log.
+
+#### P5.49 — Navegación y estados de carga
+- Se incorporaron estados de carga con skeletons para las 37 rutas del Dashboard, respetando modo claro/oscuro y accesibilidad.
+- La navegación muestra indicadores de transición y la pantalla inicial renderiza sus widgets progresivamente, sin bloquear unos por los otros.
+- Se ajustaron verificaciones estructurales de navegación y tema a la arquitectura vigente.
+
+#### P5.50 — Infraestructura, Neon y observabilidad
+- Se añadieron diagnóstico optativo de CPU, memoria y pools PostgreSQL, endpoint público mínimo `/api/health` y herramientas de benchmark y análisis HAR.
+- Se verificó el uso de conexión pooled de Neon y la ubicación regional de Render en São Paulo; la observabilidad permite comparar latencia real del servidor antes de decidir cambios de infraestructura.
+- Se ajustó la resolución de IP de Better Auth detrás del proxy de Render, manteniendo los límites de solicitudes y su persistencia.
+- Los indicadores de rendimiento se habilitan por variables de entorno; no forman parte del logging operativo permanente recomendado.
+
+#### P5.51 — Consultas críticas y streaming
+- Se separó el renderizado progresivo de widgets del Dashboard con límites de `Suspense` independientes.
+- Se mejoraron consultas y se instrumentaron secciones de Facturas, Gastos, Monedas, Rentabilidad, Agenda y Devoluciones para identificar autorización y consultas lentas.
+- Se eliminaron actualizaciones redundantes de monedas por lecturas habituales: ARS/USD se crean solo cuando faltan, manteniendo la inicialización necesaria.
+- En Agenda se previenen respuestas obsoletas al cambiar rápidamente de filtros o períodos.
+- Se conservó la política de prefetch controlado de Next.js, sin desactivar de forma indiscriminada las precargas RSC.
+
+#### P5.52 — Escalabilidad, búsqueda y análisis del bundle
+- Se agregó paginación del lado PostgreSQL (50 registros por página) en Clientes, Operaciones, Stock, Compras y Facturas, y se sumaron índices de apoyo.
+- Se trasladó la búsqueda principal de esos listados a consultas limitadas por empresa antes de paginar, preservando filtros globales disponibles y criterios de navegación.
+- Las recargas posteriores a operaciones en Compras y Facturas mantienen el contexto de página y búsqueda.
+- Croky utiliza carga diferida para reducir el trabajo inicial del cliente cuando el asistente no se abre.
+- Se añadió caché por solicitud a determinadas lecturas de referencia, sin caché global compartida de sesiones, permisos o datos confidenciales de empresas.
+- Se incluyeron auditorías del JavaScript generado por Next.js y de los chunks asociados a rutas.
+- Se aplicó la migración `20261112120000_p552_pagination_indexes` en la base de demostración; su aplicación debe verificarse de manera independiente en otros ambientes.
+
+#### Validación y límites conocidos
+- Se validaron TypeScript, build de producción, RBAC, Company Modules, auditoría, migraciones y pruebas funcionales de los flujos afectados, de acuerdo con los registros de la etapa.
+- La mejora observada de latencia local del contexto se sitúa habitualmente alrededor de 180–190 ms con conexiones estabilizadas; no debe presentarse como SLA ni rendimiento universal del hosting.
+- Los filtros calculados de disponibilidad de Stock y algunos filtros u ordenaciones secundarios de Operaciones siguen operando sobre la página visible; requieren evolución específica para obtener resultados globales con grandes volúmenes.
+- La auditoría de bundles marcó un chunk de aproximadamente 250,9 KiB gzip que sigue siendo candidato a inspección por ruta; no se atribuye su peso a una dependencia concreta sin evidencia.
+
+#### Herramientas de desarrollo
+- Se conservan los checks estructurales y de seguridad del producto como tests de regresión.
+- Los benchmarks, analizadores HAR y diagnósticos de Neon son herramientas de investigación optativas; ver `docs/SCRIPTS_AUDIT_V1.md` para su clasificación y ejecución segura.
+
 
 ### P3.45 — Cotizaciones automáticas de monedas
 - Adapters BCRA / Frankfurter y configuración por empresa.

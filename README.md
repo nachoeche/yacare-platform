@@ -8,6 +8,68 @@ Permite administrar clientes, productos, servicios, stock, recursos, packs, list
 
 ---
 
+## Estado de desarrollo y próxima release
+
+**Base estable documentada:** `v0.2.0`. **Rama de preparación:** `release/v1.0.0` (demo pública en Render). Esta rama no supone que la etiqueta `v1.0.0` ya esté publicada ni que `main` se haya actualizado. La versión en `package.json` y la versión visible de la aplicación deben coordinarse al realizar el release formal.
+
+En esta preparación se incorporaron control de acceso granular, administración de empresas y usuarios, mejoras del diseño y las tres fases de rendimiento P5.48–P5.52. El historial detallado se conserva en `CHANGELOG.md`.
+
+### Mejoras de estabilidad, UX y escalabilidad (P5.48–P5.52)
+
+| Etapa | Alcance |
+| --- | --- |
+| P5.48 | Optimización de sesión, contexto multiempresa, permisos y consultas sobre Neon. |
+| P5.49 | Skeletons en 37 rutas, indicador de navegación y widgets progresivos. |
+| P5.50 | Observabilidad de CPU, memoria y pools; diagnósticos Neon/Render, health check y resolución de IP detrás del proxy. |
+| P5.51 | Streaming del Dashboard, consultas de Finanzas y Agenda, inicialización de monedas sin escrituras redundantes. |
+| P5.52 | Paginación SQL y búsqueda global en cinco módulos, índices, carga diferida de Croky, caché por solicitud y auditoría de bundles. |
+
+**Alcance de la paginación:** Clientes, Operaciones, Stock, Compras y Facturas consultan un máximo de 50 filas por página. Las búsquedas principales se resuelven sobre los registros de la empresa en PostgreSQL antes del límite. Los filtros derivados de disponibilidad de Stock y algunos filtros/ordenaciones secundarios de Operaciones siguen siendo locales a la página visible; no deben interpretarse como filtros globales.
+
+**Límites del rendimiento:** tiempos locales de autorización habituales cercanos a 180–190 ms se observaron en pruebas con conexiones estabilizadas. En Render Free, el arranque en frío, los recursos disponibles y la latencia a Neon pueden ser distintos; no hay una garantía de tiempo de respuesta por ruta. La auditoría detectó un chunk grande de JavaScript cuya pertenencia a cada ruta debe verificarse en un build real antes de optimizarlo.
+
+### Arquitectura de despliegue de demostración
+
+- Aplicación: Next.js 16 sobre Render, usando la rama `release/v1.0.0`.
+- Datos: PostgreSQL administrado por Neon, actualmente con empresas que comparten base y aislamiento por `companyId`, RBAC y Company Modules. La modalidad de base dedicada por tenant permanece como capacidad arquitectónica a evolucionar.
+- Región observada: Render en AWS South America East 1 (São Paulo); Neon apunta a `sa-east-1` según el diagnóstico del endpoint.
+- Autenticación: Better Auth con límites de solicitudes, sesión verificada y resolución de IP real del visitante únicamente a través del encabezado confiable configurado para Render.
+- Las credenciales deben permanecer en variables de entorno del hosting. No publicar `.env`, archivos de sesión, backups ni HAR con cabeceras de autenticación.
+- Los diagnósticos `YACARE_PERF_LOGS` y `YACARE_INFRA_LOGS` son optativos y deben desactivarse una vez terminada la investigación.
+
+### Comprobaciones para preparar `v1.0.0`
+
+```powershell
+npx --no-install tsc --noEmit
+npx prisma validate
+npx prisma migrate status
+npm run rbac-completeness:check
+npm run rbac:check
+npm run company-modules:check
+npm run audit:check
+node scripts/check-navigation-loading.mjs
+node scripts/check-phase-a-performance.mjs
+node scripts/check-phase-b-performance.mjs
+node scripts/check-phase-b-final.mjs
+node scripts/check-phase-c-performance.mjs
+node scripts/check-phase-c-final.mjs
+node scripts/check-render-auth-ip.mjs
+npm run build
+```
+
+Algunos checks que usan la base pueden crear datos de prueba transaccionales y revertirlos. Ejecutarlos preferentemente en una base de pruebas y nunca asumir que todo script es estrictamente de solo lectura. Revisar `docs/SCRIPTS_AUDIT_V1.md` antes de ejecutar provisiones o verificaciones contra producción.
+
+Después del build, la auditoría del JavaScript se ejecuta de manera local con:
+
+```powershell
+node scripts/analyze-next-bundles-p552.mjs
+node scripts/analyze-next-route-weight-p552.mjs
+```
+
+**Pendientes para el etiquetado formal:** fijar número de versión en los archivos de aplicación, confirmar el último despliegue y migraciones del ambiente elegido, revisar seguridad y backups, finalizar notas de release y decidir explícitamente el merge `release/v1.0.0 → develop/main`. Ninguno de estos pasos debe darse por hecho por haber actualizado la documentación.
+
+---
+
 ## Navegación agrupada por dominios (P3.37)
 
 La sidebar de escritorio y el drawer mobile utilizan el mismo registry (`src/components/dashboard/navigation.ts`) y el mismo componente (`navigation-groups.tsx`).
@@ -37,9 +99,9 @@ Validar con `npm run user-profile:check`, `npx tsc --noEmit` y `npm run build` t
 
 Yacaré supports a per-user `system` / `light` / `dark` preference from **Mi perfil**, applied to the dashboard using Design System tokens and a legacy-theme compatibility layer. Theme does not affect PDF/export output. See `docs/DARK_MODE.md`.
 
-## Estado actual
+## Base estable histórica — v0.2.0
 
-**Versión actual: `v0.2.0`**
+**Última versión estable registrada en este documento: `v0.2.0`.** Preparación de la siguiente versión: `release/v1.0.0` (aún sin etiqueta formal).
 
 El proyecto alcanzó la release estable `v0.2.0`, consolidando la plataforma multiempresa construida hasta P2.29 con sus flujos operativos, comerciales, administrativos, financieros y de reporting validados de punta a punta.
 
@@ -1296,7 +1358,7 @@ Con P3.33, Yacaré queda preparado para ofrecer comportamientos diferenciados po
 
 El listado `/dashboard/operations` utiliza una tabla de alto volumen con búsqueda, filtros por cliente, estado, responsable y fecha de inicio, ordenamiento por columna, encabezados fijos y paginación de 25/50/100 filas. La selección de columnas se guarda **por usuario** mediante `UserPreference.operationsTableColumns` y se valida en backend.
 
-El botón de creación requiere `operations.create`; la eliminación de borradores requiere `operations.delete` y continúa pasando por la API existente. Abrir una fila navega al detalle anterior sin modificaciones. No hay edición inline de estados, fechas o cantidades. La paginación es client-side para este alcance; no se introduce virtualización ni paginación de base de datos.
+El botón de creación requiere `operations.create`; la eliminación de borradores requiere `operations.delete` y continúa pasando por la API existente. Abrir una fila navega al detalle anterior sin modificaciones. No hay edición inline de estados, fechas o cantidades. En P3.38 la paginación era client-side. A partir de P5.52 el listado principal incorpora paginación del lado PostgreSQL; consultar el apartado de estado de desarrollo al comienzo de este documento.
 
 Checks: `npm run operations-table:check`, `npx tsc --noEmit`, `npm run build`.
 
@@ -1330,7 +1392,7 @@ La autenticación fue estabilizada para soportar correctamente los orígenes de 
 
 La pertenencia a una empresa existente ya no se resuelve mediante selección libre durante el registro. Las nuevas membresías se crean a través de invitaciones autorizadas o mediante la creación controlada de un nuevo tenant con su `OWNER` inicial.
 
-La entrega real de emails para invitaciones queda preparada para una etapa posterior; actualmente el flujo puede completarse mediante enlace de invitación.
+Nota histórica: en esta etapa inicial la entrega por correo estaba pendiente. En la preparación de la demo se incorporó un proveedor de correo opcional, sujeto a su configuración de remitente y restricciones del proveedor.
 
 ---
 
@@ -10454,7 +10516,7 @@ corresponde al primer MVP suficientemente estable y completo para ser presentado
 
 ## Design System (P3.39)
 
-Los tokens semánticos y componentes reutilizables están documentados en [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). La migración es gradual; la paleta oscura está preparada, pero no se activa automáticamente. Validación: `npm run design-system:check`.
+Los tokens semánticos y componentes reutilizables están documentados en [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md). La migración del Design System es gradual. El modo oscuro está disponible mediante la preferencia de usuario (P3.41). Validación: `npm run design-system:check`.
 
 
 ## P3.40 — Dialog standardization
