@@ -79,7 +79,7 @@ export function OperationsAgendaClient({ clients, responsibleNames }: Props) {
 
   const range = useMemo(() => getVisibleRange(anchor, view), [anchor, view]);
 
-  const loadEvents = useCallback(async () => {
+  const loadEvents = useCallback(async (signal: AbortSignal) => {
     setLoading(true);
     setError(null);
     try {
@@ -91,19 +91,21 @@ export function OperationsAgendaClient({ clients, responsibleNames }: Props) {
         clientId,
         responsibleName,
       });
-      const response = await fetch(`/api/operations/agenda?${params.toString()}`);
+      const response = await fetch(`/api/operations/agenda?${params.toString()}`, { signal });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "No se pudo cargar la agenda.");
-      setEvents(data.events ?? []);
+      if (!signal.aborted) setEvents(data.events ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo cargar la agenda.");
+      if (!signal.aborted) setError(err instanceof Error ? err.message : "No se pudo cargar la agenda.");
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }, [range.from, range.to, status, type, clientId, responsibleName]);
 
   useEffect(() => {
-    void loadEvents();
+    const controller = new AbortController();
+    void loadEvents(controller.signal);
+    return () => controller.abort();
   }, [loadEvents]);
 
   const days = useMemo(() => enumerateDays(range.from, range.to), [range.from, range.to]);

@@ -16,20 +16,38 @@ function normalizeDate(value: Date | string | unknown, label = "La fecha") {
 }
 
 export async function ensureDefaultCurrencies(companyId: string, db: Db = prisma) {
-  await db.currency.upsert({ where: { companyId_code: { companyId, code: "ARS" } }, create: { companyId, code: "ARS", name: "Peso argentino", symbol: "$", decimals: 2, isBase: true, isActive: true }, update: {} });
-  await db.currency.upsert({ where: { companyId_code: { companyId, code: "USD" } }, create: { companyId, code: "USD", name: "Dólar estadounidense", symbol: "US$", decimals: 2, isBase: false, isActive: true }, update: {} });
+  // Most reads run after onboarding: do not issue two UPSERTs on every page load.
+  // If a legacy company is missing either default, retain idempotent provisioning.
+  const existing = await db.currency.findMany({
+    where: { companyId, code: { in: ["ARS", "USD"] } },
+    select: { code: true },
+  });
+  const codes = new Set(existing.map((currency) => currency.code));
+  if (!codes.has("ARS")) {
+    await db.currency.upsert({
+      where: { companyId_code: { companyId, code: "ARS" } },
+      create: { companyId, code: "ARS", name: "Peso argentino", symbol: "$", decimals: 2, isBase: true, isActive: true },
+      update: {},
+    });
+  }
+  if (!codes.has("USD")) {
+    await db.currency.upsert({
+      where: { companyId_code: { companyId, code: "USD" } },
+      create: { companyId, code: "USD", name: "Dólar estadounidense", symbol: "US$", decimals: 2, isBase: false, isActive: true },
+      update: {},
+    });
+  }
 }
-
-export async function listCurrencies(companyId: string) {
-  await ensureDefaultCurrencies(companyId);
+export async function listCurrencies(companyId: string, ensureDefaults = true) {
+  if (ensureDefaults) await ensureDefaultCurrencies(companyId);
   return prisma.currency.findMany({ where: { companyId }, include: { exchangeRates: { orderBy: { rateDate: "desc" }, take: 1 } }, orderBy: [{ isBase: "desc" }, { code: "asc" }] });
 }
 export async function listActiveCurrencies(companyId: string, db: Db = prisma) {
   await ensureDefaultCurrencies(companyId, db);
   return db.currency.findMany({ where: { companyId, isActive: true }, orderBy: [{ isBase: "desc" }, { code: "asc" }] });
 }
-export async function listExchangeRates(companyId: string, limit = 200) {
-  await ensureDefaultCurrencies(companyId);
+export async function listExchangeRates(companyId: string, limit = 200, ensureDefaults = true) {
+  if (ensureDefaults) await ensureDefaultCurrencies(companyId);
   return prisma.exchangeRate.findMany({ where: { companyId }, include: { currency: { select: { id: true, code: true, name: true, symbol: true, isBase: true } } }, orderBy: { rateDate: "desc" }, take: limit });
 }
 export async function createCurrency(companyId: string, input: Record<string, unknown>) {
