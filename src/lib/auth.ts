@@ -26,6 +26,20 @@ export const auth = betterAuth({
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: getTrustedOrigins(),
 
+  // Render routes public requests through Cloudflare. Its edge overwrites
+  // CF-Connecting-IP, unlike X-Forwarded-For which can be appended to by proxies.
+  // Scope trust to Render: local and other deployments retain Better Auth defaults.
+  // This controls both the per-client rate-limit key and session IP auditing.
+  ...(process.env.RENDER === "true"
+    ? {
+        advanced: {
+          ipAddress: {
+            ipAddressHeaders: ["cf-connecting-ip"],
+          },
+        },
+      }
+    : {}),
+
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
